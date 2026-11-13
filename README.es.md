@@ -60,7 +60,7 @@ el WiiMC antiguo.
   multimedia DLNA/UPnP encontrados automáticamente.
 - Sitios https (Mbed TLS), reconexión tras una pausa larga, búfer inteligente.
 
-**Radios y canales de TV por internet (IPTV)**
+**Radios y canales de TV por internet**
 - "Mis listas": pon los archivos `.m3u`, `.m3u8` o `.pls` de radios y
   canales de TV en `apps/wiimcplus/lists` y aparecen en Medios online.
 - Canales HLS en directo, también cifrados AES-128; una radio en varios

@@ -58,7 +58,7 @@ channel can stay: it keeps opening the old WiiMC.
   automatically.
 - https sites (Mbed TLS), reconnection after a long pause, smart buffering.
 
-**Internet radio and TV channels (IPTV)**
+**Internet radio and TV channels**
 - "My Lists": put the `.m3u`, `.m3u8` or `.pls` files of radios and TV
   channels in `apps/wiimcplus/lists` and they appear in Online Media.
 - HLS live channels, also AES-128 encrypted; one radio on several servers;
@@ -117,7 +117,7 @@ Sans CJK (SIL Open Font License).
 
 - New name and folder (`apps/wiimcplus`), WiiMC+ channel for the Wii Menu.
 - New music player, music strip, paused video strip.
-- Internet radio and IPTV: My Lists, HLS channels (also AES-128), radios on
+- Internet radio and TV channels: My Lists, HLS channels (also AES-128), radios on
   several servers, song titles, buffering status.
 - https with Mbed TLS.
 - Russian, Ukrainian and Bulgarian menus; Cyrillic, Japanese, Chinese and

@@ -112,7 +112,7 @@ the bar shows where you will land, and the jump happens when you let go.
 - **DLNA / UPnP media servers** (e.g. a NAS, Plex, MiniDLNA, a router) are
   found by themselves and appear among the sources.
 
-## Internet radio and TV channels (IPTV)
+## Internet radio and TV channels
 
 - **Online Media** has a starting list (`onlinemedia.xml` in
   `apps/wiimcplus`, which you can edit) and **My Lists**.
@@ -120,7 +120,7 @@ the bar shows where you will land, and the jump happens when you let go.
   channels into `apps/wiimcplus/lists` (the folder can be changed in
   Settings → Online Media and Radio → Lists Folder). They appear in Online
   Media → My Lists without restarting. Many radio sites offer such a file
-  ("listen with an external player"); IPTV lists are `.m3u` files.
+  ("listen with an external player"); lists of TV channels are `.m3u` files too.
 - A list of anime and video game radios is already there.
 - A radio plays in the music strip, with the song title when the station
   sends it; + and − change the volume. A radio on several servers tries the

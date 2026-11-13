@@ -7,7 +7,7 @@
  *
  * The playlist files (.m3u, .pls, ...) of a folder are shown as a folder of
  * Online Media, "My Lists". The user puts there the files a radio or TV site
- * gives ("listen with an external player", IPTV lists), from the PC: the
+ * gives ("listen with an external player", lists of TV channels), from the PC: the
  * folder can be on the SD card, on USB or on a share of the PC.
  * Folder: Settings - Online Media and Radio - Lists Folder; empty means
  * <the folder of WiiMC>/lists, made the first time.

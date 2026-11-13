@@ -60,7 +60,7 @@ continua ad aprire il vecchio WiiMC.
 - Siti https (Mbed TLS), riconnessione dopo una pausa lunga, buffering
   intelligente.
 
-**Radio e canali TV via internet (IPTV)**
+**Radio e canali TV via internet**
 - "Le mie liste": metti i file `.m3u`, `.m3u8` o `.pls` di radio e canali TV
   in `apps/wiimcplus/lists` e compaiono in Media online.
 - Canali HLS in diretta, anche cifrati AES-128; una radio su più server;

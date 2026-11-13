@@ -112,7 +112,7 @@ lasci il tasto.
 - **I media server DLNA / UPnP** (per esempio un NAS, Plex, MiniDLNA, un
   router) si trovano da soli e compaiono tra le sorgenti.
 
-## Radio e canali TV via internet (IPTV)
+## Radio e canali TV via internet
 
 - **Media online** ha una lista iniziale (`onlinemedia.xml` in
   `apps/wiimcplus`, che puoi modificare) e **Le mie liste**.
@@ -120,7 +120,7 @@ lasci il tasto.
   TV in `apps/wiimcplus/lists` (la cartella si cambia in Impostazioni → Media
   online e radio → Cartella delle liste). Compaiono in Media online → Le mie
   liste senza riavviare. Molti siti di radio danno un file così ("ascolta con
-  un lettore esterno"); le liste IPTV sono file `.m3u`.
+  un lettore esterno"); anche le liste di canali TV sono file `.m3u`.
 - C'è già una lista di radio anime e videogiochi.
 - Una radio suona nella striscia della musica, con il titolo della canzone
   quando la stazione lo manda; + e − cambiano il volume. Una radio su più
