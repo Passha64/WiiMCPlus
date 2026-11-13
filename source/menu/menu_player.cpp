@@ -317,10 +317,10 @@ void MenuPlayer()
 	GuiWindow timeWin(screenwidth, screenheight);
 	GuiText posTxt(NULL, 16, (GXColor){210, 210, 210, 255});
 	posTxt.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	posTxt.SetPosition(barLeft + 12, barTop + 38);
+	posTxt.SetPosition(barLeft + 12, barTop + 41); // fix294: under the bar's background (ends at 38)
 	GuiText lenTxt(NULL, 16, (GXColor){210, 210, 210, 255});
 	lenTxt.SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	lenTxt.SetPosition(-(screenwidth - barLeft - 480) - 12, barTop + 38);
+	lenTxt.SetPosition(-(screenwidth - barLeft - 480) - 12, barTop + 41);
 	timeWin.Append(&posTxt);
 	timeWin.Append(&lenTxt);
 	char shownPos[64] = "", shownLen[16] = "";

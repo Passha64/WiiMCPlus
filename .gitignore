@@ -8,3 +8,4 @@ wiimc.elf
 /executables/
 /source/libsmb2/build/
 /source/mbedtls/build/
+.DS_Store

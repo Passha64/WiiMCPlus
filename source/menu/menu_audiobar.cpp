@@ -906,16 +906,27 @@ void SetAudiobarWide(bool wide)
 	stripCover->SetVisible(!wide && stripCoverData != NULL);
 	stripNote->SetVisible(!wide && stripCoverData == NULL);
 	stripTime->SetVisible(!wide);
-	audiobarLeftImg->SetVisible(wide);
-	audiobarMidImg->SetVisible(wide);
-	audiobarRightImg->SetVisible(wide);
+	// the theme's black background of the wide bar is not drawn any more
+	// (fix295, user's choice): in the music player only the buttons show,
+	// over the screen's background. The pictures stay, placed (fix294), so
+	// it can come back by showing them in the wide layout
+	audiobarLeftImg->SetVisible(false);
+	audiobarMidImg->SetVisible(false);
+	audiobarRightImg->SetVisible(false);
 
 	if(wide)
 	{
 		barWidth = 480;
 		audiobar2->SetSize(barWidth, 80);
 		audiobarMidImg->SetTile((barWidth - 80) / 20); // 20 px tiles between the 40 px ends
-		audiobarRightImg->SetPosition(barWidth - 40, 0);
+
+		// the black background (48 px) goes up with the buttons (fix292):
+		// fix181 had moved only the buttons 10 px higher, so the dark bottom
+		// of the background ran under the time. Centred on the buttons
+		// (40x40 at -6, centre 14; fix294, fix292 counted 32 px): -10 to 38
+		audiobarLeftImg->SetPosition(0, -10);
+		audiobarMidImg->SetPosition(40, -10);
+		audiobarRightImg->SetPosition(barWidth - 40, -10);
 
 		// five buttons spread evenly, 28 px from the ends; 10 px higher, to
 		// leave room for the time between them and the progress line
