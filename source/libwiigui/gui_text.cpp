@@ -9,7 +9,32 @@
  ***************************************************************************/
 
 #include "gui.h"
-#include "../utils/gettext.h"
+#include "utils/gettext.h"
+
+// The menu draws texts in the GUI thread while the main thread (and others)
+// change them: SetText freed the characters Draw was copying or writing
+// (scrolling texts write into their line buffer every frame), so freed memory
+// was written over and malloc/free crashed later at random. Every change and
+// every draw of a text now holds this lock (recursive: Draw may call
+// GetTextWidth).
+#include <ogc/mutex.h>
+#include <ogc/machine/processor.h>
+static mutex_t textLock = LWP_MUTEX_NULL;
+struct TextLocker {
+	TextLocker()
+	{
+		if(textLock == LWP_MUTEX_NULL) // first use (threads are running by then)
+		{
+			u32 level;
+			_CPU_ISR_Disable(level);
+			if(textLock == LWP_MUTEX_NULL)
+				LWP_MutexInit(&textLock, true);
+			_CPU_ISR_Restore(level);
+		}
+		LWP_MutexLock(textLock);
+	}
+	~TextLocker() { LWP_MutexUnlock(textLock); }
+};
 
 static GXColor presetColor = (GXColor){255, 255, 255, 255};
 static int currentSize = 0;
@@ -92,6 +117,7 @@ GuiText::GuiText(const char * t)
  */
 GuiText::~GuiText()
 {
+	TextLocker lock;
 	if(origText)
 		gui_free(origText);
 	if(text)
@@ -140,6 +166,29 @@ void GuiText::operator delete[](void *p)
 	gui_free(p);
 }
 
+// true if a wrapped line may end just before text[i]
+static bool IsCJK(wchar_t c)
+{
+	return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) ||
+		(c >= 0xFF00 && c <= 0xFFEF) || (c >= 0xAC00 && c <= 0xD7AF); // + hangul
+}
+
+static bool IsBreakBefore(const wchar_t *text, u32 i)
+{
+	wchar_t c = text[i], prev = text[i-1];
+	// never start a line with closing punctuation or a small kana mark
+	if(wcschr(L"\u3001\u3002\uFF0C\uFF0E\u300D\u300F\uFF09\uFF01\uFF1F\u30FC\u2026\uFF1A\u30FB\u3063\u30C3\u3083\u3085\u3087\u30E3\u30E5\u30E7)]!?,.:;", c))
+		return false;
+	// nor end one with opening punctuation
+	if(wcschr(L"\u300C\u300E\uFF08(", prev))
+		return false;
+	return c == ' ' || IsCJK(c) || IsCJK(prev);
+}
+
+extern "C" void NoteTextForFont(const wchar_t *t); // menu.cpp
+
+
+
 wchar_t* GuiText::ToWchar(const char* t)
 {
 	wchar_t *str = new wchar_t[strlen(t) + 1];
@@ -151,6 +200,7 @@ wchar_t* GuiText::ToWchar(const char* t)
 	if (bt > 0)
 	{
 		str[bt] = (wchar_t)'\0';
+		NoteTextForFont(str); // Japanese/Chinese/Korean: the menu loads a font for them
 		return str;
 	}
 
@@ -161,6 +211,7 @@ wchar_t* GuiText::ToWchar(const char* t)
 
 void GuiText::SetText(const char * t)
 {
+	TextLocker lock;
 	if(t && origText && strcmp(t, origText) == 0)
 		return;
 	
@@ -188,6 +239,7 @@ void GuiText::SetText(const char * t)
 
 void GuiText::SetWText(wchar_t * t)
 {
+	TextLocker lock;
 	if(origText)
 		gui_free(origText);
 	if(text)
@@ -207,11 +259,13 @@ void GuiText::SetWText(wchar_t * t)
 	{
 		text = new wchar_t[wcslen(t) + 1];
 		wcscpy(text, t);
+		NoteTextForFont(text);
 	}
 }
 
 int GuiText::GetLength()
 {
+	TextLocker lock;
 	if(!text)
 		return 0;
 
@@ -235,6 +289,7 @@ void GuiText::SetFontSize(int s)
 
 void GuiText::SetMaxWidth(int width)
 {
+	TextLocker lock;
 	maxWidth = width;
 
 	for(int i=0; i < textDynNum; i++)
@@ -251,6 +306,7 @@ void GuiText::SetMaxWidth(int width)
 
 int GuiText::GetTextWidth()
 {
+	TextLocker lock;
 	if(!text)
 		return 0;
 
@@ -268,6 +324,7 @@ int GuiText::GetTextWidth()
 
 void GuiText::SetWrap(bool w, int width)
 {
+	TextLocker lock;
 	wrap = w;
 	maxWidth = width;
 
@@ -285,6 +342,7 @@ void GuiText::SetWrap(bool w, int width)
 
 void GuiText::SetScroll(int s)
 {
+	TextLocker lock;
 	if(textScroll == s)
 		return;
 
@@ -351,6 +409,7 @@ void GuiText::SetAlignment(int hor, int vert)
 
 void GuiText::ResetText()
 {
+	TextLocker lock;
 	if(!origText)
 		return;
 	if(text)
@@ -376,6 +435,7 @@ void GuiText::ResetText()
  */
 void GuiText::Draw()
 {
+	TextLocker lock;
 	if(!text)
 		return;
 
@@ -414,48 +474,51 @@ void GuiText::Draw()
 	{
 		if(textDynNum == 0)
 		{
-			u32 n = 0, ch = 0;
+			// a line may end before a space, or before/after a CJK character
+			// (Japanese has no spaces between words); a word too long for
+			// the line is cut where it doesn't fit
+			u32 start = 0;
 			int linenum = 0;
-			int lastSpace = -1;
-			int lastSpaceIndex = -1;
 
-			while(ch < textlen && linenum < 20)
+			while(start < textlen && linenum < 20)
 			{
-				if(n == 0)
-					textDyn[linenum] = new wchar_t[textlen + 1];
+				while(start < textlen && text[start] == ' ')
+					++start;
+				if(start >= textlen)
+					break;
 
+				textDyn[linenum] = new wchar_t[textlen + 1];
 				if(!textDyn[linenum])
 					return;
 
-				textDyn[linenum][n] = text[ch];
-				textDyn[linenum][n+1] = 0;
+				u32 end = start, lastBreak = 0, ch;
+				for(ch = start; ch < textlen; ++ch)
+				{
+					if(ch > start && IsBreakBefore(text, ch))
+						lastBreak = ch;
 
-				if(text[ch] == ' ' || ch == textlen-1)
-				{
-					if(fontSystem[currentSize]->getWidth(textDyn[linenum]) > maxWidth)
-					{
-						if(lastSpace >= 0)
-						{
-							textDyn[linenum][lastSpaceIndex] = 0; // discard space, and everything after
-							ch = lastSpace; // go backwards to the last space
-							lastSpace = -1; // we have used this space
-							lastSpaceIndex = -1;
-						}
-						++linenum;
-						n = -1;
-					}
-					else if(ch == textlen-1)
-					{
-						++linenum;
-					}
+					textDyn[linenum][ch-start] = text[ch];
+					textDyn[linenum][ch-start+1] = 0;
+
+					if(ch > start && fontSystem[currentSize]->getWidth(textDyn[linenum]) > maxWidth)
+						break;
 				}
-				if(text[ch] == ' ' && n >= 0)
-				{
-					lastSpace = ch;
-					lastSpaceIndex = n;
-				}
-				++ch;
-				++n;
+
+				if(ch >= textlen)
+					end = textlen; // the rest fits
+				else if(lastBreak > start)
+					end = lastBreak;
+				else
+					end = ch; // no break point: cut the word
+
+				textDyn[linenum][end-start] = 0;
+				// drop trailing spaces
+				int last = (int)(end-start) - 1;
+				while(last >= 0 && textDyn[linenum][last] == ' ')
+					textDyn[linenum][last--] = 0;
+
+				++linenum;
+				start = end;
 			}
 			textDynNum = linenum;
 		}
@@ -533,9 +596,12 @@ void GuiText::Draw()
 							textDyn[0][++dynlen] = 0;
 						}
 
+						// (dynlen can be 0 or 1: never write before the buffer)
 						if(fontSystem[currentSize]->getWidth(textDyn[0]) > maxWidth)
-							textDyn[0][dynlen-2] = 0;
-						else
+						{
+							if(dynlen >= 2) textDyn[0][dynlen-2] = 0;
+						}
+						else if(dynlen >= 1)
 							textDyn[0][dynlen-1] = 0;
 					}
 				}

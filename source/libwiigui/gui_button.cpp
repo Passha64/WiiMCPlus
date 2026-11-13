@@ -38,6 +38,7 @@ GuiButton::GuiButton(int w, int h)
 	soundHold = NULL;
 	soundClick = NULL;
 	tooltip = NULL;
+	updateWhenHidden = false;
 	selectable = true;
 	holdable = false;
 	clickable = true;
@@ -236,6 +237,21 @@ void GuiButton::Update(GuiTrigger * t)
 {
 	if(state == STATE_CLICKED || state == STATE_DISABLED || !t)
 		return;
+	// a hidden button takes no input. Before, SetVisible(false) only stopped
+	// the drawing: the invisible button still reacted to the pointer and to
+	// its buttons where it was (the hidden WiiMC logo opened the credits
+	// under "Back to list"; the hidden DVD icon under the moved Online Media
+	// icon)
+	if(!this->IsVisible())
+	{
+		// no input, but some callbacks keep the button's content up to date
+		// and show it again themselves (fix166: the song's artist and album
+		// were not refreshed in the player, where the now-playing button is
+		// hidden, after fix108 had stopped every callback of hidden buttons)
+		if(updateWhenHidden && updateCB)
+			updateCB(this);
+		return;
+	}
 	else if(parentElement && parentElement->GetState() == STATE_DISABLED)
 		return;
 

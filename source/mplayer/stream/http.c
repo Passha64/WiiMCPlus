@@ -43,6 +43,10 @@
 #include "help_mp.h"
 
 #include "libavutil/base64.h"
+#ifdef GEKKO
+#include <ctype.h>
+#include "osdep/timer.h"
+#endif
 
 #ifdef GEKKO
 char streamtitle[128] = { 0 }; // ICY stream title
@@ -127,6 +131,140 @@ static unsigned uvox_meta_read(int fd, streaming_ctrl_t *sc) {
   return metaint;
 }
 
+#ifdef GEKKO
+// Song title of a radio (fix259). The server sends it every few seconds as
+// StreamTitle='...'; inside the quotes most stations put "Artist - Title",
+// some an XML block (M80 Radio: <RadioInfo><Table><DB_DALET_ARTIST_NAME>...
+// <DB_DALET_TITLE_NAME>...), longer than the 256 bytes once kept.
+
+// Copies text decoding the XML entities (&amp; &lt; &gt; &quot; &apos; &#N;
+// &#xN;, the numbers as UTF-8), up to `end` or a '<'. Returns the length.
+static int icy_copy_text(const char *p, const char *end, char *out, int size)
+{
+	int n = 0;
+	while(p < end && *p && *p != '<' && n < size - 4)
+	{
+		if(*p == '&')
+		{
+			const char *semi = memchr(p, ';', end - p);
+			if(semi && semi - p <= 10)
+			{
+				unsigned code = 0;
+				if(!strncmp(p, "&amp;", 5)) code = '&';
+				else if(!strncmp(p, "&lt;", 4)) code = '<';
+				else if(!strncmp(p, "&gt;", 4)) code = '>';
+				else if(!strncmp(p, "&quot;", 6)) code = '"';
+				else if(!strncmp(p, "&apos;", 6)) code = '\'';
+				else if(p[1] == '#')
+					code = (p[2] == 'x' || p[2] == 'X') ? strtoul(p + 3, NULL, 16) : strtoul(p + 2, NULL, 10);
+				if(code > 0 && code < 0x80) out[n++] = code;
+				else if(code >= 0x80 && code < 0x800) {
+					out[n++] = 0xc0 | (code >> 6); out[n++] = 0x80 | (code & 0x3f);
+				} else if(code >= 0x800 && code < 0x10000) {
+					out[n++] = 0xe0 | (code >> 12); out[n++] = 0x80 | ((code >> 6) & 0x3f);
+					out[n++] = 0x80 | (code & 0x3f);
+				}
+				if(code) { p = semi + 1; continue; }
+			}
+		}
+		out[n++] = *p++;
+	}
+	out[n] = 0;
+	return n;
+}
+
+// Removes spaces and dashes at both ends ("Artist - " when the title is missing)
+static void icy_trim(char *t)
+{
+	int n = strlen(t);
+	while(n > 0 && (t[n-1] == ' ' || t[n-1] == '-')) t[--n] = 0;
+	int i = 0;
+	while(t[i] == ' ' || t[i] == '-') i++;
+	if(i) memmove(t, t + i, n - i + 1);
+}
+
+// Text of the first XML element whose name has `key` in it (any case, names
+// with "ID" skipped: numbers, not names) and some text. CDATA is kept.
+static void icy_xml_field(const char *xml, const char *key, char *out, int size)
+{
+	const char *p = xml;
+	out[0] = 0;
+	while((p = strchr(p, '<')) != NULL)
+	{
+		p++;
+		if(*p == '/' || *p == '?' || *p == '!') continue;
+		const char *nameEnd = p;
+		while(*nameEnd && *nameEnd != '>' && *nameEnd != ' ' && *nameEnd != '/') nameEnd++;
+		char name[64];
+		int nlen = nameEnd - p, i;
+		if(nlen <= 0 || nlen >= (int)sizeof(name)) continue;
+		for(i = 0; i < nlen; i++) name[i] = toupper((unsigned char)p[i]);
+		name[nlen] = 0;
+		if(!strstr(name, key) || strstr(name, "ID")) continue;
+		const char *start = strchr(nameEnd, '>');
+		if(!start) return;
+		if(start[-1] == '/') continue; // <TAG/>: empty
+		start++;
+		if(!strncmp(start, "<![CDATA[", 9))
+		{
+			const char *cend = strstr(start + 9, "]]>");
+			if(!cend) return;
+			int len = cend - (start + 9);
+			if(len >= size) len = size - 1;
+			memcpy(out, start + 9, len);
+			out[len] = 0;
+		}
+		else
+			icy_copy_text(start, start + strlen(start), out, size);
+		icy_trim(out);
+		if(out[0]) return;
+	}
+}
+
+// From the metadata block to the title shown ("Artist - Title"), "" if none
+static void icy_parse_title(const char *meta, char *out, int size)
+{
+	out[0] = 0;
+	const char *t = strstr(meta, "StreamTitle=");
+	if(!t) return;
+	t += 12;
+	const char *end = NULL;
+	char q = 0;
+	if(*t == '\'' || *t == '"')
+	{
+		char pat[3];
+		q = *t++;
+		pat[0] = q; pat[1] = ';'; pat[2] = 0;
+		end = strstr(t, pat); // the quote that closes: titles can have ' and ;
+		if(!end) end = strrchr(t, q);
+	}
+	if(!end) end = strchr(t, ';');
+	if(!end) end = t + strlen(t);
+
+	int len = end - t;
+	char *raw = malloc(len + 1);
+	if(!raw) return;
+	memcpy(raw, t, len);
+	raw[len] = 0;
+	const char *s = raw;
+	while(*s == ' ') s++;
+	if(*s == '<')
+	{
+		char artist[128], title[128];
+		icy_xml_field(s, "ARTIST", artist, sizeof(artist));
+		icy_xml_field(s, "TITLE", title, sizeof(title));
+		if(artist[0] && title[0])
+			snprintf(out, size, "%s - %s", artist, title);
+		else
+			snprintf(out, size, "%s", title[0] ? title : artist);
+	}
+	else
+		icy_copy_text(s, s + strlen(s), out, size);
+	icy_trim(out);
+	free(raw);
+}
+#endif
+
 /**
  * \brief read one scast meta data entry and print it
  * \param fd file descriptor to read from
@@ -141,30 +279,22 @@ static void scast_meta_read(int fd, streaming_ctrl_t *sc) {
     int i;
     uint8_t *info = malloc(metalen + 1);
     unsigned nlen = my_read(fd, info, metalen, sc);
-    // avoid breaking the user's terminal too much
-    if (nlen > 256) nlen = 256;
     for (i = 0; i < nlen; i++)
       if (info[i] && info[i] < 32) info[i] = '?';
     info[nlen] = 0;
-    mp_msg(MSGT_DEMUXER, MSGL_INFO, "\nICY Info: %s\n", info);
+    // avoid breaking the user's terminal too much: only the first 256 bytes
+    // are printed, the title is read from all of them (fix259)
+    mp_msg(MSGT_DEMUXER, MSGL_INFO, "\nICY Info: %.256s\n", info);
 #ifdef GEKKO
-    streamtitle[0] = 0;
-    if(info[0] != 0)
     {
-    	char *title = strstr(info, "StreamTitle");
-    	if(title)
-    	{
-    		title+=13;
-    		char *title_end = strchr(title, ';');
-    		if(title_end && title_end-title > 1)
-			{
-    			int len = title_end-title;
-    			if(len > 128) len=128;
-    			snprintf(streamtitle, len, "%s", title);
-			}
-    	}
+      char title[sizeof(streamtitle)];
+      icy_parse_title((char *)info, title, sizeof(title));
+      // only when it changes: the server repeats it every few seconds
+      if (strcmp(title, streamtitle) != 0) {
+        memcpy(streamtitle, title, sizeof(streamtitle));
+        streamtitle_changed = 1;
+      }
     }
-    streamtitle_changed = 1;
 #endif
     free(info);
   }
@@ -304,6 +434,9 @@ static int nop_streaming_start( stream_t *stream ) {
 			case 500: //Server Error
 			default:
 				mp_msg(MSGT_NETWORK,MSGL_ERR,"Server returned code %d: %s\n", http_hdr->status_code, http_hdr->reason_phrase );
+#ifdef GEKKO
+				{ extern int wii_http_status; wii_http_status = http_hdr->status_code; }
+#endif
 				closesocket( fd );
 				fd = -1;
 				return -1;
@@ -760,10 +893,23 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 	int redirect = 0;
 	int auth_retry=0;
 	int seekable=0;
+#ifdef GEKKO
+	extern int http_browser_headers;
+	int browser_retry = 0;
+#endif
 	char *content_type;
 	const char *content_length;
 	char *next_url;
 	URL_t *url = stream->streaming_ctrl->url;
+#ifdef GEKKO
+	// a new connection: forget the name and the song of the station before,
+	// a station without icy-name showed the old name; the menu writes the
+	// lines again in any case (fix259)
+	streamname[0] = 0;
+	streamtitle[0] = 0;
+	streamname_changed = 1;
+	streamtitle_changed = 1;
+#endif
 
 	do
 	{
@@ -779,6 +925,24 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 		if( http_hdr==NULL ) {
 			goto err_out;
 		}
+#ifdef GEKKO
+		// remember which server answered normally (file sent or redirect):
+		// a 403 from a server that just served other files means this file
+		// is gone or private, not that the server is limiting us
+		{
+			extern char wii_http_ok_host[64];
+			extern unsigned wii_http_ok_ms;
+			extern int wii_http_same_host_ok;
+			int st = http_hdr->status_code;
+			if(st >= 200 && st < 400 && url->hostname) {
+				snprintf(wii_http_ok_host, sizeof(wii_http_ok_host), "%s", url->hostname);
+				wii_http_ok_ms = GetTimerMS();
+			}
+			else if(st >= 400 && url->hostname)
+				wii_http_same_host_ok = wii_http_ok_host[0] && !strcmp(wii_http_ok_host, url->hostname) &&
+					GetTimerMS() - wii_http_ok_ms < 15*60*1000;
+		}
+#endif
 
 		if( mp_msg_test(MSGT_NETWORK,MSGL_V) ) {
 			http_debug_hdr( http_hdr );
@@ -877,7 +1041,11 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 						res = STREAM_REDIRECTED;
 						goto err_out;
 					}
-					if (strcasecmp(url->protocol, "http")) {
+					if (strcasecmp(url->protocol, "http")
+#ifdef GEKKO
+					    && strcasecmp(url->protocol, "https") // http <-> https redirects (fix224)
+#endif
+					   ) {
 						mp_msg(MSGT_NETWORK,MSGL_ERR,"Unsupported http %d redirect to %s protocol\n", http_hdr->status_code, url->protocol);
 						goto err_out;
 					}
@@ -894,7 +1062,20 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 				redirect = 1;
 				break;
 			default:
+#ifdef GEKKO
+				// 403 from a hotlink protection: try once more like a browser
+				if (http_hdr->status_code == 403 && !browser_retry && !http_browser_headers) {
+					mp_msg(MSGT_NETWORK,MSGL_WARN,"403: retrying with browser headers\n");
+					browser_retry = 1;
+					http_browser_headers = 1;
+					redirect = 1;
+					break;
+				}
+#endif
 				mp_msg(MSGT_NETWORK,MSGL_ERR,"Server returned %d: %s\n", http_hdr->status_code, http_hdr->reason_phrase );
+#ifdef GEKKO
+				{ extern int wii_http_status; wii_http_status = http_hdr->status_code; }
+#endif
 				goto err_out;
 		}
 	} while( redirect );
@@ -1000,7 +1181,11 @@ const stream_info_t stream_info_http1 = {
   "Bertrand, Albeau, Reimar Doeffinger, Arpi?",
   "plain http",
   open_s1,
+#ifdef GEKKO
+  {"http", "https", "http_proxy", "unsv", "icyx", "noicyx", NULL}, // https: utils/tls.c (fix224)
+#else
   {"http", "http_proxy", "unsv", "icyx", "noicyx", NULL},
+#endif
   NULL,
   0 // Urls are an option string
 };
@@ -1011,7 +1196,11 @@ const stream_info_t stream_info_http2 = {
   "Bertrand, Albeu, Arpi? who?",
   "plain http, also used as fallback for many other protocols",
   open_s2,
+#ifdef GEKKO
+  {"http", "https", "http_proxy", "pnm", "mms", "mmsu", "mmst", "rtsp", NULL},	//all the others as fallback
+#else
   {"http", "http_proxy", "pnm", "mms", "mmsu", "mmst", "rtsp", NULL},	//all the others as fallback
+#endif
   NULL,
   0 // Urls are an option string
 };

@@ -354,8 +354,10 @@ static unsigned int id3v2_tag_size(uint8_t maj_ver, stream_t *s) {
 }
 
 #include "../../utils/mem2_manager.h"
-u8 *pos_pic = NULL;
-extern int embedded_pic;
+u8 *EmbeddedPicAlloc(int len);
+void EmbeddedPicGive(u8 *buf, int len);
+void EmbeddedPicSet(const u8 *data, int len);
+extern volatile int embedded_pic;
 //extern int wiim_inf;
 //extern bool thumbLoad;
 /*
@@ -392,6 +394,127 @@ static char* get_ucs2strII(const uint16_t* inbuf, uint16_t inlen)
   }
   return outbuf;
 }
+
+#ifdef GEKKO
+// ID3v2.3/2.4 text frames (title, artist...) of the tag at the start of the
+// file, walking the frame list. The old code searched every byte, trusted the
+// frame size for arrays on the stack, wrote past them and read UTF-8 (2.4) as
+// UTF-16. Returns a malloc'd UTF-8 string or NULL.
+static char *id3_text_to_utf8(const uint8_t *d, int len)
+{
+  int enc, i, n = 0;
+  char *out;
+  if(len < 1)
+    return NULL;
+  enc = d[0]; d++; len--;
+  out = malloc(len * 3 + 1); // UTF-16 -> at most 3 bytes per unit, Latin-1 -> 2
+  if(!out)
+    return NULL;
+  if(enc == 1 || enc == 2) { // UTF-16 with BOM / UTF-16BE
+    int be = (enc == 2);
+    if(len >= 2 && d[0] == 0xFF && d[1] == 0xFE) { be = 0; d += 2; len -= 2; }
+    else if(len >= 2 && d[0] == 0xFE && d[1] == 0xFF) { be = 1; d += 2; len -= 2; }
+    for(i = 0; i + 1 < len; i += 2) {
+      unsigned c = be ? (d[i] << 8 | d[i+1]) : (d[i+1] << 8 | d[i]);
+      if(c == 0) break;
+      if(c < 0x80) out[n++] = c;
+      else if(c < 0x800) { out[n++] = 0xC0 | (c >> 6); out[n++] = 0x80 | (c & 0x3F); }
+      else { out[n++] = 0xE0 | (c >> 12); out[n++] = 0x80 | ((c >> 6) & 0x3F); out[n++] = 0x80 | (c & 0x3F); }
+    }
+  } else if(enc == 3) { // UTF-8
+    for(i = 0; i < len && d[i]; i++) out[n++] = d[i];
+  } else { // ISO-8859-1
+    for(i = 0; i < len && d[i]; i++) {
+      if(d[i] < 0x80) out[n++] = d[i];
+      else { out[n++] = 0xC0 | (d[i] >> 6); out[n++] = 0x80 | (d[i] & 0x3F); }
+    }
+  }
+  out[n] = 0;
+  return out;
+}
+
+// adds Title/Artist/Album/Year from the ID3v2 tag at offset 0 (version 3 or 4,
+// tag_len = whole tag). Returns 1 if title, artist or album was found
+static int id3v2_read_texts(demuxer_t *demuxer, stream_t *s, int version, unsigned int tag_len,
+                            unsigned int *apic_pos, unsigned int *apic_len)
+{
+  // version 2 has 3-letter ids and 6-byte frame headers
+  static const char *ids[] = { "TIT2", "TPE1", "TALB", "TYER", "TDRC" };
+  static const char *ids2[] = { "TT2", "TP1", "TAL", "TYE", "" };
+  static const char *names[] = { "Title", "Artist", "Album", "Year", "Year" };
+  int found_main = 0, have_year = 0;
+  int hlen = version == 2 ? 6 : 10, idlen = version == 2 ? 3 : 4;
+  unsigned int pos = 10;
+  uint8_t h[10];
+
+  while(pos + hlen <= tag_len) {
+    unsigned int size;
+    int k;
+    stream_seek(s, pos);
+    if(stream_read(s, h, hlen) != hlen || h[0] == 0) // padding: no more frames
+      break;
+    if(version == 2)
+      size = h[3] << 16 | h[4] << 8 | h[5];
+    else if(version >= 4)
+      size = (h[4] & 0x7F) << 21 | (h[5] & 0x7F) << 14 | (h[6] & 0x7F) << 7 | (h[7] & 0x7F);
+    else
+      size = h[4] << 24 | h[5] << 16 | h[6] << 8 | h[7];
+    if(size == 0 || size > tag_len - pos - hlen)
+      break; // damaged
+    if(!memcmp(h, version == 2 ? "PIC" : "APIC", idlen) && *apic_len == 0) {
+      // picture: encoding, MIME type\0 (v2.2: 3-letter format), picture type,
+      // description\0 (\0\0 in UTF-16), data
+      uint8_t d[320];
+      unsigned int n = size < sizeof(d) ? size : sizeof(d), o;
+      if(stream_read(s, d, n) == (int)n && n > 5) {
+        int enc = d[0];
+        if(version == 2)
+          o = 4;
+        else {
+          o = 1;
+          while(o < n && d[o]) o++;        // MIME type
+          o++;
+        }
+        o++;                               // picture type
+        if(enc == 1 || enc == 2) {
+          while(o + 1 < n && (d[o] || d[o+1])) o += 2;
+          o += 2;
+        } else {
+          while(o < n && d[o]) o++;
+          o++;
+        }
+        if(o < n && o < size) {
+          *apic_pos = pos + hlen + o;
+          *apic_len = size - o;
+        }
+      }
+      pos += hlen + size;
+      continue;
+    }
+    for(k = 0; k < 5; k++)
+      if(!memcmp(h, version == 2 ? ids2[k] : ids[k], idlen) && (version != 2 || ids2[k][0]))
+        break;
+    if(k < 5 && !(k >= 3 && have_year) && size <= 4096) {
+      uint8_t *d = malloc(size);
+      if(d) {
+        if(stream_read(s, d, size) == (int)size) {
+          char *t = id3_text_to_utf8(d, size);
+          if(t) {
+            if(t[0]) {
+              demux_info_add(demuxer, names[k], t);
+              if(k < 3) found_main = 1; else have_year = 1;
+            }
+            free(t);
+          }
+        }
+        free(d);
+      }
+    }
+    pos += hlen + size;
+  }
+  return found_main;
+}
+#endif
 
 static int demux_audio_open(demuxer_t* demuxer) {
   stream_t *s;
@@ -542,309 +665,27 @@ static int demux_audio_open(demuxer_t* demuxer) {
 		u8 apic_datstep = 0;
 		int val_apic_size = 0;
 		int j = 0;
-		if(found_ID3 > 0) {
+		if(found_ID3 != 0) { // -1: ID3v2.2, 1: v2.3, 2: v2.4
 #if 1
 			//If a title, artist, or album is found, skip checking for ID3v1
-			//title
-			for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TIT2",4)) {
-				//encoding byte, 00 is ascii, 01 is u16
-				stream_seek(s, i+10);
-				
-				if(stream_read_char(s) == 0) {
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-1];
-				stream_seek(s, i+11);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Title",buf);
+			unsigned int apic_pos = 0, apic_len = 0;
+			if(id3v2_read_texts(demuxer, s, found_ID3 == 2 ? 4 : found_ID3 == 1 ? 3 : 2, loop_limit, &apic_pos, &apic_len))
 				skip_id3v1 = true;
-				break;
-				}
-				else { //utf-16 string
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-2];
-				stream_seek(s, i+13);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				//buf[2] = '\0'; // first 0xFEXX
-				
-				//convert buf to utf8
-				uint16_t* b = (uint16_t*) malloc(sizeof(buf) * sizeof(uint16_t));
-				memcpy(b, buf, sizeof(buf));
-			/*	for(int j=0;j < sizeof(buf);++j) {
-					if(buf[j] == 0)
-						buf[j] = buf[j+1];
-				} */
-				//wchar_t wc = charToWChar(buf, sizeof(buf));
-			//	wcstombs(buf, charToWChar(buf, sizeof(buf)), sizeof(buf));
 
-				//wcstombs(buf, wc, sizeof(buf));
-	//			ConvertUTF16toUTF8 (
-//	b[0], b[sizeof(buf)],
-//	buf[0], buf[sizeof(buf)], 0);
-				
-				demux_info_add(demuxer,"Title",get_ucs2strII(b, sizeof(buf)));
-				free(b);
-				skip_id3v1 = true;
-				break;
+			{ extern int HeapCheck(const char *phase); HeapCheck("after reading the ID3 tags"); }
+			// embedded cover art, handed to the menu
+			if(apic_len > 0) {
+				if(apic_len > 1536*1024)
+					apic_len = 1536*1024;
+				u8 *buf = EmbeddedPicAlloc(apic_len);
+				if(buf) {
+					stream_seek(s, apic_pos);
+					EmbeddedPicGive(buf, stream_read(s, buf, apic_len));
 				}
 			}
-		}
-		//artist
-		for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TPE1",4)) {
-				//encoding byte, 00 is ascii, 01 is u16
-				stream_seek(s, i+10);
-				
-				if(stream_read_char(s) == 0) {
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-1];
-				stream_seek(s, i+11);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Artist",buf);
-				skip_id3v1 = true;
-				break;
-				}
-				else {
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-2];
-				stream_seek(s, i+13);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				uint16_t* b = (uint16_t*) malloc(sizeof(buf) * sizeof(uint16_t));
-				memcpy(b, buf, sizeof(buf));
-				
-				demux_info_add(demuxer,"Artist",get_ucs2strII(b, sizeof(buf)));
-				free(b);
-				skip_id3v1 = true;
-				break;
-			}
-			}
-		}
-		//album
-		for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TALB",4)) {
-				//encoding byte, 00 is ascii, 01 is u16
-				stream_seek(s, i+10);
-				if(stream_read_char(s) == 0) {
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-1];
-				stream_seek(s, i+11);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Album",buf);
-				skip_id3v1 = true;
-				break;
-				}
-				else {
-					uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-2];
-				stream_seek(s, i+13);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				uint16_t* b = (uint16_t*) malloc(sizeof(buf) * sizeof(uint16_t));
-				memcpy(b, buf, sizeof(buf));
-				demux_info_add(demuxer,"Album",get_ucs2strII(b, sizeof(buf)));
-				free(b);
-				skip_id3v1 = true;
-				break;
-				}
-			}
-		}
-		//year, TDRC should only be read in v2.4
-		for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if((found_ID3 == 2 && !memcmp(cur_bytes,"TDRC",4)) || (found_ID3 == 1 && !memcmp(cur_bytes,"TYER",4))) {
-				//encoding byte, 00 is ascii, 01 is u16
-				stream_seek(s, i+10);
-				if(stream_read_char(s) == 0) {
-				uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-1];
-				stream_seek(s, i+11);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Year",buf);
-				break;
-				}
-				else {
-					uint8_t size_of_TIT2[4];
-				stream_seek(s, i+4);
-				stream_read(s, size_of_TIT2, 4);
-				char buf[(size_of_TIT2[0] << 24) + (size_of_TIT2[1] << 16) + (size_of_TIT2[2] << 8) + size_of_TIT2[3]-2];
-				stream_seek(s, i+13);
-				stream_read(s,buf,sizeof(buf));
-				buf[sizeof(buf)] = '\0';
-				uint16_t* b = (uint16_t*) malloc(sizeof(buf) * sizeof(uint16_t));
-				memcpy(b, buf, sizeof(buf));
-				demux_info_add(demuxer,"Year",get_ucs2strII(b, sizeof(buf)));
-				free(b);
-				break;
-				}
-			}
-		}
 #endif
+		}
 
-		for(int i=32; i < loop_limit; i++) { // start at pos 32 should speed up search
-			stream_seek(s, i);
-			stream_read(s, cur_bytes, 4);
-			if(cur_bytes[0] == 'A' && cur_bytes[1] == 'P' && cur_bytes[2] == 'I' && cur_bytes[3] == 'C') {
-				stream_seek(s, i+4); // Get apic size
-				stream_read(s,apic_size,4);
-				//Goto pic
-				val_apic_size = (apic_size[0] << 24) + (apic_size[1] << 16) + (apic_size[2] << 8) + apic_size[3];
-				if(val_apic_size > 1.5*1024*1024)
-					val_apic_size = 1.5*1024*1024;
-					//break;
-			//	wiim_inf = val_apic_size; // For debug
-				stream_seek(s, i+17); // Get mime - jpeg, jpg, png
-				stream_read(s, apic_mime, 4);
-				if(apic_mime[3] == 'g') // jpeg mimetype
-					apic_datstep = 24;
-				else
-					apic_datstep = 23; // jpg/png mimetype
-				
-				//handle description
-				stream_seek(s, apic_datstep == 24 ? i+23 : i+22); // Get desc if NULL
-				stream_read(s, apic_desc, 1);
-				if(apic_desc[0] != '\0') {
-					for(j=0;j<0xFF;j++) {
-						stream_seek(s, apic_datstep == 24 ? i+23+j : i+22+j);
-						stream_read(s, cur_b_desc, 1);
-						if(cur_b_desc[0] == '\0')
-							break;
-					}
-				}
-				//wiim_inf = apic_datstep+j;
-				
-				pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
-				stream_seek(s, i+apic_datstep+j); // Get pic data
-				stream_read(s, pos_pic, val_apic_size);
-				//enable cover art in gui
-			//	thumbLoad = true; // enable in audio callback to create a delay
-				embedded_pic = 1;
-				break;
-			}
-		}
-		} else if(found_ID3 == -1) {
-			//original version, rare.
-			//title
-			for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TT2",3)) {
-				uint8_t size_of_TIT2[1];
-				stream_seek(s, i+5);
-				stream_read(s, size_of_TIT2, 1);
-				char buf[size_of_TIT2[0]];
-				stream_seek(s, i+7);
-				stream_read(s,buf,sizeof(buf));
-			//	buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Title",buf);
-				skip_id3v1 = true;
-				break;
-				}
-			}
-			//artist
-			for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TP1",3)) {
-				uint8_t size_of_TIT2[1];
-				stream_seek(s, i+5);
-				stream_read(s, size_of_TIT2, 1);
-				char buf[size_of_TIT2[0]];
-				stream_seek(s, i+7);
-				stream_read(s,buf,sizeof(buf));
-			//	buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Artist",buf);
-				skip_id3v1 = true;
-				break;
-				}
-			}
-			//album
-			for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TAL",3)) {
-				uint8_t size_of_TIT2[1];
-				stream_seek(s, i+5);
-				stream_read(s, size_of_TIT2, 1);
-				char buf[size_of_TIT2[0]];
-				stream_seek(s, i+7);
-				stream_read(s,buf,sizeof(buf));
-			//	buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Album",buf);
-				skip_id3v1 = true;
-				break;
-				}
-			}
-			//year
-			for(int i=4; i < loop_limit; i++) {
-				stream_seek(s, i);
-				stream_read(s, cur_bytes, 4);
-			if(!memcmp(cur_bytes,"TYE",3)) {
-				uint8_t size_of_TIT2[1];
-				stream_seek(s, i+5);
-				stream_read(s, size_of_TIT2, 1);
-				char buf[size_of_TIT2[0]];
-				stream_seek(s, i+7);
-				stream_read(s,buf,sizeof(buf));
-			//	buf[sizeof(buf)] = '\0';
-				demux_info_add(demuxer,"Year",buf);
-				skip_id3v1 = true;
-				break;
-				}
-			}
-			//pic
-			for(int i=32; i < loop_limit; i++) { // start at pos 32 should speed up search
-			stream_seek(s, i);
-			stream_read(s, cur_bytes, 4);
-			if(cur_bytes[0] == '\0' && cur_bytes[1] == 'P' && cur_bytes[2] == 'I' && cur_bytes[3] == 'C') {
-				stream_seek(s, i+4); // Get apic size
-				stream_read(s,apic_size,4);
-				//Goto pic
-				val_apic_size = (apic_size[0] << 24) + (apic_size[1] << 16) + (apic_size[2] << 8) + apic_size[3];
-				if(val_apic_size > 1.5*1024*1024)
-					val_apic_size = 1.5*1024*1024;
-				stream_seek(s, i+8); // Get mime - jpeg, jpg, png
-				stream_read(s, apic_mime, 4);
-				if(apic_mime[2] == 'G') // JPG/PNG mimetype
-					apic_datstep = 0xD;
-				else
-					apic_datstep = 0xE; // JPEG mimetype, not sure if it exists.
-				
-				pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
-				stream_seek(s, i+apic_datstep); // Get pic data
-				stream_read(s, pos_pic, val_apic_size);
-				embedded_pic = 1;
-				break;
-			}
-			}
-			
-		}
 
 		//works, now to automate
 	//	pos_pic = (u8 *)mem2_memalign(32, 200*1024, MEM2_OTHER);
@@ -1061,15 +902,16 @@ static int demux_audio_open(demuxer_t* demuxer) {
 				
 				//Goto pic
 				val_apic_size = (apic_size[0] << 24) + (apic_size[1] << 16) + (apic_size[2] << 8) + apic_size[3];
-				if(val_apic_size > 1.5*1024*1024)
+				if(val_apic_size <= 0 || val_apic_size > 1536*1024 || len_mimetype < 0 || len_desc < 0 ||
+				   len_mimetype > 256 || len_desc > 65536)
 					break;
-				//wiim_inf = val_apic_size; // For debug
-				
-				pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
-				stream_seek(s, (i-0xA)+8+len_mimetype+len_desc+24); // Get pic data
-				stream_read(s, pos_pic, val_apic_size);
-				//enable cover art in gui
-				embedded_pic = 1;
+				{
+					u8 *buf = EmbeddedPicAlloc(val_apic_size);
+					if(buf) {
+						stream_seek(s, (i-0xA)+8+len_mimetype+len_desc+24); // Get pic data
+						EmbeddedPicGive(buf, stream_read(s, buf, val_apic_size));
+					}
+				}
 				break;
 			}
 		}

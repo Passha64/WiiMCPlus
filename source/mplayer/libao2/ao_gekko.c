@@ -22,6 +22,7 @@
 
 
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
@@ -67,7 +68,24 @@ static u8 quality = AI_SAMPLERATE_48KHZ;
 static int buffered = 0;
 static int request_size = BUFFER_SIZE;
 static float request_mult = 1.0;
-static ao_control_vol_t volume = { 0x8E, 0x8E };
+// volume as set by the user, 0-100 (not the register value)
+static ao_control_vol_t volume = { 100, 100 };
+
+/*
+ * The A/V encoder's volume register scales the amplitude linearly (0-255),
+ * but loudness is heard logarithmically: with a linear mapping the volume
+ * barely changed until the bottom of the bar. Map 0-100 to a 40 dB range
+ * instead (every 10 steps is 4 dB, about a quarter quieter); 0 is silence.
+ */
+#define VOLUME_RANGE_DB 40.0
+static int volume_to_reg(float v)
+{
+	if(v <= 0)
+		return 0;
+	if(v >= 100)
+		return 0xFF;
+	return clamp((int)(0xFF * pow(10.0, (v - 100.0) * VOLUME_RANGE_DB / 100.0 / 20.0) + 0.5), 1, 0xFF);
+}
 
 static void switch_buffers()
 {
@@ -96,15 +114,15 @@ static int control(int cmd, void *arg)
 			
 			if (cmd == AOCONTROL_SET_VOLUME)
 			{
-				volume.left = (vol->left / 100.0) * 0xFF;
-				volume.right = (vol->right / 100.0) * 0xFF;
+				volume.left = vol->left;
+				volume.right = vol->right;
 				
-				VIWriteI2CRegister8(AVE_AI_VOLUME, clamp(volume.left, 0x00, 0xFF));
-				VIWriteI2CRegister8(AVE_AI_VOLUME + 1, clamp(volume.right, 0x00, 0xFF));
+				VIWriteI2CRegister8(AVE_AI_VOLUME, volume_to_reg(volume.left));
+				VIWriteI2CRegister8(AVE_AI_VOLUME + 1, volume_to_reg(volume.right));
 			}
 			
-			vol->left = (volume.left / 0xFF) * 100.0;
-			vol->right = (volume.right / 0xFF) * 100.0;
+			vol->left = volume.left;
+			vol->right = volume.right;
 			
 			return CONTROL_OK;
 		}

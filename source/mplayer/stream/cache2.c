@@ -68,6 +68,10 @@ extern void ResumeCacheThread();
 extern bool CacheThreadSuspended();
 extern void CheckMplayerNetwork();
 extern void ShowProgress (const char *msg, int done, int total);
+extern void ShowLoadingAction (const char *msg);
+extern void HideLoadingAction (void);
+extern void LoadingStatusBytes (unsigned int bytes);
+static int cache_loading_shown = 0; // the prefill showed the "Loading..." window
 #else
 #include <sys/wait.h>
 #define FORKED_CACHE 1
@@ -125,12 +129,95 @@ static void cache_flush(cache_vars_t *s)
 
 extern int getMESS;
 extern int getWeird;
+extern int wii_hls_active; // stream_hls.c: a TV channel is open (fix270)
 extern int waitReload;
 extern int cntReconnect;
+
+// ---- debug counters (shown with debug=4 in settings.xml) ----
+static int cache_dbg_eof_reason = 0;      // why s->eof was set: 1 read=0, 2 >500 errors, 3 error with low fill
+static unsigned cache_dbg_fills = 0;      // successful reads by the cache thread
+static unsigned cache_dbg_waits = 0;      // times the player waited 10ms for data
+static unsigned cache_dbg_mess = 0;       // times the "getMESS" bail-out fired
+static unsigned cache_dbg_direct = 0;     // player reads that bypassed the cache
+// result of stream_enable_cache for the current file:
+// -9 not attempted, -1 no memory, 0 prefill interrupted, 1 running, 2 stream non-cacheable
+int cache_dbg_enable = -9;
+
+// download speed of the source, measured on the time the cache thread spends
+// waiting inside read() (so idle time with a full cache doesn't count)
+static unsigned long long cache_spd_bytes = 0;
+static unsigned cache_spd_ms = 0;
+static float cache_speed = 0; // bytes per second, 0 = not measured yet
+
+float cache_get_speed(void) { return cache_speed; }
+
+static void cache_speed_sample(int len, unsigned ms)
+{
+  if(len <= 0) return;
+  cache_spd_bytes += len;
+  cache_spd_ms += ms;
+  if(cache_spd_ms >= 1000) {
+    float inst = (float)cache_spd_bytes * 1000.0f / (float)cache_spd_ms;
+    cache_speed = cache_speed > 0 ? cache_speed * 0.6f + inst * 0.4f : inst;
+    cache_spd_bytes = 0;
+    cache_spd_ms = 0;
+  }
+}
+extern int stream_cache_size;
+extern int controlledbygui;
+
+void cache_debug_reset(void)
+{
+  cache_dbg_eof_reason = 0;
+  cache_dbg_fills = cache_dbg_waits = cache_dbg_mess = cache_dbg_direct = 0;
+  cache_spd_bytes = 0;
+  cache_spd_ms = 0;
+  cache_speed = 0;
+}
+
+void cache_debug_info(stream_t *st, char *buf, int len)
+{
+  cache_vars_t *s;
+
+  if(!st) { snprintf(buf, len, "cache: no stream"); return; }
+  if(!st->cache_pid || !st->cache_data) {
+    snprintf(buf, len, "cache: OFF (enable:%d size:%dKB)  direct reads:%u",
+      cache_dbg_enable, stream_cache_size, cache_dbg_direct);
+    return;
+  }
+  s = st->cache_data;
+  snprintf(buf, len, "cache rd:%.1fMB fill:%.1fMB spd:%dKB/s eof:%d(r%d) reads:%u waits:%u direct:%u",
+    (double)s->read_filepos/1048576.0, (double)(s->max_filepos - s->read_filepos)/1048576.0,
+    (int)(cache_speed/1024), s->eof, cache_dbg_eof_reason, cache_dbg_fills, cache_dbg_waits, cache_dbg_direct);
+}
+
+#ifdef GEKKO
+// set by a seek outside the cached data: the cache thread has to reconnect
+// (http: a new request with a Range header, often more than a second) before
+// any data comes, so cache_read must not give up after the usual 0.8 s
+static volatile int cache_seek_wait = 0;
+extern volatile int wii_stream_closing;
+extern int wii_net_read_errors;
+#endif
+
+// stream read over the network: http/ftp streams, or a file on a network
+// device (smbN:, ftpN:, dlna:)
+static int wii_cache_on_network(stream_t *st)
+{
+	if(st->type == STREAMTYPE_STREAM)
+		return 1;
+	if(st->type == STREAMTYPE_FILE && st->url &&
+	   (!strncmp(st->url, "smb", 3) || !strncmp(st->url, "ftp", 3) || !strncmp(st->url, "dlna:", 5)))
+		return 1;
+	return 0;
+}
 
 static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
 {
   int total=0;
+#ifdef GEKKO
+  int seek_waits=0;
+#endif
   
   while(size>0 ){
     int pos,newb,len;
@@ -142,6 +229,14 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
 	if(getWeird > 80) { //assume no longer playing audio
 		getWeird = 0;
 		getMESS = 1; //forces 3 loops to exit, allowing mplayer to still work
+		cache_dbg_mess++;
+		// from now on every read returns nothing: MPlayer takes it as the end
+		printf("cache: no data for 0.8 s at %lld (eof %d), reads stop (getMESS)\n",
+			(long long)s->read_filepos, s->eof);
+		// no data from the network: if the file can't be opened now, say it
+		// was the connection, not the format
+		if(s->stream && s->stream->type == STREAMTYPE_STREAM)
+			wii_net_read_errors++;
 	}
 	++getWeird;
 	
@@ -152,6 +247,23 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
 	if(s->eof) break;
 
 	// waiting for buffer fill...
+	cache_dbg_waits++;
+#ifdef GEKKO
+	// after a seek: wait up to 15 s for the data. Over the network the
+	// cache thread may need more than the usual 0.8 s: http reconnects, and
+	// files on a share (smb/ftp/dlna devices, "files" for MPlayer) need a
+	// round trip - an MP4 with its index at the end, read for the first time
+	// over WiFi, came up as "format not recognized"
+	// fix270: also all along a TV channel (HLS): between two pieces the
+	// list is read again and the next piece connected, over https more than
+	// 0.8 s; with 0.8 s the channel was taken as ended (Pluto TV, "no video")
+	if((cache_seek_wait || wii_hls_active) && s->stream && wii_cache_on_network(s->stream) &&
+	   !stop_cache_thread && !wii_stream_closing && seek_waits < 1500)
+	{
+		seek_waits++;
+		getWeird = 0;
+	}
+#endif
 	usec_sleep(READ_USLEEP_TIME); // 10ms
 	continue; // try again...
     }	
@@ -179,6 +291,9 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
     	continue;
 	}
     memcpy(buf,&s->buffer[pos],newb);
+#ifdef GEKKO
+    cache_seek_wait = 0;
+#endif
     buf+=newb;
     len=newb;
     // ...
@@ -201,10 +316,22 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
 static int cache_fill(cache_vars_t *s)
 {
 #ifdef GEKKO
-  if(!s || s->eof) 
-  {
-      cache_fill_status=-1;
+  if(!s)
 	  return 0;
+  if(s->eof)
+  {
+      // at the end of the file nothing more to read, unless the demuxer
+      // jumped outside what is cached (e.g. back to the start after reading
+      // the ID3 tag at the end of an MP3): then seek again instead of staying
+      // stuck at the end
+      if(s->read_filepos >= s->min_filepos && s->read_filepos <= s->max_filepos)
+      {
+          cache_fill_status=-1;
+          return 0;
+      }
+      s->eof=0;
+      s->stream->eof=0;
+      s->stream->error=0;
   }
 #endif
 
@@ -278,6 +405,8 @@ static int cache_fill(cache_vars_t *s)
   s->min_filepos=read-back; // avoid seeking-back to temp area...
 #endif
 
+  unsigned rd_t0 = GetTimerMS();
+  { extern volatile int stream_net_in_cache; stream_net_in_cache = 1; }
   if (wraparound_copy) {
       int to_copy;
       len = stream_read_internal(s->stream, s->stream->buffer, space);
@@ -286,6 +415,8 @@ static int cache_fill(cache_vars_t *s)
       memcpy(s->buffer, s->stream->buffer + to_copy, len - to_copy);
     } else
   len = stream_read_internal(s->stream, &s->buffer[pos], space);
+  { extern volatile int stream_net_in_cache; stream_net_in_cache = 0; }
+  cache_speed_sample(len, GetTimerMS() - rd_t0);
 #ifdef GEKKO
   if(len==0) 
   {
@@ -297,6 +428,7 @@ static int cache_fill(cache_vars_t *s)
 		{
 			printf("error > 500. eof = 1\n");
 			s->eof=1;
+			cache_dbg_eof_reason=2;
 		}
 		else		
 		{
@@ -305,6 +437,7 @@ static int cache_fill(cache_vars_t *s)
 		  if(cache_fill_status<5)
 		  {	  
 	  		s->eof=1;
+	  		cache_dbg_eof_reason=3;
 	  		cache_fill_status=-1;  		
 	  		printf("error: %i cache_fill_status<5  eof=1\n",s->stream->error);
 	  	  }
@@ -319,18 +452,40 @@ static int cache_fill(cache_vars_t *s)
 		  }
   	    }
 	}
+  	else if(!s->stream->eof)
+  	{
+  		// the stream is retrying/reconnecting (http connection closed by the
+  		// server, e.g. after a long pause): it is not the end of the file yet
+  		cache_fill_status=(s->max_filepos-s->read_filepos)*100.0/s->buffer_size;
+  		cache_dbg_eof_reason=4;
+  	}
+  	else if(s->read_filepos != read)
+  	{
+  		// the demuxer seeked while we were reading (e.g. back to the start
+  		// after the ID3 tag at the end): this end of file is not for the
+  		// new position, the next fill seeks there
+  		cache_fill_status=0;
+  	}
   	else
   	{
   		cache_fill_status=-1;  	
-  		printf("error. eof = 1\n");
+  		printf("error. eof = 1 (pos %lld end %lld read %lld max %lld, status %d, fd %d)\n",
+  			(long long)s->stream->pos, (long long)s->stream->end_pos, (long long)read,
+  			(long long)s->max_filepos,
+  			(s->stream->type == STREAMTYPE_STREAM && s->stream->streaming_ctrl) ? s->stream->streaming_ctrl->status : -1,
+  			s->stream->fd);
   		s->eof=1;
+  		cache_dbg_eof_reason=1;
   	}
   }
-  else s->stream->error=0;
+  else { s->stream->error=0; cache_dbg_fills++; }
 #else
   s->eof= !len;
 #endif
   s->max_filepos+=len;
+#ifdef GEKKO
+  if(len > 0) LoadingStatusBytes(len); // "Received N KB" while it opens (fix206)
+#endif
   if(pos+len>=s->buffer_size){
       // wrap...
       s->offset+=s->buffer_size;
@@ -471,19 +626,59 @@ void cache_uninit(stream_t *s) {
   {
     cache_do_control(s, -2, NULL);
     stop_cache_thread = 1;
-    while(!CacheThreadSuspended()) {
-  	  usleep(50);
-	  if(getMESS != 0) { //significant loop
-		//if(getWeird == 8)
-			//getWeird = 9;
-		getMESS = 0;
-		waitReload = 1; //this flag allows a reload after some time has passed to reconnect stream
-		++cntReconnect;
-		//s->eof = 1; //does not make a diff
-		return;
-		//break; //frequent dsi crash
-	  }
-	}
+    // a network read waiting for a slow server kept the cache thread (and so
+    // the player, screen and pointer) stuck here: wake it up
+    if(s->type == STREAMTYPE_STREAM)
+    {
+      extern volatile int stream_net_active_fd;
+      extern int net_shutdown(int s, unsigned int how);
+      int fd = stream_net_active_fd;
+      if(fd >= 0)
+        net_shutdown(fd, 2);
+    }
+    // wait for the cache thread to stop before the stream is freed. The old
+    // code gave up as soon as a read had timed out (getMESS) and the stream,
+    // its connection data (shared with the thread's copy) and the cache were
+    // freed while the thread was still reconnecting: it then wrote into freed
+    // memory and the next malloc crashed (DSI in mspace_malloc, typically when
+    // changing video over http/DLNA)
+    {
+      u64 t0 = gettime();
+      int waited_ms = 0, next_kick = 250;
+      while(!CacheThreadSuspended()) {
+        usleep(1000);
+        if(getMESS != 0) {
+          getMESS = 0;
+          waitReload = 1; //this flag allows a reload after some time has passed to reconnect stream
+          ++cntReconnect;
+        }
+        waited_ms = ticks_to_millisecs(diff_ticks(t0, gettime()));
+        // a reconnection may have opened a new socket: keep waking it up
+        if(s->type == STREAMTYPE_STREAM && waited_ms >= next_kick)
+        {
+          next_kick = waited_ms + 250;
+          extern volatile int stream_net_active_fd;
+          extern int net_shutdown(int s, unsigned int how);
+          int fd = stream_net_active_fd;
+          if(fd >= 0)
+            net_shutdown(fd, 2);
+        }
+        if(waited_ms > 20000)
+          break;
+      }
+      if(!CacheThreadSuspended())
+      {
+        // still running after 20 s: leave what it uses allocated (a small
+        // leak) rather than free it under its feet
+        printf("cache_uninit: cache thread still busy, its data is kept\n");
+        s->cache_pid = 0;
+        s->cache_data = NULL;
+        if(s->type == STREAMTYPE_STREAM)
+          s->streaming_ctrl = NULL;
+        cachearg = NULL;
+        return;
+      }
+    }
   }
   s->cache_pid = 0;
   cachearg = NULL;
@@ -537,8 +732,19 @@ int stream_enable_cache(stream_t *stream,int size,int min,int seek_limit){
   cache_vars_t* s;
 #ifdef GEKKO
   cache_fill_status=-1;
+  cache_dbg_enable=-1;
+  // a new file: the stall flags of the previous one start again from zero.
+  // getMESS stayed 1 after a file whose last reads had waited (its natural
+  // end, or a seek over SMB): every read of the next file returned nothing,
+  // its picture stayed frozen and it "ended" after a few seconds, then
+  // started again (MP4 with the index at the end, MLO 01x08 -> 01x09)
+  getMESS = 0;
+  getWeird = 0;
 #endif
   if (stream->flags & STREAM_NON_CACHEABLE) {
+#ifdef GEKKO
+    cache_dbg_enable=2;
+#endif
     //mp_msg(MSGT_CACHE,MSGL_STATUS,"\rThis stream is non-cacheable\n");
     return 1;
   }
@@ -619,19 +825,43 @@ int stream_enable_cache(stream_t *stream,int size,int min,int seek_limit){
 	
 #ifdef GEKKO
 	if(s->stream->type == STREAMTYPE_STREAM && cntReconnect == 0)
-		ShowProgress("Buffering...", (int)(100.0*(float)(s->max_filepos)/(float)(min)), 100);
+		// the old bar was computed on a ~16 KB prefill and sat full and still
+		// while the file was being opened: show an activity indicator instead
+	{
+		extern void wii_show_loading(void);
+		ShowLoadingAction("Loading...");
+		cache_loading_shown = 1;
+		wii_show_loading(); // over the video when switching to the next one
+	}
 #endif
 	if(s->eof) break; // file is smaller than prefill size
 	if(stream_check_interrupt(PREFILL_SLEEP_TIME)) {
+#ifdef GEKKO
+	  // a queued command is no reason to throw the cache away: without it
+	  // network files are read by the player thread itself and stutter.
+	  // Give up only if the user stopped playback.
+	  if(controlledbygui != 2) {
+	    usec_sleep(PREFILL_SLEEP_TIME * 1000);
+	    continue;
+	  }
+	  cache_dbg_enable=0;
+#endif
 	  res = 0;
 	  goto err_out;
         }
     }
 
     mp_msg(MSGT_CACHE,MSGL_STATUS,"\n");
+#ifdef GEKKO
+    cache_dbg_enable=1;
+    if(cache_loading_shown) { cache_loading_shown = 0; HideLoadingAction(); }
+#endif
     return 1; // parent exits
 
 err_out:
+#ifdef GEKKO
+    if(cache_loading_shown) { cache_loading_shown = 0; HideLoadingAction(); }
+#endif
     cache_uninit(stream);
     return res;
   }
@@ -653,6 +883,17 @@ static void ThreadProc( void *s ){
   signal(SIGTERM,exit_sighandler); // kill
 #endif  
   do {
+#ifdef GEKKO
+    {
+      extern int HeapCheck(const char *phase);
+      static u64 last_check = 0;
+      if(ticks_to_millisecs(diff_ticks(last_check, gettime())) > 500)
+      {
+        last_check = gettime();
+        HeapCheck("cache thread");
+      }
+    }
+#endif
     if(!cache_fill(s)){
 	 usec_sleep(FILL_USLEEP_TIME); // idle
     }else usec_sleep(500);
@@ -689,7 +930,7 @@ void *mplayercachethread(void *arg)
 int cache_stream_fill_buffer(stream_t *s){
   int len;
   int sector_size;
-  if(!s->cache_pid) return stream_fill_buffer(s);
+  if(!s->cache_pid) { cache_dbg_direct++; return stream_fill_buffer(s); }
 
   if(s->pos!=((cache_vars_t*)s->cache_data)->read_filepos) mp_msg(MSGT_CACHE,MSGL_ERR,"!!! read_filepos differs!!! report this bug...\n");
   sector_size = ((cache_vars_t*)s->cache_data)->sector_size;
@@ -725,6 +966,9 @@ int cache_stream_seek_long(stream_t *stream,off_t pos){
   newpos=pos/s->sector_size; newpos*=s->sector_size; // align
   stream->pos=s->read_filepos=newpos;
   s->eof=0; // !!!!!!!
+#ifdef GEKKO
+  cache_seek_wait = (newpos < s->min_filepos || newpos > s->max_filepos);
+#endif
 
 	LWP_MutexUnlock(cache_mutex);
   cache_stream_fill_buffer(stream);

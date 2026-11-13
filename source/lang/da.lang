@@ -672,3 +672,12 @@ msgstr "Sluk ved inaktivitet"
 
 msgid "Invalid subtitle delay."
 msgstr "Ugyldig undertekst forsinkelse."
+
+msgid "Reconnecting..."
+msgstr "Genopretter forbindelse..."
+
+msgid "No data"
+msgstr "Ingen data"
+
+msgid "Server not responding"
+msgstr "Serveren svarer ikke"

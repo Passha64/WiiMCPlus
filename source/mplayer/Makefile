@@ -194,6 +194,7 @@ SRCS_COMMON-$(NETWORKING)            += stream/stream_netstream.c \
                                         stream/asf_streaming.c \
                                         stream/cookies.c \
                                         stream/http.c \
+                                        stream/stream_hls.c \
                                         stream/network.c \
                                         stream/pnm.c \
                                         stream/rtp.c \

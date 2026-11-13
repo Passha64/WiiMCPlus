@@ -285,3 +285,24 @@ void Menu_DrawImg(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[],
 	GX_SetTevOp (GX_TEVSTAGE0, GX_PASSCLR);
 	GX_SetVtxDesc (GX_VA_TEX0, GX_NONE);
 }
+
+/****************************************************************************
+ * ShowText
+ *
+ * Stops GX and writes text on the screen with libogc's console (used to
+ * show why the channel could not start WiiMC: the user takes a photo)
+ ***************************************************************************/
+void ShowText(const char *text, int seconds)
+{
+	StopGX();
+	VIDEO_ClearFrameBuffer(vmode, xfb[whichfb], COLOR_BLACK);
+	console_init(xfb[whichfb], 40, 40, vmode->fbWidth, vmode->xfbHeight,
+		vmode->fbWidth * VI_DISPLAY_PIX_SZ);
+	VIDEO_SetNextFramebuffer(xfb[whichfb]);
+	VIDEO_SetBlack(FALSE);
+	VIDEO_Flush();
+	VIDEO_WaitVSync();
+	printf("%s", text);
+	fflush(stdout);
+	sleep(seconds);
+}

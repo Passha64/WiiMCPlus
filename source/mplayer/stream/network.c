@@ -48,6 +48,16 @@
 #include "cookies.h"
 #include "url.h"
 
+#ifdef GEKKO
+// frees a buffer of the connection only if it is a valid block: a damaged
+// header or footer, or a pointer outside the heap, made free() crash; it is
+// logged (heap_log.txt, with the structure 'owner' that held it) and kept
+extern int HeapChunkOkIn(void *mem, const char *where, const void *owner);
+#define NET_FREE(p, owner, where) do { if((p) && HeapChunkOkIn((p), (where), (owner))) free(p); } while(0)
+#else
+#define NET_FREE(p, owner, where) free(p)
+#endif
+
 /* Variables for the command line option -user, -passwd, -bandwidth,
    -user-agent and -nocookies */
 
@@ -57,6 +67,11 @@ int   network_bandwidth=0;
 int   network_cookies_enabled = 0;
 char *network_useragent=NULL;
 char *network_referrer=NULL;
+#ifdef GEKKO
+// set after a 403: send browser-like headers (User-Agent + same-site Referer)
+// for the rest of this file; many free hosts block unknown players
+int http_browser_headers = 0;
+#endif
 char **network_http_header_fields=NULL;
 
 /* IPv6 options */
@@ -214,11 +229,22 @@ http_send_request( URL_t *url, off_t pos ) {
 	else
 	    snprintf(str, sizeof(str), "Host: %s", server_url->hostname );
 	http_set_field( http_hdr, str);
+#ifdef GEKKO
+	if (http_browser_headers)
+	    snprintf(str, sizeof(str), "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+	else
+#endif
 	if (network_useragent)
 	    snprintf(str, sizeof(str), "User-Agent: %s", network_useragent);
 	else
 	    snprintf(str, sizeof(str), "User-Agent: %s", mplayer_version);
         http_set_field(http_hdr, str);
+#ifdef GEKKO
+	if (http_browser_headers && !network_referrer) {
+	    snprintf(str, sizeof(str), "Referer: http://%s/", server_url->hostname);
+	    http_set_field(http_hdr, str);
+	}
+#endif
 
 	if (network_referrer) {
 	    char *referrer = NULL;
@@ -237,7 +263,11 @@ http_send_request( URL_t *url, off_t pos ) {
 	    }
 	}
 
-	if( strcasecmp(url->protocol, "noicyx") )
+	if( strcasecmp(url->protocol, "noicyx")
+#ifdef GEKKO
+	    && !http_browser_headers
+#endif
+	  )
 	    http_set_field(http_hdr, "Icy-MetaData: 1");
 
 	if(pos>0) {
@@ -268,8 +298,26 @@ http_send_request( URL_t *url, off_t pos ) {
 		url_free( server_url );
 		server_url = NULL;
 	} else {
+#ifdef GEKKO
+		// https: port 443 and a secure connection on the socket; after it
+		// every send/recv goes through TLS (network.h, utils/tls.c, fix224)
+		int secure = !strcasecmp(server_url->protocol, "https");
+		if( server_url->port==0 ) server_url->port = secure ? 443 : 80;
+		fd = connect2Server( server_url->hostname, server_url->port,1 );
+		if( fd>=0 && secure ) {
+			int t = tls_connect(fd, server_url->hostname, wii_connect_cancelled);
+			if( t!=TLS_OK ) {
+				extern int wii_net_error; // tcp.c
+				if( t==TLS_ERR_CERT ) wii_net_error = 4;
+				else if( t!=TLS_ERR_CANCEL ) wii_net_error = 3;
+				closesocket(fd);
+				fd = -1;
+			}
+		}
+#else
 		if( server_url->port==0 ) server_url->port = 80;	// Default port for the web server
 		fd = connect2Server( server_url->hostname, server_url->port,1 );
+#endif
 	}
 	if( fd<0 ) {
 		goto err_out;
@@ -372,6 +420,8 @@ http_authenticate(HTTP_header_t *http_hdr, URL_t *url, int *auth_retry) {
 	return 0;
 }
 
+extern volatile int stream_net_in_cache;
+
 int
 http_seek( stream_t *stream, off_t pos ) {
 	HTTP_header_t *http_hdr = NULL;
@@ -379,19 +429,39 @@ http_seek( stream_t *stream, off_t pos ) {
 	if( stream==NULL ) return 0;
 
 	if( stream->fd>0 ) closesocket(stream->fd); // need to reconnect to seek in http-stream
+	stream->fd = -1; // don't keep (and later close again) a closed socket
 	fd = http_send_request( stream->streaming_ctrl->url, pos );
 	if( fd<0 ) return 0;
 
 	http_hdr = http_read_response( fd );
 
-	if( http_hdr==NULL ) return 0;
+	if( http_hdr==NULL ) { closesocket( fd ); return 0; }
 
 	if( mp_msg_test(MSGT_NETWORK,MSGL_V) )
 		http_debug_hdr( http_hdr );
 
 	switch( http_hdr->status_code ) {
 		case 200:
+			if( pos > 0 && stream_net_in_cache ) {
+				// the server ignored the Range header and sends the file from the
+				// start: reading it as data from 'pos' gave garbage
+				mp_msg(MSGT_NETWORK,MSGL_ERR,"http_seek: server cannot seek\n");
+				http_free( http_hdr );
+				closesocket( fd );
+				stream->fd = -1;
+				return 0;
+			}
+			// fall through
 		case 206: // OK
+			// drop data left over from the old connection
+			if( stream->streaming_ctrl->buffer ) {
+				{ extern int HeapCheck(const char *phase); HeapCheck("http seek: new connection"); }
+				NET_FREE( stream->streaming_ctrl->buffer, stream->streaming_ctrl, "http seek" );
+				stream->streaming_ctrl->buffer = NULL;
+			}
+			stream->streaming_ctrl->buffer_size = 0;
+			stream->streaming_ctrl->buffer_pos = 0;
+			stream->streaming_ctrl->status = streaming_playing_e;
 			mp_msg(MSGT_NETWORK,MSGL_V,"Content-Type: [%s]\n", http_get_field(http_hdr, "Content-Type") );
 			mp_msg(MSGT_NETWORK,MSGL_V,"Content-Length: [%s]\n", http_get_field(http_hdr, "Content-Length") );
 			if( http_hdr->body_size>0 ) {
@@ -403,10 +473,24 @@ http_seek( stream_t *stream, off_t pos ) {
 			break;
 		default:
 			mp_msg(MSGT_NETWORK,MSGL_ERR,MSGTR_MPDEMUX_NW_ErrServerReturned, http_hdr->status_code, http_hdr->reason_phrase );
+#ifdef GEKKO
+			// e.g. 403/429/503 when the server starts limiting us in the middle
+			// of opening a file (416 = past the end, not an error of the server)
+			if( http_hdr->status_code != 416 )
+			{ extern int wii_http_status; wii_http_status = http_hdr->status_code; }
+#endif
 			closesocket( fd );
 			fd = -1;
 	}
 	stream->fd = fd;
+	if( fd < 0 && stream_net_in_cache ) {
+		// was reported as success: the following reads failed with no reason
+		if( http_hdr ) {
+			http_free( http_hdr );
+			stream->streaming_ctrl->data = NULL;
+		}
+		return 0;
+	}
 
 	if( http_hdr ) {
 		http_free( http_hdr );
@@ -444,7 +528,10 @@ nop_streaming_read( int fd, char *buffer, int size, streaming_ctrl_t *stream_ctr
 		stream_ctrl->buffer_pos += len;
 //printf("buffer_pos = %d\n", stream_ctrl->buffer_pos );
 		if( stream_ctrl->buffer_pos>=stream_ctrl->buffer_size ) {
-			free( stream_ctrl->buffer );
+#ifdef GEKKO
+			{ extern int HeapCheck(const char *phase); HeapCheck("first read of a connection"); }
+#endif
+			NET_FREE( stream_ctrl->buffer, stream_ctrl, "first read of a connection" );
 			stream_ctrl->buffer = NULL;
 			stream_ctrl->buffer_size = 0;
 			stream_ctrl->buffer_pos = 0;
@@ -459,8 +546,10 @@ nop_streaming_read( int fd, char *buffer, int size, streaming_ctrl_t *stream_ctr
 		if( ret<0 ) {
 			mp_msg(MSGT_NETWORK,MSGL_ERR,"nop_streaming_read error : %s\n",strerror(errno));
 			ret = 0;
-		} else if (ret == 0)
+		} else if (ret == 0) {
+			printf("net: connection closed by the server (fd %d)\n", fd);
 			stream_ctrl->status = streaming_stopped_e;
+		}
 		len += ret;
 //printf("read %d bytes from network\n", len );
 	}

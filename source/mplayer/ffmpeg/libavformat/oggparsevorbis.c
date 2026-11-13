@@ -72,8 +72,9 @@ return 0;
 }
 
 #include "../../utils/mem2_manager.h"
-extern u8 *pos_pic;
-extern int embedded_pic;
+u8 *EmbeddedPicAlloc(int len);
+void EmbeddedPicGive(u8 *buf, int len);
+void EmbeddedPicSet(const u8 *data, int len);
 //extern int wiim_inf;
 extern double loop_st_point;
 //int hereItero = 0;
@@ -180,14 +181,11 @@ ff_vorbis_comment(AVFormatContext * as, AVDictionary **m, const uint8_t *buf, in
 					avio_skip(pb, 8); // blank
 					len_pic = avio_rb32(pb); //pic size
 
-					pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
-					
-					//if the length is higher memleak will occur, or crash
-					if(len_pic > 1.5*1024*1024)
-						len_pic = 1.5*1024*1024;
-					
-					memcpy(pos_pic, pict+32+len+len_desc, len_pic);
-					embedded_pic = 1;
+					// the picture must be inside the decoded block
+					if(len >= 0 && len_desc >= 0 && len_pic > 0 && len < ret && len_desc < ret &&
+					   32 + len + len_desc + len_pic <= ret)
+						EmbeddedPicSet((u8 *)pict + 32 + len + len_desc, len_pic);
+					av_free(pb);
 					//wiim_inf = len;
 #endif
 				}

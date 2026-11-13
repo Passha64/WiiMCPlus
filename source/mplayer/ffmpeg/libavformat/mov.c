@@ -170,8 +170,8 @@ static int mov_read_mac_string(MOVContext *c, AVIOContext *pb, int len,
 
 #include "../../utils/mem2_manager.h"
 //extern int wiim_inf;
-extern int embedded_pic;
-extern u8 *pos_pic;
+u8 *EmbeddedPicAlloc(int len);
+void EmbeddedPicGive(u8 *buf, int len);
 
 static int mov_read_covr(MOVContext *c, AVIOContext *pb, int type, int len)
 {
@@ -216,16 +216,18 @@ static int mov_read_covr(MOVContext *c, AVIOContext *pb, int type, int len)
     st->codec->codec_id   = id;
 */
 	//pos_pic = (u8 *)mem2_memalign(32, 900*1024, MEM2_OTHER);
-	pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
-	//avio_seek(pb, -len, SEEK_CUR);
-	
-	//If the len is higher than the allocated buffer fix it
-	if(len > 1.5*1024*1024)
-		len = 1.5*1024*1024;
-	
-	avio_read(pb, pos_pic, len);
-	//avio_seek(pb, +len, SEEK_CUR);
-	embedded_pic = 1;
+	// the cover (MP4/M4A "covr"), handed to the menu; the rest of a too big
+	// one is skipped so the next atom is read from the right place
+	{
+		int plen = len > 1536*1024 ? 1536*1024 : len;
+		u8 *buf = plen > 0 ? EmbeddedPicAlloc(plen) : NULL;
+		if(buf)
+			EmbeddedPicGive(buf, avio_read(pb, buf, plen));
+		else if(plen > 0)
+			avio_skip(pb, plen);
+		if(len > plen)
+			avio_skip(pb, len - plen);
+	}
 
 	//wiim_inf = 2;
     return 0;

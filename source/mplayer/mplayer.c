@@ -171,6 +171,19 @@ int alt_font = 0;
 
 void wiiPause();
 void SetBufferingStatus(int s);
+void ShowStatusPopup(const char *title, const char *msg);
+extern bool menuMode;
+void wii_show_loading(void);
+int HeapCheck(const char *phase);
+static void wii_hide_loading(void);
+static volatile int wii_anim_run;
+static void wii_anim_stop(void);
+static volatile int wii_last_was_video;
+static int wii_loading_shown;
+bool ftpReconnectPath(const char* path);
+void ftpCloseConnections(const char* path);
+void ftpGetStats(char *buf, int len);
+void ftpResetStats(void);
 void PauseAndGotoGUI();
 bool FindNextFile(bool load);
 void SetMPlayerSettings();
@@ -185,6 +198,7 @@ void reinit_video();
 void reinit_audio();
 void load_builtin_codecs();
 static void low_cache_loop(void);
+static void wii_resume_network(unsigned int paused_ms);
 static float timing_sleep(float time_frame);
 static void delete_restore_point(char *_filename, char *_partitionlabel);
 static void save_restore_point(char *_filename, char *_partitionlabel);
@@ -195,6 +209,39 @@ static void reload_subtitles();
 int controlledbygui=1;
 int pause_gui=0;
 int wii_error = 0;
+int wii_error_w = 0; // video size reported with wii_error
+int wii_error_h = 0;
+int wii_error_errno = 0; // errno of a failed open (WII_ERROR_OPEN)
+// fourcc of a video stream whose codec could not be initialized; audio may
+// still play. Not an error by itself (music files can carry cover art).
+unsigned int wii_vcodec_fail_fourcc = 0;
+#define WII_ERROR_RESOLUTION 1 // video larger than the textures
+#define WII_ERROR_TOO_SLOW   2 // stopped: decoding can't keep up with audio
+#define WII_ERROR_OPEN       3 // file could not be opened (see wii_error_errno)
+#define WII_ERROR_FORMAT     4 // container not recognized
+#define WII_ERROR_READ       5 // read error while probing the file
+#define WII_ERROR_NOCODEC    6 // neither audio nor video codec usable
+#define WII_ERROR_NET        7 // network: see wii_net_error / wii_http_status
+
+// an http or https address: web servers get the bigger cache, the shorter
+// read-through on seeks, no resume points... (fix224: before, "http:" only)
+static int wii_is_web(const char *f)
+{
+	return f && (!strncmp(f, "http:", 5) || !strncmp(f, "https:", 6));
+}
+#define WII_ERROR_LOST       8 // a live channel stopped sending (stream_hls.c)
+extern int wii_net_error;   // stream/tcp.c
+extern int wii_http_status;
+#define WII_MAX_VIDEO_W 1280   // must match MAX_WIDTH/MAX_HEIGHT in video.h
+#define WII_MAX_VIDEO_H 1024
+// watchdog: stop if video stays this many seconds behind audio ...
+#define WII_SLOW_LAG_SEC   2.0f
+// ... for this long (ms, wall clock, not counting pause)
+#define WII_SLOW_TIME_MS   8000
+static unsigned int wii_slow_since = 0;
+// 0 = a channel of Online Media the user lets lag instead of stopping it
+// (Settings - Stop Channels Too Heavy, set by playback.cpp, fix216)
+int wii_stop_if_slow = 1;
 static int pause_low_cache=0;
 static bool thp_vid = false;
 unsigned timerFadeBlack = 0; // not an actual fade.
@@ -205,6 +252,8 @@ static char partitionlabelplaying[50];
 
 static int enable_restore_points=1;
 static int end_film_error=0;
+static volatile int wii_skip_request = 0;
+static unsigned wii_end_film_ms = 0; // when the last file ended (0 = none), see playing_file // next/previous video asked from the GUI (wiiSkipFile)
 
 static float online_stream_cache_min_percent=20;
 static float orig_stream_cache_min_percent=-1;
@@ -241,6 +290,16 @@ static MPContext mpctx_s = {
 };
 
 static MPContext *mpctx = &mpctx_s;
+
+// MPlayer draws only when it owns the screen, that is while a video shows.
+// With music the GUI thread keeps drawing (music player, strip): a draw from
+// this thread mixes the GX commands and GX state of the two threads and the
+// graphics chip stops (black screen, remote rumbling, GUI stuck in
+// GX_DrawDone; DLNA/FTP music resumed after a long pause, fix284).
+static int wii_mplayer_draws(void)
+{
+	return mpctx->sh_video && mpctx->video_out && vo_config_count;
+}
 
 int fixed_vo;
 
@@ -1939,6 +1998,15 @@ static void wiiSeek(int sec, int mode)
 }
 
 unsigned waitLag = 0;
+static int wii_av_hold = 0;           // a new file: no sound until its first picture
+// TV channels (HLS): the cache holds only the few seconds the server has
+// (fix272). Pause below this fill, start again from the other one (% of
+// the cache, 16 MB: 0.5% = 80 KB, 3% = 490 KB)
+#define WII_HLS_LOW_PERCENT    0.5
+#define WII_HLS_RESUME_PERCENT 3.0
+extern int wii_hls_active; // stream_hls.c
+static unsigned int wii_file_start_ms = 0; // when the current file started playing
+static unsigned int wii_av_hold_ms = 0;
 //rumble
 //bool timerRumbleEnable = false;
 //bool rumbleRandEnable = false;
@@ -1963,6 +2031,27 @@ static int check_framedrop(double frame_time)
 			//VIDEO_SetBlack(FALSE);
         } //else if (seek_to_sec && !new_load && total_frame_cnt > 8 && mpctx->demuxer->file_format == 3)
 			//VIDEO_SetBlack(FALSE);
+#ifdef GEKKO
+        // Watchdog for videos the Wii can't decode in real time: the old
+        // behaviour was to drop every frame forever (frozen picture, audio
+        // still playing, sometimes a hang). Stop and tell the user instead.
+        if (mpctx->osd_function == OSD_PAUSE || d > -WII_SLOW_LAG_SEC / 2) {
+            wii_slow_since = 0;
+        } else if (d < -WII_SLOW_LAG_SEC && mpctx->sh_video && wii_stop_if_slow) {
+            unsigned int now = GetTimerMS();
+            if (wii_slow_since == 0)
+                wii_slow_since = now ? now : 1;
+            else if (now - wii_slow_since > WII_SLOW_TIME_MS) {
+                mp_msg(MSGT_CPLAYER, MSGL_WARN, "video too slow (A-V %.1fs), stopping\n", d);
+                wii_slow_since = 0;
+                wii_error   = WII_ERROR_TOO_SLOW;
+                wii_error_w = mpctx->sh_video->disp_w;
+                wii_error_h = mpctx->sh_video->disp_h;
+                mpctx->eof  = 1;
+                return frame_dropping;
+            }
+        }
+#endif
         // we should avoid dropping too many frames in sequence unless we
         // are too late. and we allow 100ms A-V delay here:
 		if(waitLag != 0)
@@ -2749,6 +2838,11 @@ else
     mp_msg(MSGT_CPLAYER, MSGL_INFO, "==========================================================================\n");
 
     if (!sh_video->initialized) {
+#ifdef GEKKO
+        wii_vcodec_fail_fourcc = sh_video->format ? sh_video->format : 1;
+        wii_error_w = sh_video->disp_w;
+        wii_error_h = sh_video->disp_h;
+#endif
         if (!fixed_vo)
             uninit_player(INITIALIZED_VO);
         goto err_out;
@@ -2908,6 +3002,7 @@ static void pause_loop(void)
 #ifdef GEKKO
   SetLastDVDMotorTime();
   mp_cmd_t* cmd=NULL;
+  unsigned int pause_start = GetTimerMS();
 
   if (mpctx->audio_out && mpctx->sh_audio)
     mpctx->audio_out->pause(); // pause audio, keep data if possible
@@ -2947,7 +3042,8 @@ static void pause_loop(void)
 		cmd = mp_input_get_cmd(0,1,0); //execute the command
 		run_command(mpctx, cmd);
 		mp_cmd_free(cmd);
-		DrawMPlayer(); //copy screen
+		if(wii_mplayer_draws()) // music: the GUI draws (fix284)
+			DrawMPlayer(); //copy screen
 		pause_gui=0; 
 		PauseAndGotoGUI();
   }
@@ -2966,6 +3062,7 @@ static void pause_loop(void)
   { //unpause
     cmd = mp_input_get_cmd(0,1,0);
     if(cmd) mp_cmd_free(cmd);
+    wii_resume_network(GetTimerMS() - pause_start);
   }
   else
   {
@@ -3162,6 +3259,11 @@ static void edl_update(MPContext *mpctx)
 static int seek(MPContext *mpctx, double amount, int style)
 {
     current_module = "seek";
+#ifdef GEKKO
+    mp_msg(MSGT_CPLAYER, MSGL_INFO, "wii: seek %.1f style %d (at %.1f of %.1f s)\n", amount, style,
+        mpctx->demuxer ? demuxer_get_current_time(mpctx->demuxer) : -1.0,
+        mpctx->demuxer ? demuxer_get_time_length(mpctx->demuxer) : -1.0);
+#endif
     if (demux_seek(mpctx->demuxer, amount, audio_delay, style) == 0)
         return -1;
 
@@ -3595,10 +3697,20 @@ if(partitionlabel)
 if(end_film_error==0)
 {
   if(!FindNextFile(true))
-  controlledbygui = 1; // send control back to GUI
+  {
+    wii_hide_loading(); // the GUI draws from now on
+    wii_last_was_video = 0;
+    controlledbygui = 1; // send control back to GUI
+    wii_end_film_ms = 0; // no direct change to another file: nothing to time
+  }
 }
 else //end film by error
+{
+	wii_hide_loading(); // the GUI draws from now on
+	wii_last_was_video = 0;
 	controlledbygui = 1; // send control back to GUI
+	wii_end_film_ms = 0;
+}
 
 do 
 {
@@ -3798,9 +3910,60 @@ audio_delay=0;
   	stream_cache_size=-1;
   else
   	stream_cache_size=orig_stream_cache_size;
+
+  // network files must always go through the cache: otherwise the player
+  // thread waits for the network itself and video stutters (seen on FTP)
+  if(stream_cache_size <= 0 && (strncmp(filename,"ftp",3) == 0 ||
+     strncmp(filename,"smb",3) == 0 || wii_is_web(filename)))
+  	stream_cache_size=8*1024;
+  // web servers: the speed swings a lot, keep a big reserve like YouTube does
+  // (the buffer is allocated at 16 MB at startup, see MPLAYER_BUFFER_SIZE)
+  if(wii_is_web(filename))
+  	stream_cache_size=16*1024;
 #endif
+#ifdef GEKKO
+    wii_vcodec_fail_fourcc = 0;
+    errno = 0;
+    ftpResetStats(); // debug counters are per file
+    cache_debug_reset();
+    cache_dbg_enable = -9; // "not attempted" until stream_enable_cache runs
+    wii_net_error = 0;
+    { extern volatile int wii_stream_closing; wii_stream_closing = 0; }
+    wii_http_status = 0;
+    { extern int wii_http_same_host_ok; wii_http_same_host_ok = 0; }
+    { extern int wii_net_read_errors; wii_net_read_errors = 0; }
+    { extern int http_browser_headers; http_browser_headers = 0; } // per file
+#endif
+    wii_show_loading(); // next/previous/auto-play: show it instead of a frozen picture
+#ifdef GEKKO
+    // diagnostics: the same file opened again within a few seconds (the next
+    // episode "restarting" after a freeze)
+    {
+        static char last_open[MAXPATHLEN];
+        static unsigned int last_open_ms = 0;
+        unsigned int now = GetTimerMS();
+        if(filename && last_open_ms && now - last_open_ms < 30000 && strcmp(last_open, filename) == 0)
+        {
+            extern void SaveDebugLog(const char *reason, const char *file);
+            SaveDebugLog("same file opened again within 30 s", filename);
+        }
+        snprintf(last_open, sizeof(last_open), "%s", filename ? filename : "");
+        last_open_ms = now;
+    }
+#endif
+    HeapCheck("before open_stream");
     mpctx->stream  = open_stream(filename, 0, &mpctx->file_format);
+    HeapCheck("after open_stream");
     if (!mpctx->stream) { // error...
+#ifdef GEKKO
+        wii_hide_loading();
+#endif
+#ifdef GEKKO
+        if (controlledbygui != 2) { // not cancelled by the user
+            wii_error_errno = errno;
+            wii_error = (wii_net_error || wii_http_status) ? WII_ERROR_NET : WII_ERROR_OPEN;
+        }
+#endif
         mpctx->eof = libmpdemux_was_interrupted(PT_NEXT_ENTRY);
         goto goto_next_file;
     }
@@ -3808,8 +3971,15 @@ audio_delay=0;
 
 #ifdef GEKKO
   strcpy(fileplaying, filename);
-  strncpy(partitionlabelplaying, partitionlabel, sizeof(partitionlabelplaying)); 
-  partitionlabel[sizeof(partitionlabelplaying)-1] = '\0';
+  // fix162: the terminator was written into partitionlabel (a strdup, often
+  // of "": one byte) at index 49, i.e. 49 bytes past a tiny heap block. That
+  // zero byte cut the file name at byte 17 when the name was the next block
+  // ("smb1:/Meiko - Coc": songs on SMB took 15 s to start) and damaged
+  // malloc's chunk headers otherwise (the crashes in malloc after changing
+  // song). Found with a data address breakpoint armed in every thread.
+  // Bug present since the first commit of WiiMC.
+  snprintf(partitionlabelplaying, sizeof(partitionlabelplaying), "%s",
+           partitionlabel ? partitionlabel : "");
 #endif
 
 #ifdef CONFIG_GUI
@@ -3913,9 +4083,22 @@ goto_enable_cache:
 #ifdef GEKKO
 stream_cache_min_percent=0.2;
 #endif
+        {
+        int seek_limit = stream_cache_size * 1024 * (stream_cache_seek_min_percent / 100.0);
+#ifdef GEKKO
+        // web servers: a forward jump shorter than seek_limit is downloaded
+        // instead of reconnecting at the new position. With the 16 MB cache that
+        // was 8 MB: badly interleaved files (the demuxer jumps back and forth by
+        // a few MB) took over a minute to open and failed. A real seek is just a
+        // reconnection, so keep the read-through distance small.
+        if(wii_is_web(filename) && seek_limit > 512*1024)
+            seek_limit = 512*1024;
+#endif
         res = stream_enable_cache(mpctx->stream, stream_cache_size * 1024,
                                   stream_cache_size * 1024 * (stream_cache_min_percent / 100.0),
-                                  stream_cache_size * 1024 * (stream_cache_seek_min_percent / 100.0));
+                                  seek_limit);
+        HeapCheck("after stream_enable_cache");
+        }
         if (res == 0)
             if ((mpctx->eof = libmpdemux_was_interrupted(PT_NEXT_ENTRY)))
                 goto goto_next_file;
@@ -3925,6 +4108,10 @@ stream_cache_min_percent=0.2;
     current_module = "demux_open";
 
     mpctx->demuxer = demux_open(mpctx->stream, mpctx->file_format, audio_id, video_id, dvdsub_id, filename);
+#ifdef GEKKO
+    HeapCheck("after demux_open");
+    wii_hide_loading(); // the codecs/video output are set up next: stop redrawing
+#endif
 
     // HACK to get MOV Reference Files working
     if (mpctx->demuxer && mpctx->demuxer->type == DEMUXER_TYPE_PLAYLIST) {
@@ -3981,8 +4168,21 @@ stream_cache_min_percent=0.2;
         }
     }
 
-    if (!mpctx->demuxer)
+    if (!mpctx->demuxer) {
+#ifdef GEKKO
+        if (controlledbygui != 2)
+        {
+            extern int wii_net_read_errors;
+            if (wii_http_status >= 400) // the server refused (e.g. limiting us)
+                wii_error = WII_ERROR_NET;
+            else if (stream_error(mpctx->stream) || wii_net_read_errors)
+                wii_error = WII_ERROR_READ; // the connection broke while opening
+            else
+                wii_error = WII_ERROR_FORMAT;
+        }
+#endif
         goto goto_next_file;
+    }
     if (dvd_chapter > 1) {
         float pts;
         if (demuxer_seek_chapter(mpctx->demuxer, dvd_chapter - 1, 1, &pts, NULL, NULL) >= 0 && pts > -1.0)
@@ -4186,14 +4386,17 @@ stream_cache_min_percent=0.2;
      wiiTiledRender = false;
   }
 
-/*
-  // check if video has a higher resolution than the Wii can handle
-  if(mpctx->sh_video && (mpctx->sh_video->disp_w > MAX_WIDTH || mpctx->sh_video->disp_h > MAX_HEIGHT))
+  // check if video has a higher resolution than the Wii can handle.
+  // The YUV textures are allocated for WII_MAX_VIDEO_W x WII_MAX_VIDEO_H
+  // (see GX_AllocTextureMemory); anything larger can't be shown and
+  // previously froze or crashed the console.
+  if(mpctx->sh_video && (mpctx->sh_video->disp_w > WII_MAX_VIDEO_W || mpctx->sh_video->disp_h > WII_MAX_VIDEO_H))
   {
-	wii_error = 1; // resolution too large
+	wii_error = WII_ERROR_RESOLUTION;
+	wii_error_w = mpctx->sh_video->disp_w;
+	wii_error_h = mpctx->sh_video->disp_h;
 	goto goto_next_file;
   }
- */
 #endif
 
     if (mpctx->sh_video)
@@ -4206,8 +4409,13 @@ stream_cache_min_percent=0.2;
 #ifdef CONFIG_FREETYPE
         force_load_font = 1;
 #endif
-    } else if (!mpctx->sh_audio)
+    } else if (!mpctx->sh_audio) {
+#ifdef GEKKO
+        if (controlledbygui != 2 && !wii_error)
+            wii_error = WII_ERROR_FORMAT; // no audio or video stream found
+#endif
         goto goto_next_file;
+    }
 
 //================== MAIN: ==========================
     current_module = "main";
@@ -4273,8 +4481,24 @@ stream_cache_min_percent=0.2;
             //if(!fixed_vo) uninit_player(INITIALIZED_VO);
         }
 
-        if (!mpctx->sh_video && !mpctx->sh_audio)
+        if (!mpctx->sh_video && !mpctx->sh_audio) {
+#ifdef GEKKO
+            if (controlledbygui != 2 && !wii_error)
+            {
+                // the decoder found no usable data: over the network that is
+                // usually a connection that broke while opening (the MP3 of
+                // archive.org seen as "unsupported" was cut data, not the codec)
+                extern int wii_net_read_errors;
+                if (wii_http_status >= 400)
+                    wii_error = WII_ERROR_NET;
+                else if (wii_net_read_errors)
+                    wii_error = WII_ERROR_READ;
+                else
+                    wii_error = WII_ERROR_NOCODEC;
+            }
+#endif
             goto goto_next_file;
+        }
 
         //if(demuxer->file_format!=DEMUXER_TYPE_AVI) pts_from_bps=0; // it must be 0 for mpeg/asf!
        // if (force_fps && mpctx->sh_video) {
@@ -4331,7 +4555,7 @@ if (mpctx->sh_video)
 	stream_cache_min_percent=orig_stream_cache_min_percent;
 	stream_cache_seek_min_percent=orig_stream_cache_seek_min_percent;
 
-	if(strncmp(fileplaying,"http:",5) == 0 || strncmp(fileplaying,"mms:",4) == 0)
+	if(wii_is_web(fileplaying) || strncmp(fileplaying,"mms:",4) == 0)
 	{
 		stream_cache_min_percent=online_stream_cache_min_percent;
 		stream_cache_seek_min_percent=5;
@@ -4339,7 +4563,10 @@ if (mpctx->sh_video)
 	else if(strncmp(fileplaying,"dvd:",4) != 0 && strncmp(fileplaying,"dvdnav:",7) != 0)
 	{
 		seek_to_sec = load_restore_point(fileplaying, partitionlabelplaying) - 8;
-		if(seek_to_sec < 0 || seek_to_sec+120 > demuxer_get_time_length(mpctx->demuxer))
+		// a restore point in the first half minute is not worth a seek: the
+		// start was heard twice (seek over the network: frozen picture,
+		// "Loading", then the same seconds again)
+		if(seek_to_sec < 22 || seek_to_sec+120 > demuxer_get_time_length(mpctx->demuxer))
 			seek_to_sec = 0;
 	}
 
@@ -4372,10 +4599,14 @@ if (mpctx->sh_video)
 	}
 #endif
 
-        // Restore Points
-        if (seek_to_sec && !useDumbRP) {
+        // Restore Points: jump there before playing, so the file starts at
+        // the right place (the "dumb" way, jumping after the first frames,
+        // is kept only for AVI, where the early seek misbehaved: with it the
+        // first seconds were heard, then a frozen picture during the jump)
+        if (seek_to_sec && (!useDumbRP || mpctx->demuxer->file_format != DEMUXER_TYPE_AVI)) {
             seek(mpctx, seek_to_sec, SEEK_ABSOLUTE);
             end_at.pos += seek_to_sec;
+            new_load = false; // done: no second jump after the first frames
         }
 
 #ifdef CONFIG_DVDNAV
@@ -4390,11 +4621,35 @@ if (mpctx->sh_video)
 
 mpctx->osd_function=OSD_PLAY;
 playing_file=true;
+HeapCheck("playback starts");
+wii_hide_loading(); // the file is open: the buffering popup takes over if needed
+wii_last_was_video = (mpctx->sh_video != NULL);
+if(wii_end_film_ms)
+{
+	// changing to the next/previous file took long: keep what happened
+	unsigned took = GetTimerMS() - wii_end_film_ms;
+	wii_end_film_ms = 0;
+	if(took > 5000)
+	{
+		extern void SaveDebugLog(const char *reason, const char *file);
+		char why[80];
+		snprintf(why, sizeof(why), "slow change to the next file: %u.%u s", took / 1000, (took % 1000) / 100);
+		SaveDebugLog(why, filename);
+	}
+}
 pause_low_cache=0;
 mpctx->eof=0;
 
 GetRelativeTime();
 total_time_usage_start=GetTimer();
+
+// Audio and video start together: no sound before the first picture is
+// ready. Changing to the next video over the network, the sound started
+// while the picture stayed on the last frame of the previous video, then
+// the frames came late and were dropped until the cache ran dry.
+wii_av_hold = (mpctx->sh_video && mpctx->sh_audio);
+wii_av_hold_ms = GetTimerMS();
+wii_file_start_ms = wii_av_hold_ms;
 
 // Delay here, fixes slowdown when loading video from slow SD cards
 //	if(delay_load && !strncmp(fileplaying,"sd",2)) {
@@ -4412,6 +4667,19 @@ total_time_usage_start=GetTimer();
                     goto goto_next_file;
             }
 
+#ifdef GEKKO
+            {
+                // refused free() calls (heapcheck.c): the GUI thread, which
+                // writes them otherwise, is stopped during a video (fix148)
+                extern void HeapLogBadFrees(void);
+                static unsigned last_bad_log = 0;
+                unsigned now_ms = (unsigned)GetTimerMS();
+                if(now_ms - last_bad_log > 2000) {
+                    last_bad_log = now_ms;
+                    HeapLogBadFrees();
+                }
+            }
+#endif
             if (!mpctx->sh_audio && mpctx->d_audio->sh) {
                 mpctx->sh_audio     = mpctx->d_audio->sh;
                 mpctx->sh_audio->ds = mpctx->d_audio;
@@ -4420,7 +4688,7 @@ total_time_usage_start=GetTimer();
 
 /*========================== PLAY AUDIO ============================*/
 
-            if (mpctx->sh_audio)
+            if (mpctx->sh_audio && !wii_av_hold)
                 if (!fill_audio_out_buffers())
                     // at eof, all audio at least written to ao
                     if (!mpctx->sh_video)
@@ -4475,12 +4743,49 @@ total_time_usage_start=GetTimer();
                         // only stop playing when audio is at end as well
                         if (!mpctx->sh_audio || mpctx->d_audio->eof)
                             mpctx->eof = 1;
+#ifdef GEKKO
+                        // The video is over (the demuxer has no more video
+                        // data) and only sound is left: end the file now, the
+                        // way the next button does. Some MP4s have ~40 s of
+                        // sound (the credits) after their last picture; played
+                        // to the end that way, the next file showed no picture
+                        // at all (frozen, then restarted), while ending it with
+                        // the next button mid-video always worked (MLO 01x08).
+                        else if (mpctx->d_video && mpctx->d_video->eof && !wii_skip_request)
+                        {
+                            printf("wii: video over at %.1f s, only sound left: ending the file\n",
+                                demuxer_get_current_time(mpctx->demuxer));
+                            wii_skip_request = 1; // handled below, like the next button
+                        }
+#endif
                     } else {
                         // might return with !eof && !blit_frame if !correct_pts
                         mpctx->num_buffered_frames += blit_frame;
                         mpctx->time_frame += frame_time / playback_speed; // for nosound
                     }
                 }
+#ifdef GEKKO
+                // the first picture is ready (or none came in 5 s): sound may start
+                // (with a restore point to jump to: after the jump, so the
+                // first seconds are not heard before it)
+                if (wii_av_hold && ((mpctx->num_buffered_frames > 0 &&
+                    !(seek_to_sec && new_load && useDumbRP)) || mpctx->eof ||
+                    GetTimerMS() - wii_av_hold_ms > 15000))
+                {
+                    wii_av_hold = 0;
+                    {
+                        extern int WiiDebugLevel(void);
+                        if(WiiDebugLevel() == 4)
+                        {
+                            extern void SaveDebugLog(const char *reason, const char *file);
+                            SaveDebugLog("video started (diagnostics): first picture ready", filename);
+                        }
+                    }
+                    mpctx->time_frame = 0;
+                    (void)GetRelativeTime(); // the wait is not lateness
+                    waitLag = 24;            // and no frame dropping in the first second
+                }
+#endif
 
 // ==========================================================================
 
@@ -4606,8 +4911,26 @@ total_time_usage_start=GetTimer();
             current_module = "pause";
 
 #ifdef GEKKO
+	if(wii_skip_request) // next/previous video requested from the GUI
+	{
+		wii_skip_request = 0;
+		// at once, drawn by this thread (the redraw thread starts only once
+		// this file is closed: two threads must never draw at the same time)
+		if(menuMode && mpctx->video_out && vo_config_count)
+		{
+			ShowStatusPopup("Loading...", NULL);
+			DrawMPlayer();
+			wii_loading_shown = 1;
+		}
+		mpctx->eof = 1;
+	}
 	//low cache
-	if (mpctx->osd_function != OSD_PAUSE && stream_cache_size > 0.0 && stream_cache_min_percent> 1.0 && cache_fill_status<6.0 && cache_fill_status>=0.0)
+	// a TV channel (HLS, fix272): the server only has the last pieces (a few
+	// seconds), far less than 6% of the cache: the channel paused for
+	// "Buffering" again and again (Pluto TV, audio far ahead). There only an
+	// almost empty cache pauses
+	if (mpctx->osd_function != OSD_PAUSE && stream_cache_size > 0.0 && stream_cache_min_percent> 1.0 &&
+	    cache_fill_status < (wii_hls_active ? WII_HLS_LOW_PERCENT : 6.0) && cache_fill_status>=0.0)
 	{
 		pause_low_cache=1;
 		mpctx->osd_function = OSD_PAUSE;
@@ -4813,6 +5136,21 @@ total_time_usage_start=GetTimer();
 goto_next_file:  // don't jump here after ao/vo/getch initialization!
 
     mp_msg(MSGT_CPLAYER, MSGL_INFO, "\n");
+#ifdef GEKKO
+    // diagnostics (Full): how each video ended, with the messages before it
+    {
+        extern int WiiDebugLevel(void);
+        if(WiiDebugLevel() == 4 && mpctx->sh_video && mpctx->demuxer)
+        {
+            extern void SaveDebugLog(const char *reason, const char *file);
+            char why[120];
+            snprintf(why, sizeof(why), "video ended (diagnostics): eof %d at %.1f of %.1f s, skip %d",
+                mpctx->eof, demuxer_get_current_time(mpctx->demuxer),
+                demuxer_get_time_length(mpctx->demuxer), wii_skip_request);
+            SaveDebugLog(why, filename);
+        }
+    }
+#endif
 
     if (benchmark) {
         double tot = video_time_usage + vout_time_usage + audio_time_usage;
@@ -4868,9 +5206,23 @@ sync_interlace = 0;
 DisableVideoImg();
 save_restore_point(fileplaying, partitionlabelplaying);
 end_film_error=stream_error(mpctx->stream);
+if(wii_error == WII_ERROR_RESOLUTION || wii_error == WII_ERROR_TOO_SLOW || wii_error == WII_ERROR_LOST)
+	end_film_error=1; // don't auto-play the next video, go back to the GUI and show why
+wii_slow_since = 0;
 printf("mplayer: end film. UNINIT. err: %i\n",stream_error(mpctx->stream));
+{ extern volatile int wii_stream_closing; wii_stream_closing = 1; } // no reconnections from now on
+wii_end_film_ms = GetTimerMS(); // to measure how long the change to the next file takes
 
-uninit_player(INITIALIZED_ALL);
+{
+	// no redrawing while the player tears the file down
+	int anim_was_on = wii_anim_run;
+	wii_anim_stop();
+	HeapCheck("end film, before uninit");
+	uninit_player(INITIALIZED_ALL);
+	HeapCheck("after uninit_player");
+	if(anim_was_on || wii_loading_shown)
+		wii_anim_run = 1; // next/previous: keep it moving while the next file opens
+}
 //uninit_player(INITIALIZED_ALL-(INITIALIZED_DEMUXER+INITIALIZED_INPUT+INITIALIZED_VCODEC+INITIALIZED_GETCH2+INITIALIZED_GUI+(fixed_vo?INITIALIZED_VO:0)));
 //uninit_player(INITIALIZED_ALL-(INITIALIZED_INPUT+INITIALIZED_GETCH2));
 
@@ -4970,6 +5322,7 @@ goto play_next_file;
  * Wii support code
  ***************************************************************************/
 #include <ogc/system.h>
+#include <ogc/lwp.h>
 
 #define MAX_RESTORE_POINTS 50
 
@@ -5028,7 +5381,7 @@ static void save_restore_point(char *_filename, char *_partitionlabel)
 
 	if(	strncmp(_filename,"dvd:",4) == 0 || 
 		strncmp(_filename,"dvdnav:",7) == 0 || 
-		strncmp(_filename,"http:",5) == 0 ||
+		wii_is_web(_filename) ||
 		strncmp(_filename,"mms:",4) == 0)
 		return;
 
@@ -5170,6 +5523,7 @@ static float timing_sleep(float time_frame)
 
 void PauseAndGotoGUI()
 {
+	unsigned int pause_start = GetTimerMS();
 	SetLastDVDMotorTime();
 
 	//Set FPS back if altered
@@ -5207,8 +5561,33 @@ void PauseAndGotoGUI()
 		save_restore_point(fileplaying, partitionlabelplaying);
 
 	stop_cache_thread = 1;
-	while(!CacheThreadSuspended())
-		usleep(50);
+	{
+		// a TV channel (stream_hls.c) may be waiting for the server inside a
+		// piece: wake its connection, as cache_uninit() does, or B left the
+		// screen black until the server answered (fix218). Only for
+		// channels: an ordinary http video keeps its connection for "Resume"
+		extern int wii_hls_active;
+		extern volatile int stream_net_active_fd;
+		extern int net_shutdown(int s, unsigned int how);
+		unsigned int t0 = GetTimerMS(), next_kick = 200;
+		while(!CacheThreadSuspended())
+		{
+			usleep(50);
+			if(wii_hls_active && GetTimerMS() - t0 >= next_kick)
+			{
+				int fd = stream_net_active_fd;
+				next_kick += 250;
+				if(fd >= 0)
+					net_shutdown(fd, 2);
+			}
+		}
+	}
+
+	// the paused video's FTP connections sit idle while the menu is shown and
+	// the server drops them after a few minutes; close them cleanly now so the
+	// menu never touches a dead socket ("Resume" logs in again on its own)
+	if(strncmp(fileplaying, "ftp", 3) == 0)
+		ftpCloseConnections(fileplaying);
 
 	printf("sent control to gui\n");
 	if (controlledbygui == 0)
@@ -5230,7 +5609,11 @@ void PauseAndGotoGUI()
 
 	printf("reinit mplayer video/audio\n");
 	reinit_audio();
-	reinit_video();
+	reinit_video(); // waits until the GUI has stopped drawing (ShutdownGui)
+
+	// only now may MPlayer draw: calling this before reinit_video() drew the
+	// popup while the GUI/screensaver was still drawing -> GX corrupted, crash
+	wii_resume_network(GetTimerMS() - pause_start);
 
 	mpctx->osd_function = OSD_PLAY;
 
@@ -5252,10 +5635,266 @@ void PauseAndGotoGUI()
 	GetRelativeTime(); // ignore time that passed during pause
 }
 
+// After a long pause the server has usually closed the connection. Instead of
+// resuming at once and recovering while playing (stutter), reconnect now and
+// let the cache fill a bit, with a message on screen.
+#define WII_RESUME_RECONNECT_MS 30000 // pauses shorter than this resume directly
+#define WII_RESUME_FILL_PERCENT 50    // wait for at least this cache fill
+#define WII_RESUME_MAX_WAIT_MS  15000 // never wait longer than this
+#define WII_POPUP_MIN_MS        2000  // keep the popup readable, don't just flash it
+static int wii_loading_shown = 0; // (declared above)
+// "Loading..." popup over the last picture while the next video is opened
+// (next/previous button, auto-play). The menu's own loading window can't be
+// seen then: the menu is not drawing while a video plays. Also called by the
+// cache prefill (cache2.c), so it can be called again to spin the throbber.
+//
+// While the player thread is blocked opening the next file (several HTTP
+// connections: redirect, open, index at the end of an MP4, back to the start)
+// nothing redrew the screen: the picture and the pointer looked frozen for
+// 5-10 s. A small thread redraws the last picture with the spinning popup
+// until the file is open. It only draws while the player thread does not:
+// it is stopped before anything that touches the video output.
+static lwp_t wii_anim_thread = LWP_THREAD_NULL;
+// it draws the GUI (text through FreeType): 16 KB overflowed into the data
+// next to it when a new character was rendered
+static u8 wii_anim_stack[64*1024] ATTRIBUTE_ALIGN(32);
+static volatile int wii_anim_run = 0;
+static volatile int wii_anim_busy = 0;
+static volatile int wii_last_was_video = 0; // (declared above) a video picture is on screen (textures valid)
+
+static void *wii_anim_proc(void *arg)
+{
+	while(1)
+	{
+		if(wii_anim_run)
+		{
+			wii_anim_busy = 1;
+			// (between two files the video output is uninitialised, but its
+			// textures still hold the last picture: drawing them is safe until
+			// the next file configures the output, and we stop before that)
+			if(wii_anim_run && menuMode && controlledbygui == 0 && wii_last_was_video)
+			{
+				ShowStatusPopup("Loading...", NULL); // also spins the throbber
+				DrawMPlayer();
+			}
+			wii_anim_busy = 0;
+			{ static int n = 0; if(++n % 20 == 0) HeapCheck("animator"); }
+		}
+		usleep(25*1000); // ~40 redraws/s: the throbber turns about as fast as usual
+	}
+	return NULL;
+}
+
+static void wii_anim_stop(void)
+{
+	wii_anim_run = 0;
+	while(wii_anim_busy)
+		usleep(1000);
+}
+
+void wii_show_loading(void)
+{
+	if(!menuMode || !wii_last_was_video || controlledbygui == 2)
+		return; // not coming from a video (from the menu its own window is shown)
+	if(wii_anim_thread == LWP_THREAD_NULL)
+		LWP_CreateThread(&wii_anim_thread, wii_anim_proc, NULL, wii_anim_stack, sizeof(wii_anim_stack), 69);
+	wii_loading_shown = 1;
+	wii_anim_run = 1;
+}
+static void wii_hide_loading(void)
+{
+	wii_anim_stop();
+	if(!wii_loading_shown)
+		return;
+	wii_loading_shown = 0;
+	ShowStatusPopup(NULL, NULL);
+}
+
+static void wii_resume_network(unsigned int paused_ms)
+{
+	unsigned int start;
+	char txt[16];
+	int draws;
+
+	int is_ftp = !strncmp(fileplaying, "ftp", 3); // FTP devices: ftp1:, ftp2: ...
+	int is_http = wii_is_web(fileplaying);
+
+	if(paused_ms < WII_RESUME_RECONNECT_MS || controlledbygui == 2)
+		return;
+	if(!is_ftp && !is_http)
+		return;
+
+	start = GetTimerMS();
+	draws = wii_mplayer_draws(); // music: the GUI draws, no popup (fix284)
+	PlayerNetState(PLAYER_NET_RECONNECTING, 0); // ...it shows this (fix285)
+	if(draws)
+	{
+		ShowStatusPopup("Reconnecting to server...", NULL);
+		DrawMPlayer();
+	}
+	if(is_ftp)
+		ftpReconnectPath(fileplaying);
+	else
+	{
+		// the server has usually closed the connection during the pause: the
+		// cache took that for the end of the file and the next episode started.
+		// Reopen it at the current position, and wake up a read stuck on it.
+		extern volatile int stream_net_reconnect, stream_net_active_fd;
+		int fd = stream_net_active_fd;
+		stream_net_reconnect = 1;
+		if(fd >= 0)
+			net_shutdown(fd, 2);
+	}
+
+	// refill the cache (if needed) and keep the popup up for a minimum time
+	while(controlledbygui != 2)
+	{
+		unsigned int elapsed = GetTimerMS() - start;
+		int filling = stream_cache_size > 0 && cache_fill_status >= 0 &&
+			cache_fill_status < (wii_hls_active ? WII_HLS_RESUME_PERCENT : WII_RESUME_FILL_PERCENT); // fix272
+
+		if(elapsed >= WII_RESUME_MAX_WAIT_MS)
+			break;
+		if(!filling && (elapsed >= WII_POPUP_MIN_MS || !draws)) // music: no popup to keep up
+			break;
+
+		if(filling)
+			PlayerNetState(PLAYER_NET_BUFFERING, (int)(cache_fill_status * 100.0 / (wii_hls_active ? WII_HLS_RESUME_PERCENT : WII_RESUME_FILL_PERCENT)));
+		if(!draws)
+		{
+			usec_sleep(20000); // music: just wait, the GUI keeps drawing
+			continue;
+		}
+		if(filling)
+		{
+			int progress = (int)(cache_fill_status * 100.0 / (wii_hls_active ? WII_HLS_RESUME_PERCENT : WII_RESUME_FILL_PERCENT));
+			snprintf(txt, sizeof(txt), "%d%%", progress);
+			ShowStatusPopup("Buffering", txt);
+		}
+		else
+		{
+			ShowStatusPopup("Reconnecting to server...", NULL); // spin the throbber
+		}
+
+		mpctx->video_out->check_events();
+		DrawMPlayer();
+		usec_sleep(20000);
+	}
+	PlayerNetState(PLAYER_NET_OK, 0);
+	if(draws)
+	{
+		ShowStatusPopup(NULL, NULL);
+		DrawMPlayer();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Smart buffering for network files: compare the download speed of the source
+// with the byte rate of the media, and wait just long enough to (ideally)
+// play to the end without stopping again.
+// ---------------------------------------------------------------------------
+#define WII_BUF_MARGIN_SEC 4.0f   // always keep this much media in the cache
+#define WII_BUF_SAFE_SEC   40.0f  // ... up to this much when the source is barely fast enough
+#define WII_BUF_HTTP_SEC   60.0f  // web videos: always load at least this much before playing
+#define WII_BUF_MAX_PCT    70.0f  // forward part of the cache (1/4 is back buffer)
+
+static int wii_is_network_file(void)
+{
+	return wii_is_web(fileplaying) || !strncmp(fileplaying,"mms:",4) ||
+		!strncmp(fileplaying,"ftp",3) || !strncmp(fileplaying,"smb",3);
+}
+
+// bytes per second of the media being played, 0 if unknown
+static float wii_media_byterate(void)
+{
+	double len = mpctx->demuxer ? demuxer_get_time_length(mpctx->demuxer) : 0;
+
+	if(len > 1 && mpctx->stream && mpctx->stream->end_pos > 0)
+		return (float)(mpctx->stream->end_pos / len);
+
+	{
+		float bps = 0;
+		if(mpctx->sh_video) bps += mpctx->sh_video->i_bps;
+		if(mpctx->sh_audio) bps += mpctx->sh_audio->i_bps;
+		return bps;
+	}
+}
+
+// cache fill (percent of the cache) to reach before playing again.
+// eta_s: estimated seconds to get there (-1 unknown)
+static float wii_buffer_target(float base, int *eta_s)
+{
+	float speed = cache_get_speed();      // bytes/s from the source
+	float rate = wii_media_byterate();    // bytes/s consumed by playback
+	float cache_bytes = stream_cache_size * 1024.0f;
+	double len, pos, remaining;
+	float need, pct;
+
+	*eta_s = -1;
+
+	if(speed <= 0 || rate <= 0 || cache_bytes <= 0)
+		return base; // not measured yet: old behaviour
+
+	len = demuxer_get_time_length(mpctx->demuxer);
+	pos = demuxer_get_current_time(mpctx->demuxer);
+	remaining = (len > pos) ? len - pos : 600; // unknown length: plan for 10 min
+
+	// The speed of a web server swings a lot: with a source only a little faster
+	// than the video (e.g. 115 KB/s for a 95 KB/s video) 4 s of margin ran out
+	// almost at once and buffering kept popping up. Keep more margin the closer
+	// the two speeds are, and plan with a pessimistic speed.
+	{
+		float ratio = speed / rate;
+		float margin = WII_BUF_MARGIN_SEC;
+		float slow = speed * 0.85f;
+
+		if(ratio < 2.0f)
+		{
+			margin += (2.0f - ratio) * (WII_BUF_SAFE_SEC - WII_BUF_MARGIN_SEC);
+			if(margin > WII_BUF_SAFE_SEC) margin = WII_BUF_SAFE_SEC;
+		}
+		// web servers: YouTube-like, start (and restart after running dry)
+		// only with a real reserve of video loaded
+		if(wii_is_web(fileplaying) && margin < WII_BUF_HTTP_SEC)
+			margin = WII_BUF_HTTP_SEC;
+		need = rate * margin;
+		if(slow < rate) // source slower than playback: cover the deficit
+			need += (rate - slow) * (float)remaining * 1.1f;
+	}
+
+	pct = need * 100.0f / cache_bytes;
+	if(pct > WII_BUF_MAX_PCT) pct = WII_BUF_MAX_PCT;
+	if(pct < 1) pct = 1;
+
+	if(cache_fill_status >= 0 && cache_fill_status < pct)
+		*eta_s = (int)((pct - cache_fill_status) * cache_bytes / 100.0f / speed) + 1;
+	else
+		*eta_s = 0;
+
+	return pct;
+}
+
+// Network files only (web, FTP, SMB): tells the music player and the strip
+// that the cache is filling, and whether data still arrives (no growth for
+// 10 s: "Server not responding"). A local file never waits on a server, so
+// low_cache_loop() does not call this for it (fix285).
+static void wii_net_buffering_state(int progress, float *last_fill, unsigned *last_growth)
+{
+	if(cache_fill_status > *last_fill)
+	{
+		*last_fill = cache_fill_status;
+		*last_growth = GetTimerMS();
+	}
+	PlayerNetState(GetTimerMS() - *last_growth >= 10000 ? PLAYER_NET_NO_DATA : PLAYER_NET_BUFFERING, progress);
+}
+
 static void low_cache_loop(void)
 {
+	extern volatile int wii_hls_waiting; // stream_hls.c: at the live end, waiting for new pieces
 	float percent;
 	int progress;
+	int eta;
+	char msg[64];
 	//int brk_cmd;
 	mp_cmd_t* cmd=NULL;
 
@@ -5264,6 +5903,16 @@ static void low_cache_loop(void)
 
 	if (mpctx->video_out && mpctx->sh_video && vo_config_count)
 		mpctx->video_out->control(VOCTRL_PAUSE, NULL);
+
+	// diagnostics: the cache ran dry right after the start of a file
+	if(wii_file_start_ms && GetTimerMS() - wii_file_start_ms < 30000)
+	{
+		extern void SaveDebugLog(const char *reason, const char *file);
+		char why[96];
+		snprintf(why, sizeof(why), "cache empty %u s after the start (fill %.1f%%)",
+			(GetTimerMS() - wii_file_start_ms) / 1000, cache_fill_status);
+		SaveDebugLog(why, fileplaying);
+	}
 
 	if(stream_cache_min_percent <= 0 || stream_cache_min_percent > 100)
 		stream_cache_min_percent = orig_stream_cache_min_percent; // reset to a sane number
@@ -5275,8 +5924,39 @@ static void low_cache_loop(void)
 	else
 		percent=stream_cache_min_percent;
 
+	{
+		float base = percent;
+		unsigned loop_start = GetTimerMS();
+		float last_fill = cache_fill_status;      // fix285: has data arrived
+		unsigned last_growth = loop_start;        // since the last growth
+
 	while ( (cmd = mp_input_get_cmd(0, 0, 1)) == NULL || cmd->pausing == 4)
 	{
+		eta = -1;
+		if(wii_hls_active)
+		{
+			// TV channel (fix272): a little data is enough, and once the
+			// server has no newer piece waiting longer brings nothing
+			percent = WII_HLS_RESUME_PERCENT;
+			if(wii_hls_waiting && cache_fill_status >= WII_HLS_LOW_PERCENT)
+				break;
+		}
+		else if(wii_is_network_file())
+		{
+			percent = wii_buffer_target(base, &eta);
+
+			// At the start the prefill is tiny and ends before the download
+			// speed has been measured (~1 s of reading): the target was the
+			// small default, playback started, the cache ran dry at once and
+			// buffering came back for longer. Wait for the measurement first
+			// (at most 8 s, in case the speed can't be measured).
+			if(cache_get_speed() <= 0 && cache_fill_status >= 0 &&
+				GetTimerMS() - loop_start < 8000 && controlledbygui != 2)
+			{
+				if(percent < 100) percent = 100; // never reached: keep waiting
+			}
+		}
+
 		if(cache_fill_status >= percent || cache_fill_status<0) break;
 
 	    if (cmd)
@@ -5294,18 +5974,34 @@ static void low_cache_loop(void)
 
 		progress = (int)(cache_fill_status*100.0/percent);
 
-		if(progress >= 100 || progress <= 0)
+		// (an empty cache used to break out here at once, so playback restarted
+		// with no data and the buffering popup kept coming back)
+		if(progress >= 100)
 			break; // let's get out of here!
+		if(progress < 1) progress = 1;
 
-		SetBufferingStatus(progress);
+		if(wii_is_network_file()) // a local file needs none of this (fix285)
+			wii_net_buffering_state(progress, &last_fill, &last_growth);
 
-		if (mpctx->sh_video && mpctx->video_out && vo_config_count)
+		{
+			float speed = cache_get_speed();
+			int n = snprintf(msg, sizeof(msg), "%d%%", progress);
+			if(speed > 0)
+				n += snprintf(msg + n, sizeof(msg) - n, "  -  %d KB/s", (int)(speed / 1024));
+			if(eta > 0)
+				snprintf(msg + n, sizeof(msg) - n, "  -  %d:%02d", eta / 60, eta % 60);
+		}
+		if(wii_mplayer_draws()) // music: the GUI draws, no popup (fix284)
+		{
+			ShowStatusPopup("Buffering", msg);
 			mpctx->video_out->check_events();
-
-		DrawMPlayer();
-		usleep(100);
+			DrawMPlayer();
+		}
+		usec_sleep(20000); // was 100us: redrawing that often starved decoding/cache
+	}
 	}
 
+	PlayerNetState(PLAYER_NET_OK, 0);
 	mpctx->osd_function=OSD_PLAY;
 	SetBufferingStatus(0);
 	if((strncmp(filename, "dvd:", 4) == 0 || strncmp(filename, "dvdnav:", 7) == 0) && !dvd_device)
@@ -5360,7 +6056,6 @@ void fast_continue()
  ***************************************************************************/
 void wiiLoadFile(char *_filename, char *_partitionlabel)
 {
-
 	if (partitionlabel)
 	    free(partitionlabel);
 	partitionlabel = (_partitionlabel) ? strdup(_partitionlabel) : strdup("");
@@ -5368,7 +6063,6 @@ void wiiLoadFile(char *_filename, char *_partitionlabel)
 	if(filename)
 		free(filename);
 	filename = strdup(_filename);
-	
 }
 
 void wiiSetTiledVar()
@@ -5509,6 +6203,14 @@ void wiiSeekPos(int sec)
 	wiiSeek(sec, 2);
 }
 
+// relative seek of sec seconds (fix195): going back it lands on the
+// keyframe before the point (demux_lavf: AVSEEK_FLAG_BACKWARD), an
+// absolute seek on the keyframe after it
+void wiiSeekRel(int sec)
+{
+	wiiSeek(sec, 0);
+}
+
 static int wiiSeekForward = 30;
 static int wiiSeekBackward = 10;
 
@@ -5530,6 +6232,18 @@ void wiiFastForward()
 void wiiRewind()
 {
 	wiiSeek(-wiiSeekBackward, 0);
+}
+
+// next/previous video: end the current file as if it had finished, so the
+// normal end-of-file path runs (resume point saved, FindNextFile() picks the
+// file chosen by the GUI)
+void wiiSkipFile()
+{
+	if(!playing_file || controlledbygui == 2)
+		return;
+	wii_skip_request = 1;
+	if(wiiIsPaused())
+		wiiPause(); // the pause loop only wakes up on a command
 }
 
 void wiiSync()
@@ -5612,9 +6326,26 @@ void wiiGetMemory(char * buf)
 	if(!playing_file || controlledbygui == 2)
 		return;
 
-	sprintf(buf, "m1(%.4f) m2(%.4f)",
+	sprintf(buf, "m1(%.2f) m2(%.2f) cache:%d%%",
 		((float)((char*)SYS_GetArena1Hi()-(char*)SYS_GetArena1Lo()))/0x100000,
-								 ((float)((char*)SYS_GetArena2Hi()-(char*)SYS_GetArena2Lo()))/0x100000);
+								 ((float)((char*)SYS_GetArena2Hi()-(char*)SYS_GetArena2Lo()))/0x100000,
+		(int)cache_fill_status);
+}
+
+// debug panel: state of the read-ahead cache (and FTP counters)
+void wiiGetCacheDebug(char * buf, int len)
+{
+	if(!playing_file || controlledbygui == 2 || !mpctx->stream)
+		return;
+	cache_debug_info(mpctx->stream, buf, len);
+}
+
+void wiiGetNetDebug(char * buf, int len)
+{
+	if(!playing_file || controlledbygui == 2)
+		return;
+	if(strncmp(fileplaying, "ftp", 3) == 0)
+		ftpGetStats(buf, len);
 }
 
 void wiiGetFPS(char * buf)
@@ -5781,7 +6512,7 @@ void wiiSetCacheFill(int fill)
 	orig_stream_cache_min_percent = fill;
 
 	// only change fill for local streams
-	if(filename && strncmp(filename,"http:",5) != 0 && strncmp(filename,"mms:",5) != 0)
+	if(filename && !wii_is_web(filename) && strncmp(filename,"mms:",5) != 0)
 		stream_cache_min_percent = fill;
 }
 
@@ -5836,7 +6567,7 @@ void wiiSetOnlineCacheFill(int fill)
 	online_stream_cache_min_percent = fill;
 
 	// only change fill for online streams
-	if(filename && (strncmp(filename,"http:",5) == 0 || strncmp(filename,"mms:",5) == 0))
+	if(filename && (wii_is_web(filename) || strncmp(filename,"mms:",5) == 0))
 		stream_cache_min_percent = fill;
 }
 

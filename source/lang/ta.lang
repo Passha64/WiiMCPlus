@@ -660,3 +660,12 @@ msgstr "நடுத்தர (480x360)"
 
 msgid "High (854x480)"
 msgstr "உயர்வான (854x480)"
+
+msgid "Reconnecting..."
+msgstr "மீண்டும் இணைக்கிறது..."
+
+msgid "No data"
+msgstr "தரவு இல்லை"
+
+msgid "Server not responding"
+msgstr "சேவையகம் பதிலளிக்கவில்லை"

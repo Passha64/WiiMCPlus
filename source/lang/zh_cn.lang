@@ -636,3 +636,12 @@ msgstr "字幕字体文件没有找到。字幕文件不可用。"
 
 msgid "WiiMC does not have DVD access - AHBPROT is not enabled."
 msgstr "WiiMC不能读取DVD-AHBPROT没有开启"
+
+msgid "Reconnecting..."
+msgstr "正在重新连接..."
+
+msgid "No data"
+msgstr "无数据"
+
+msgid "Server not responding"
+msgstr "服务器无响应"

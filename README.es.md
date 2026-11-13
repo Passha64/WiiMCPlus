@@ -1,0 +1,105 @@
+# WiiMC+
+
+**Un reproductor multimedia para Nintendo Wii: vídeos, música, radios y
+canales de TV por internet desde SD, USB, tu PC (SMB, FTP, DLNA) y la web.**
+
+WiiMC+ 1.0.0 está basado en WiiMC 3.1.0, que a su vez está basado en
+[WiiMC](https://github.com/dborth/wiimc) de Tantric y rodries y en WiiMC-SS
+de Diego A. Por Passha64, hecho con la ayuda de la IA.
+
+🇬🇧 [Read in English](README.md) · 🇮🇹 [Leggi in italiano](README.it.md)
+
+## Descarga e instalación
+
+1. Descarga `WiiMCPlus-1.0.0.zip` desde la página [Releases](../../releases).
+2. Copia la carpeta `apps` a la raíz de tu tarjeta SD o memoria USB.
+3. Inicia WiiMC+ desde el Homebrew Channel.
+
+WiiMC+ está en `apps/wiimcplus`, así que puede convivir con un WiiMC antiguo
+en `apps/wiimc`. En el primer inicio copia del WiiMC antiguo la lista de
+Medios online y la carpeta `lists`.
+
+**Canal para el menú Wii (opcional):**
+`WiiMCPlus-Channel-Installer-1.0.0.zip`, también en Releases, instala un
+canal WiiMC+. Copia su carpeta `apps` a la SD e inicia el instalador desde
+el Homebrew Channel. Un canal WiiMC antiguo puede quedarse: sigue abriendo
+el WiiMC antiguo.
+
+## Qué incluye
+
+**Música**
+- Un reproductor de música con la portada, la cola (lista de reproducción) y
+  el tiempo; las canciones se pueden mover o quitar de la cola.
+- Una pequeña barra con portada, título y controles mientras navegas.
+- Títulos de las canciones desde las etiquetas, orden de pistas, aleatorio
+  sin repeticiones, salvapantallas con portada y reloj pensado para
+  televisores de tubo.
+
+**Vídeo**
+- Episodio anterior/siguiente, puntos de reanudación, avance con las flechas.
+- Una barra con el fotograma, el título y el tiempo al volver a la lista con
+  el vídeo en pausa.
+- Subtítulos y pistas de audio, corrección de formato, "16:9 en TV 4:3".
+
+**Red**
+- Recursos compartidos SMB2/SMB3 (SMB1 como reserva), FTP y servidores
+  multimedia DLNA/UPnP encontrados automáticamente.
+- Sitios https (Mbed TLS), reconexión tras una pausa larga, búfer inteligente.
+
+**Radios y canales de TV por internet (IPTV)**
+- "Mis listas": pon los archivos `.m3u`, `.m3u8` o `.pls` de radios y
+  canales de TV en `apps/wiimcplus/lists` y aparecen en Medios online.
+- Canales HLS en directo, también cifrados AES-128; una radio en varios
+  servidores; título de la canción desde la emisión; estado del búfer y de
+  la reconexión en la barra.
+- Incluye una lista de radios de anime y videojuegos.
+
+**Todo lo demás**
+- Menú en 11 idiomas: inglés, español, francés, alemán, italiano,
+  portugués, portugués de Brasil, ruso, ucraniano, búlgaro y japonés. Se
+  muestran nombres en japonés, chino, coreano y cirílico (las fuentes se
+  cargan solo cuando hacen falta).
+- Wii Remote, Classic Controller (también Pro) y mando de GameCube.
+- Ajustes por secciones, con modo normal y avanzado.
+
+Los controles, las radios y los canales de TV se explican en la
+[guía de uso](GUIA-USUARIO.md).
+
+## Notas
+
+- La reproducción de DVD no está probada. Necesita los registros Hollywood
+  abiertos: inicia WiiMC+ desde su canal o desde su entrada en el Homebrew
+  Channel.
+- Los enlaces de YouTube de algunas listas pasan por servicios externos (por
+  ejemplo RiiTube), no por WiiMC+: si uno deja de funcionar, la causa es el
+  servicio.
+- Las traducciones al ruso, ucraniano y búlgaro son nuevas: las correcciones
+  son bienvenidas.
+- ¿Problemas? Pon Opciones → Generales → Diagnóstico en "Registros", repite lo
+  que falló y envía `apps/wiimcplus/wiimc_error_log.txt`.
+
+## Apoyo
+
+WiiMC+ es gratis. Si te gusta, puedes apoyarme o invitarme a un café en
+[Patreon](https://www.patreon.com/cw/Passha64). Novedades, preguntas y
+errores: [u/Passha64 en Reddit](https://www.reddit.com/user/Passha64/).
+
+## Compilar
+
+El código se compila con devkitPPC y libogc2 en Docker:
+
+```
+docker run --rm -v "$PWD":/src -w /src ghcr.io/extremscorner/libogc2@sha256:d575dc7fc373ffcc77248fecf91501117b31650680a985358578cf506ab9af57 make
+```
+
+El resultado es `executables/wiimc.dol` (cópialo como
+`apps/wiimcplus/boot.dol`).
+
+## Licencias
+
+WiiMC+ es software libre bajo la GNU General Public License v3 (`LICENSE`).
+Incluye MPlayer y FFmpeg (GPL), libsmb2 de Ronnie Sahlberg (LGPL 2.1) para
+SMB2/SMB3, Mbed TLS (Apache 2.0) para https y las fuentes Exo 2 y Noto Sans
+CJK (SIL Open Font License).
+
+El historial de versiones está en el [README en inglés](README.md#update-history).

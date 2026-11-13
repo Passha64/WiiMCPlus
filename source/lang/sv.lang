@@ -672,3 +672,12 @@ msgstr "Avstängning vid inaktivitet"
 
 msgid "Invalid subtitle delay."
 msgstr "Ogiltig undertextsynk."
+
+msgid "Reconnecting..."
+msgstr "Återansluter..."
+
+msgid "No data"
+msgstr "Inga data"
+
+msgid "Server not responding"
+msgstr "Servern svarar inte"

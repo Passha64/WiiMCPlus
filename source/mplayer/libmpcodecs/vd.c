@@ -290,10 +290,34 @@ int mpcodecs_config_vo(sh_video_t *sh, int w, int h,
     }
     // time to do aspect ratio corrections...
 
+#ifdef GEKKO
+    // remember the file's own aspect, so that switching from a forced aspect
+    // (WiiMC "4:3") back to "Auto" restores it: before, the forced value
+    // stayed in sh->aspect and 16:9 videos were still stretched to 4:3
+    {
+        static sh_video_t *natural_sh = NULL;
+        static float natural_aspect = 0, last_forced = -100;
+        if (sh != natural_sh) {
+            natural_sh = sh;
+            natural_aspect = sh->aspect;
+            last_forced = -100;
+        } else if (sh->aspect != last_forced) {
+            natural_aspect = sh->aspect; // set by the decoder/demuxer
+        }
+        if (movie_aspect > -1.0) {
+            sh->aspect = movie_aspect;
+            last_forced = movie_aspect;
+        } else {
+            sh->aspect = (sh->stream_aspect != 0.0) ? sh->stream_aspect : natural_aspect;
+            last_forced = -100;
+        }
+    }
+#else
     if (movie_aspect > -1.0)
         sh->aspect = movie_aspect;      // cmdline overrides autodetect
     else if (sh->stream_aspect != 0.0)
         sh->aspect = sh->stream_aspect;
+#endif
 //  if(!sh->aspect) sh->aspect=1.0;
 
     if (opt_screen_size_x || opt_screen_size_y) {

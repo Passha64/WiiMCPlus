@@ -22,6 +22,10 @@
 #include "stream.h"
 
 extern float cache_fill_status;
+void cache_debug_reset(void);
+extern int cache_dbg_enable;
+float cache_get_speed(void);
+void cache_debug_info(stream_t *st, char *buf, int len);
 
 void cache_uninit(stream_t *s);
 int cache_do_control(stream_t *stream, int cmd, void *arg);

@@ -40,12 +40,15 @@
 
 #if defined(GEKKO)
 #include <network.h>
-#define send(a, b, c, d) net_send(a, b, c, d)
-#define recv(a, b, c, d) net_recv(a, b, c, d)
+// send / receive / close go through WiiMC's utils/tls.c: the same as
+// net_send / net_recv / net_close, through TLS on an https connection (fix224)
+#include "../../utils/tls.h"
+#define send(a, b, c, d) wii_sock_send(a, b, c, d)
+#define recv(a, b, c, d) wii_sock_recv(a, b, c, d)
 #define select(a, b, c, d, e) net_select(a, b, c, d, e)
 #define socket(a, b, c) net_socket(a, b, c)
 #define gethostbyname(a) net_gethostbyname(a)
-#define closesocket(a) net_close(a)
+#define closesocket(a) wii_sock_close(a)
 #define setsockopt(a, b, c, d, e) net_setsockopt(a, b, c, d, e)
 #define bind(a, b, c) net_bind(a, b, c)
 #define connect(a, b, c) net_connect(a, b, c)

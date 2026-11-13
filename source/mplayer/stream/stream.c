@@ -63,6 +63,9 @@ extern const stream_info_t stream_info_rtsp;
 extern const stream_info_t stream_info_rtp;
 extern const stream_info_t stream_info_udp;
 extern const stream_info_t stream_info_http1;
+#ifdef GEKKO
+extern const stream_info_t stream_info_hls; // stream_hls.c: TV channels (fix211)
+#endif
 extern const stream_info_t stream_info_http2;
 extern const stream_info_t stream_info_dvb;
 extern const stream_info_t stream_info_tv;
@@ -96,6 +99,9 @@ static const stream_info_t* const auto_open_streams[] = {
   #if !defined(GEKKO)
   &stream_info_netstream,
   #endif
+#ifdef GEKKO
+  &stream_info_hls, // before http: takes only .m3u8 addresses
+#endif
   &stream_info_http1,
   &stream_info_asf,
   &stream_info_pnm,
@@ -305,6 +311,25 @@ static int stream_reconnect(stream_t *s)
     return 1;
 }
 
+#ifdef GEKKO
+// network reconnect support (http): set by the player after a long pause, so
+// the next read reopens the connection at the current position; the fd of the
+// connection being read is kept so the player can wake up a blocked recv()
+volatile int stream_net_reconnect = 0;
+
+// the stream of a channel's list or key being read whole (stream_hls.c):
+// its end is where the server closes (fix270)
+stream_t *wii_hls_text_stream = NULL;
+volatile int stream_net_active_fd = -1;
+// set by the cache thread while it reads: reconnecting only makes sense while
+// playing. Playlist parsing (online media folders) seeks around in pages from
+// servers that cannot seek, and retrying there stalled the menu for minutes.
+volatile int stream_net_in_cache = 0;
+extern int stop_cache_thread; // cache2.c: set when the cache (file) is being closed
+volatile int wii_stream_closing = 0; // set by the player when the file has ended (mplayer.c)
+int wii_net_read_errors = 0; // failed network reads of the current file (reset per file in mplayer.c)
+#endif
+
 int stream_read_internal(stream_t *s, void *buf, int len)
 {
 #ifdef GEKKO
@@ -316,6 +341,24 @@ int stream_read_internal(stream_t *s, void *buf, int len)
   case STREAMTYPE_STREAM:
 #ifdef CONFIG_NETWORKING
     if( s->streaming_ctrl!=NULL && s->streaming_ctrl->streaming_read ) {
+#ifdef GEKKO
+      if(stream_net_in_cache && stream_net_reconnect && s->seek && s->end_pos > 0 && s->pos < s->end_pos) {
+        stream_net_reconnect = 0;
+        printf("stream: reconnecting at %lld after a long pause\n", (long long)s->pos);
+        s->seek(s, s->pos);
+      }
+      // already at the end of the file: don't ask the server for more. A
+      // server that keeps the connection open (archive.org) sends nothing and
+      // the read waited for its timeout, so the cache thread could not follow
+      // the demuxer back to the start after it read the ID3 tag at the end of
+      // an MP3: the seek failed and the file was "not supported"
+      if(s->end_pos > 0 && s->pos >= s->end_pos) {
+        s->eof=1;
+        s->buf_pos=s->buf_len=0;
+        return 0;
+      }
+      stream_net_active_fd = s->fd;
+#endif
       len=s->streaming_ctrl->streaming_read(s->fd, buf, len, s->streaming_ctrl);
       if (s->streaming_ctrl->status == streaming_stopped_e &&
           (!s->end_pos || s->pos == s->end_pos))
@@ -336,6 +379,65 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     len= s->fill_buffer ? s->fill_buffer(s, buf, len) : 0;
   }
 #ifdef GEKKO
+  // a list or a key of a TV channel read whole (stream_hls.c, fix270): the
+  // server sends no length and closes when done. That is the end, not a
+  // lost connection: reconnecting fetched the list again and again (each
+  // time appended) until the server answered 416 (Pluto TV)
+  if(len<=0 && s == wii_hls_text_stream)
+  {
+    s->eof=1;
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
+  // http stream ended before the end of the file: the server closed the
+  // connection (long pause, timeout, network hiccup). Reconnect at the current
+  // position instead of treating it as the end of the file. (The generic code
+  // below "reconnected" with stream_seek_internal(s, s->pos), which does
+  // nothing when the position does not change.)
+  // the real end of the file: nothing to reconnect. The code below used to
+  // "reconnect" at the end position: the server answered 416 (range not
+  // satisfiable) and the stream was left broken, so the demuxer could no
+  // longer seek back (MP3 over http: ID3 tag read at the end, then "format
+  // not supported"); every online folder also paid an extra connection
+  // count network reads that failed before the end of the file: if the file
+  // then can't be opened it was the connection (server busy or limiting us),
+  // not the format
+  if(len<=0 && s->type==STREAMTYPE_STREAM && !(s->end_pos>0 && s->pos>=s->end_pos) &&
+     !wii_stream_closing && !stop_cache_thread)
+    wii_net_read_errors++;
+  if(len<=0 && s->type==STREAMTYPE_STREAM && s->end_pos>0 && s->pos>=s->end_pos)
+  {
+    s->eof=1;
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
+  if(len<=0 && stream_net_in_cache && s->type==STREAMTYPE_STREAM && s->seek && s->end_pos>0 && s->pos<s->end_pos &&
+     !stop_cache_thread && !wii_stream_closing) // the file is being closed: don't reconnect
+  {
+    s->buf_pos=s->buf_len=0;
+    if(_try < 8)
+    {
+      if(_try > 0) usleep(_try < 3 ? 300000 : 1000000);
+      printf("stream: connection lost at %lld/%lld, reconnect %i\n", (long long)s->pos, (long long)s->end_pos, _try);
+      _try++;
+      s->eof=0;
+      s->seek(s, s->pos);
+      return 0;
+    }
+    s->eof=1;
+    return 0;
+  }
+  // the file is being closed (end of film, next/previous, stop): a failed
+  // read is just the connection we interrupted on purpose. Reconnecting here
+  // made the player wait for the server and froze the screen when changing
+  // video over http
+  if(len<=0 && s->type==STREAMTYPE_STREAM &&
+     (wii_stream_closing || (stream_net_in_cache && stop_cache_thread))) // network only: local files keep their read retry
+  {
+    s->eof=1;
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
   if(len==0)
   {
   	 printf("stream error len==0, try: %i\n",_try);

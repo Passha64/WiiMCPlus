@@ -672,3 +672,12 @@ msgstr "Mitteaktiivsuse Puhul Sulgemine"
 
 msgid "Invalid subtitle delay."
 msgstr "Vigane subtiitrite ajastus."
+
+msgid "Reconnecting..."
+msgstr "Taasühendamine..."
+
+msgid "No data"
+msgstr "Andmeid pole"
+
+msgid "Server not responding"
+msgstr "Server ei vasta"

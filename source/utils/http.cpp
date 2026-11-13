@@ -23,6 +23,7 @@
 
 #include "menu.h"
 #include "http.h"
+#include "tls.h"
 #include "wiimc.h"
 
 //#define http_malloc malloc
@@ -35,6 +36,8 @@
 #define http_memalign(x,y) mem2_memalign(x,y, MEM2_OTHER)
 
 #define MAX_SIZE (1024*1024*15)
+extern "C" void LoadingStatusConnecting(const char *host);
+extern "C" void LoadingStatusConnected(void);
 
 extern "C" {
 #include "mplayer/stream/url.h"
@@ -123,6 +126,10 @@ static s32 tcp_socket(void)
 	return s;
 }
 
+// set when leaving a menu / the app: makes a download in progress (cover art)
+// give up at once instead of keeping the exit waiting for a slow server
+volatile bool http_cancel = false;
+
 static s32 tcp_connect(char *host, const u16 port)
 {
 	struct hostent *hp;
@@ -148,7 +155,10 @@ static s32 tcp_connect(char *host, const u16 port)
 	{
 		hp = net_gethostbyname (host);
 		if (!hp || !(hp->h_addrtype == PF_INET))
-			return errno;
+		{
+			net_close(s); // the socket was leaked, and errno (>0) looked like a valid socket
+			return -1;
+		}
 
 		memcpy((char *) &sa.sin_addr, hp->h_addr_list[0], hp->h_length);
 	}
@@ -157,7 +167,7 @@ static s32 tcp_connect(char *host, const u16 port)
 	do 
 	{
 		res = net_connect(s,(struct sockaddr*) &sa, sizeof (sa));
-		if(ticks_to_secs(gettime())-t1 > TCP_CONNECT_TIMEOUT) break; 
+		if(ticks_to_secs(gettime())-t1 > TCP_CONNECT_TIMEOUT || http_cancel) break; 
 		usleep(500);
 	} while(res != -EISCONN);
 
@@ -170,6 +180,26 @@ static s32 tcp_connect(char *host, const u16 port)
 	return s;
 }
 
+static int http_cancelled(void)
+{
+	return http_cancel;
+}
+
+// tcp_connect, then for https a secure connection on the socket (fix224).
+// After it the socket is read, written and closed with wii_sock_*
+static s32 web_connect(char *host, const u16 port, bool secure)
+{
+	s32 s = tcp_connect(host, port);
+	if(s < 0 || !secure)
+		return s;
+	if(tls_connect(s, host, http_cancelled) != TLS_OK)
+	{
+		net_close(s); // tls_connect leaves no trace of it on failure
+		return -1;
+	}
+	return s;
+}
+
 static int tcp_readln(const s32 s, char *buf, const u16 max_length)
 {
 	s32 res = -1;
@@ -179,10 +209,10 @@ static int tcp_readln(const s32 s, char *buf, const u16 max_length)
 
 	while (c < max_length)
 	{
-		if (ticks_to_millisecs(diff_ticks(start_time, gettime())) > HTTP_TIMEOUT)
+		if (ticks_to_millisecs(diff_ticks(start_time, gettime())) > HTTP_TIMEOUT || http_cancel)
 			break;
 
-		ret = net_read(s, &buf[c], 1);
+		ret = wii_sock_recv(s, &buf[c], 1, 0);
 
 		if (ret == -EAGAIN)
 		{
@@ -221,7 +251,7 @@ static u32 tcp_read(const s32 s, u8 *buffer, const u32 length)
 	while (left)
 	{
 		if (ticks_to_millisecs(diff_ticks(t, gettime()))
-				> TCP_BLOCK_RECV_TIMEOUT)
+				> TCP_BLOCK_RECV_TIMEOUT || http_cancel)
 		{
 			break;
 		}
@@ -230,7 +260,7 @@ static u32 tcp_read(const s32 s, u8 *buffer, const u32 length)
 		if (block > TCP_RECV_SIZE)
 			block = TCP_RECV_SIZE;
 
-		res = net_read(s, p, block);
+		res = wii_sock_recv(s, p, block, 0);
 
 		if (res == -EAGAIN)
 		{
@@ -269,7 +299,7 @@ static u32 tcp_write(const s32 s, const u8 *buffer, const u32 length)
 	while (left)
 	{
 		if (ticks_to_millisecs(diff_ticks(t, gettime()))
-				> TCP_BLOCK_SEND_TIMEOUT)
+				> TCP_BLOCK_SEND_TIMEOUT || http_cancel)
 		{
 			break;
 		}
@@ -278,9 +308,9 @@ static u32 tcp_write(const s32 s, const u8 *buffer, const u32 length)
 		if (block > TCP_SEND_SIZE)
 			block = TCP_SEND_SIZE;
 
-		res = net_write(s, p, block);
+		res = wii_sock_send(s, p, block, 0);
 
-		if ((res == 0) || (res == -56))
+		if ((res == 0) || (res == -56) || (res == -EAGAIN)) // -EAGAIN: https, not ready yet
 		{
 			usleep(20 * 1000);
 			continue;
@@ -343,13 +373,15 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 	strcpy(http_host, tmpurl->hostname);
 	strcpy(http_path, tmpurl->file);
 	http_port = tmpurl->port;
+	bool secure = strcasecmp(tmpurl->protocol, "https") == 0;
 
 	if(http_port == 0)
-		http_port = 80;
+		http_port = secure ? 443 : 80;
 
 	url_free(tmpurl);
 
-	int s = tcp_connect(http_host, http_port);
+	LoadingStatusConnecting(http_host); // the "Please wait" window says it (fix206)
+	int s = web_connect(http_host, http_port, secure);
 
 	if (s < 0)
 	{
@@ -357,16 +389,17 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 		free(http_host);
 		return 0;
 	}
+	LoadingStatusConnected(); // "Waiting for the server" (fix210)
 	char *request = NULL;
-	char *r;
 
-	request = (char*) malloc(1024);
-	r = request;
-
-	r += sprintf(r, "GET %s HTTP/1.1\r\n", http_path);
-	r += sprintf(r, "Host: %s\r\n", http_host);
-	r += sprintf(r, "User-Agent: %s/%s (IOS%d)\r\n", APPNAME, APPVERSION, IOS_GetVersion());
-	r += sprintf(r, "Cache-Control: no-cache\r\n\r\n");
+	// host and path can be up to 1023 chars each: 1024 bytes could overflow
+	request = (char*) malloc(3072);
+	snprintf(request, 3072,
+		"GET %s HTTP/1.1\r\n"
+		"Host: %s\r\n"
+		"User-Agent: %s/%s (IOS%d)\r\n"
+		"Cache-Control: no-cache\r\n\r\n",
+		http_path, http_host, UA_NAME, UA_VERSION, IOS_GetVersion());
 
 	res = tcp_write(s, (u8 *) request, strlen(request));
 
@@ -376,7 +409,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 
 	if(res == 0) // can't send request to server
 	{
-		net_close(s);
+		wii_sock_close(s);
 		return 0;
 	}
 
@@ -384,8 +417,16 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 	char *redirect = NULL;
 	char encoding[128] = { 0 };
 	bool chunked = false;
-	redirect = (char*) malloc(1024);
+	redirect = (char*) malloc(1056);
 	line = (char*) malloc(1055);
+	if(!redirect || !line)
+	{
+		free(redirect);
+		free(line);
+		wii_sock_close(s);
+		return 0;
+	}
+	redirect[0] = 0; // was uninitialised: a garbage "redirect" could be followed
 	for (linecount = 0; linecount < 32; linecount++)
 	{
 		memset(line,0,1055);
@@ -399,21 +440,25 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 
 		sscanf(line, "HTTP/1.%*u %u", &http_status);
 		sscanf(line, "Content-Length: %u", &content_length);
-		sscanf(line, "Location: %s", redirect);
-		sscanf(line, "Transfer-Encoding: %s", encoding);		
+		// bounded: a long header from the server overflowed these buffers
+		sscanf(line, "Location: %1055s", redirect);
+		sscanf(line, "Transfer-Encoding: %127s", encoding);		
 	}
 
 	if (http_status != 200)
 	{
 		free(line);
-		net_close(s);
+		wii_sock_close(s);
 
-		if((http_status == 301 || http_status == 302) && redirect[0] != 0 && total_redirects < 5)  //only 5 redirects allowed
+		// 303, 307, 308 too: sites moving to https answer with them (fix224)
+		if((http_status == 301 || http_status == 302 || http_status == 303 || http_status == 307 || http_status == 308) &&
+			redirect[0] != 0 && total_redirects < 5)  //only 5 redirects allowed
 		{
 			u32 ret = http_request(redirect, hfile, buffer, maxsize, silent, total_redirects+1);
 			free(redirect);
 			return ret; 
 		}
+		free(redirect); // was leaked on every failed request
 		return 0;
 	}
 	free(redirect);
@@ -426,7 +471,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 	else if (content_length > maxsize)
 	{
 		free(line);
-		net_close(s);
+		wii_sock_close(s);
 		return 0;
 	}
 
@@ -445,7 +490,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 				{
 					http_status = 404;
 					free(line);
-					net_close(s);
+					wii_sock_close(s);
 					return sizeread;
 				}
 
@@ -464,7 +509,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 				{
 					http_status = 404;
 					free(line);
-					net_close(s);
+					wii_sock_close(s);
 					return sizeread;
 				}
 			} while(content_length > 0);
@@ -518,7 +563,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 			CancelAction();
 	}
 
-	net_close(s);
+	wii_sock_close(s);
 
 	if (content_length < maxsize && sizeread != content_length)
 	{
@@ -531,4 +576,111 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool silent)
 {
 	return http_request(url, hfile, buffer, maxsize, silent, 0);
+}
+
+/****************************************************************************
+ * http_is_media (fix207)
+ *
+ * Asks the server what an address without a known extension is, reading
+ * only the answer's headers. A radio address like http://host/5186_128 was
+ * first downloaded as a possible playlist: 512 KB of an endless stream
+ * (half a minute for a 128 kbit/s radio), then read again by MPlayer's
+ * playlist parser, before being played. Now an answer that is clearly
+ * sound or video (a Shoutcast "ICY 200", icy-* headers, Content-Type audio/
+ * or video/ that is not a playlist type) is played at once.
+ * Returns true only when sure; on any doubt false (the old way).
+ ***************************************************************************/
+static bool IsPlaylistType(const char *t)
+{
+	static const char *lists[] = { "audio/x-mpegurl", "audio/mpegurl",
+		"application/x-mpegurl", "application/vnd.apple.mpegurl",
+		"audio/x-scpls", "audio/scpls", "audio/x-pls", "video/x-ms-asf",
+		"video/x-ms-wax", "audio/x-ms-wax", "video/x-ms-wvx", "video/x-ms-wmx",
+		NULL };
+	for(int i = 0; lists[i]; i++)
+		if(strncasecmp(t, lists[i], strlen(lists[i])) == 0)
+			return true;
+	return false;
+}
+
+static bool http_is_media(char *url, int redirects)
+{
+	if(!url || (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0) || redirects > 5)
+		return false;
+
+	URL_t *u = url_new(url);
+	if(!u)
+		return false;
+	if(strlen(u->hostname) >= 256 || strlen(u->file) >= 1024)
+	{
+		url_free(u);
+		return false;
+	}
+	char host[256], path[1024];
+	strcpy(host, u->hostname);
+	strcpy(path, u->file);
+	bool secure = strcasecmp(u->protocol, "https") == 0;
+	u16 port = u->port ? u->port : (secure ? 443 : 80);
+	url_free(u);
+
+	LoadingStatusConnecting(host);
+	int s = web_connect(host, port, secure);
+	if(s < 0)
+		return false;
+	LoadingStatusConnected();
+
+	char request[1536];
+	snprintf(request, sizeof(request),
+		"GET %s HTTP/1.0\r\n"
+		"Host: %s\r\n"
+		"User-Agent: %s/%s (IOS%d)\r\n"
+		"Icy-MetaData: 0\r\n\r\n",
+		path, host, UA_NAME, UA_VERSION, IOS_GetVersion());
+	if(tcp_write(s, (u8 *)request, strlen(request)) == 0)
+	{
+		wii_sock_close(s);
+		return false;
+	}
+
+	char line[1056], type[128] = "", location[1056] = "";
+	u32 status = 0;
+	bool icy = false;
+	for(int n = 0; n < 40; n++)
+	{
+		if(tcp_readln(s, line, sizeof(line)-1) != 0 || line[0] == 0)
+			break;
+		if(n == 0)
+		{
+			if(strncmp(line, "ICY ", 4) == 0) // Shoutcast: always a stream
+			{
+				icy = true;
+				status = 200;
+			}
+			else
+				sscanf(line, "HTTP/1.%*u %u", &status);
+			continue;
+		}
+		if(strncasecmp(line, "icy-", 4) == 0)
+			icy = true;
+		else if(strncasecmp(line, "Content-Type:", 13) == 0)
+			sscanf(line + 13, " %127[^; ]", type);
+		else if(strncasecmp(line, "Location:", 9) == 0)
+			sscanf(line + 9, " %1055s", location);
+	}
+	wii_sock_close(s); // nothing of the body is read
+
+	if((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && location[0])
+		return http_is_media(location, redirects + 1);
+	if(status != 200)
+		return false;
+
+	bool media = icy ||
+		((strncasecmp(type, "audio/", 6) == 0 || strncasecmp(type, "video/", 6) == 0) && !IsPlaylistType(type));
+	printf("http: %s is %s (type '%s'%s)\n", url, media ? "a stream" : "maybe a playlist", type, icy ? ", icy" : "");
+	return media;
+}
+
+bool http_is_media(char *url)
+{
+	return http_is_media(url, 0);
 }

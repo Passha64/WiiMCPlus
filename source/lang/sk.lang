@@ -675,3 +675,12 @@ msgstr "Neplatné oneskorenia titulkov."
 
 msgid "DVD playback is not supported on this Wii."
 msgstr "Na tomto Wii nie je podporované prehrávanie DVD."
+
+msgid "Reconnecting..."
+msgstr "Opätovné pripájanie..."
+
+msgid "No data"
+msgstr "Žiadne dáta"
+
+msgid "Server not responding"
+msgstr "Server neodpovedá"

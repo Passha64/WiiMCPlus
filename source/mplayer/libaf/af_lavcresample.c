@@ -34,6 +34,13 @@ typedef struct af_resample_s{
     int16_t *in[AF_NCH];
     int in_alloc;
     int index;
+    // Output of av_resample, one row per channel; tmp_len counts samples
+    // of all the rows together. WiiMC:
+    // it was a variable-length array on the stack sized for AF_NCH (8)
+    // channels: with a large audio block (~31000 samples at 48 kHz) it took
+    // about 500 KB and overflowed the 512 KB stack of the MPlayer thread.
+    int16_t *tmp;
+    int tmp_len;
 
     int filter_length;
     int linear;
@@ -109,6 +116,7 @@ static void uninit(struct af_instance_s* af)
         int i;
         af_resample_t *s = af->setup;
         if(s->avrctx) av_resample_close(s->avrctx);
+        free(s->tmp);
         for (i=0; i < AF_NCH; i++)
             free(s->in[i]);
         free(s);
@@ -125,7 +133,7 @@ static af_data_t* play(struct af_instance_s* af, af_data_t* data)
   int chans   = data->nch;
   int in_len  = data->len/(2*chans);
   int out_len = in_len * af->mul + 10;
-  int16_t tmp[AF_NCH][out_len];
+  int row;   // samples in each channel's row of s->tmp
 
   if(AF_OK != RESIZE_LOCAL_BUFFER(af,data))
       return NULL;
@@ -133,6 +141,15 @@ static af_data_t* play(struct af_instance_s* af, af_data_t* data)
   out= (int16_t*)af->data->audio;
 
   out_len= min(out_len, af->data->len/(2*chans));
+
+  row = out_len;
+  if(s->tmp_len < chans*row){
+      int16_t *tmp = realloc(s->tmp, chans*row*sizeof(int16_t));
+      if(!tmp)
+          return NULL;
+      s->tmp = tmp;
+      s->tmp_len = chans*row;
+  }
 
   if(s->in_alloc < in_len + s->index){
       s->in_alloc= in_len + s->index;
@@ -158,7 +175,7 @@ static af_data_t* play(struct af_instance_s* af, af_data_t* data)
   in_len += s->index;
 
   for(i=0; i<chans; i++){
-      ret= av_resample(s->avrctx, tmp[i], s->in[i], &consumed, in_len, out_len, i+1 == chans);
+      ret= av_resample(s->avrctx, s->tmp + i*row, s->in[i], &consumed, in_len, out_len, i+1 == chans);
   }
   out_len= ret;
 
@@ -168,16 +185,16 @@ static af_data_t* play(struct af_instance_s* af, af_data_t* data)
   }
 
   if(chans==1){
-      memcpy(out, tmp[0], out_len*sizeof(int16_t));
+      memcpy(out, s->tmp, out_len*sizeof(int16_t));
   }else if(chans==2){
       for(j=0; j<out_len; j++){
-          *(out++)= tmp[0][j];
-          *(out++)= tmp[1][j];
+          *(out++)= s->tmp[j];
+          *(out++)= s->tmp[row + j];
       }
   }else{
       for(j=0; j<out_len; j++){
           for(i=0; i<chans; i++){
-              *(out++)= tmp[i][j];
+              *(out++)= s->tmp[i*row + j];
           }
       }
   }

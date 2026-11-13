@@ -1,10 +1,15 @@
-// this code was contributed by shagkur
+/****************************************************************************
+ * WiiMC+ channel (forwarder)
+ *
+ * dol.c - checking and loading a .dol program
+ * (loading code contributed by shagkur)
+ ***************************************************************************/
 
-#include <stdio.h>
 #include <string.h>
-
 #include <gccore.h>
 #include <ogcsys.h>
+
+#include "dol.h"
 
 typedef struct _dolheader {
 	u32 text_pos[7];
@@ -18,44 +23,67 @@ typedef struct _dolheader {
 	u32 entry_point;
 } dolheader;
 
-u32 load_dol_image(void *dolstart, struct __argv *argv)
+extern u8 __forwarder_start[]; // start of this loader (linker script, see Makefile)
+
+#define MEM1_LO 0x80000100
+#define MEM1_HI 0x81800000
+
+static bool SectionIsSafe(u32 pos, u32 start, u32 size, u32 len)
 {
-	u32 i;
-	dolheader *dolfile;
+	if(!size)
+		return true;
+	if(pos > len || size > len - pos)
+		return false; // section beyond the end of the file
+	if(start < MEM1_LO || start + size > (u32)__forwarder_start || start + size < start)
+		return false; // outside MEM1, or over this loader
+	return true;
+}
 
-	if (!dolstart)
-		return 0;
+bool DolIsSafe(const u8 *dol, u32 len)
+{
+	if(len < sizeof(dolheader))
+		return false;
 
-	dolfile = (dolheader *) dolstart;
-	for (i = 0; i < 7; i++)
+	const dolheader *h = (const dolheader *)dol;
+	int i;
+
+	for(i = 0; i < 7; i++)
+		if(!SectionIsSafe(h->text_pos[i], h->text_start[i], h->text_size[i], len))
+			return false;
+	for(i = 0; i < 11; i++)
+		if(!SectionIsSafe(h->data_pos[i], h->data_start[i], h->data_size[i], len))
+			return false;
+
+	return h->entry_point >= MEM1_LO && h->entry_point < (u32)__forwarder_start;
+}
+
+u32 LoadDol(const u8 *dol, struct __argv *argv)
+{
+	const dolheader *h = (const dolheader *)dol;
+	int i;
+
+	for(i = 0; i < 7; i++)
 	{
-		if ((!dolfile->text_size[i]) || (dolfile->text_start[i] < 0x100))
+		if(!h->text_size[i])
 			continue;
-
-		memmove((void *) dolfile->text_start[i], dolstart
-			+ dolfile->text_pos[i], dolfile->text_size[i]);
-
-		DCFlushRange ((void *) dolfile->text_start[i], dolfile->text_size[i]);
-		ICInvalidateRange((void *) dolfile->text_start[i], dolfile->text_size[i]);
+		memcpy((void *)h->text_start[i], dol + h->text_pos[i], h->text_size[i]);
+		DCFlushRange((void *)h->text_start[i], h->text_size[i]);
+		ICInvalidateRange((void *)h->text_start[i], h->text_size[i]);
 	}
 
-	for (i = 0; i < 11; i++)
+	for(i = 0; i < 11; i++)
 	{
-		if ((!dolfile->data_size[i]) || (dolfile->data_start[i] < 0x100))
+		if(!h->data_size[i])
 			continue;
-
-		memmove((void *) dolfile->data_start[i], dolstart
-				+ dolfile->data_pos[i], dolfile->data_size[i]);
-
-		DCFlushRange((void *) dolfile->data_start[i],
-				dolfile->data_size[i]);
+		memcpy((void *)h->data_start[i], dol + h->data_pos[i], h->data_size[i]);
+		DCFlushRange((void *)h->data_start[i], h->data_size[i]);
 	}
 
 	if (argv && argv->argvMagic == ARGV_MAGIC)
 	{
-		void *new_argv = (void *) (dolfile->entry_point + 8);
-		memmove(new_argv, argv, sizeof(*argv));
+		void *new_argv = (void *)(h->entry_point + 8);
+		memcpy(new_argv, argv, sizeof(*argv));
 		DCFlushRange(new_argv, sizeof(*argv));
 	}
-	return dolfile->entry_point;
+	return h->entry_point;
 }

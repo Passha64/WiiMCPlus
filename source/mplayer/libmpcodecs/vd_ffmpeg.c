@@ -107,6 +107,7 @@ static int lavc_param_bitexact=0;
 static char *lavc_avopt = NULL;
 static enum AVDiscard skip_idct;
 static enum AVDiscard skip_frame;
+static enum AVDiscard skip_loop_filter;
 
 static const mp_image_t mpi_no_picture =
 {
@@ -326,6 +327,7 @@ static int init(sh_video_t *sh){
 
     skip_idct = avctx->skip_idct;
     skip_frame = avctx->skip_frame;
+    skip_loop_filter = avctx->skip_loop_filter;
 
     mp_dbg(MSGT_DECVIDEO, MSGL_DBG2, "libavcodec.size: %d x %d\n", avctx->width, avctx->height);
     switch (sh->format) {
@@ -761,11 +763,20 @@ static mp_image_t *decode(sh_video_t *sh, void *data, int len, int flags){
 
     avctx->skip_idct = skip_idct;
     avctx->skip_frame = skip_frame;
+    avctx->skip_loop_filter = skip_loop_filter;
 
     if (flags&3) {
         avctx->skip_frame = AVDISCARD_NONREF;
         if (flags&2)
+#ifdef GEKKO
+            // Skipping the IDCT of reference frames corrupts every following
+            // frame until the next keyframe (green/grey smears, pictures
+            // blending into each other). Skip the deblocking filter instead:
+            // a large saving on the Wii and only slightly blockier.
+            avctx->skip_loop_filter = AVDISCARD_ALL;
+#else
             avctx->skip_idct = AVDISCARD_ALL;
+#endif
     }
 
     if (data)

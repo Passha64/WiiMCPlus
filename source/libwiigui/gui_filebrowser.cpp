@@ -255,6 +255,7 @@ void GuiFileBrowser::ResetState()
 
 void GuiFileBrowser::TriggerUpdate()
 {
+	BrowserLock(); // selIndex can be freed by another thread
 	if(browser.selIndex)
 	{
 		int pos = browser.selIndex->pos - browser.pageIndex;
@@ -262,6 +263,7 @@ void GuiFileBrowser::TriggerUpdate()
 		if(pos >= 0 && pos < size)
 			selectedItem = pos;
 	}
+	BrowserUnlock();
 
 	listChanged = true;
 }
@@ -481,6 +483,8 @@ void GuiFileBrowser::Update(GuiTrigger * t)
 		}
 	}
 
+	// the list can be emptied or sorted by another thread while it is drawn
+	BrowserLock();
 	BROWSERENTRY *entry = PositionToEntry(&browser, browser.pageIndex);
 	char disp[255];
 
@@ -563,7 +567,11 @@ void GuiFileBrowser::Update(GuiTrigger * t)
 				fileList[i]->SetStateChan(-1);
 		}
 
-		if(fileList[i]->GetState() == STATE_SELECTED)
+		// a row pointed at and pressed in the same frame goes straight to
+		// CLICKED: it must become the selection too, or the menu opens the
+		// row selected before (fix291: DLNA clicked, the SMB share next to
+		// it opened; the second try worked)
+		if(fileList[i]->GetState() == STATE_SELECTED || fileList[i]->GetState() == STATE_CLICKED)
 		{
 			selectedItem = i;
 			if(entry) browser.selIndex = entry;
@@ -575,6 +583,7 @@ void GuiFileBrowser::Update(GuiTrigger * t)
 			fileListText[i]->SetScroll(SCROLL_NONE);
 		if(entry) entry = entry->next;
 	}
+	BrowserUnlock();
 
 	// update the location of the scroll box based on the position in the file list
 	if(positionWiimote > 0)

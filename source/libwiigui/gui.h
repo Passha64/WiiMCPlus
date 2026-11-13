@@ -42,19 +42,19 @@
 #include <wiiuse/wpad.h>
 #include <ogc/lwp_watchdog.h>
 
-#include "../utils/FreeTypeGX.h"
-#include "../video.h"
-#include "../filelist.h"
-#include "../input.h"
-#include "../menu.h"
-#include "../utils/3ds.h"
+#include "external/FreeTypeGX.h"
+#include "video.h"
+#include "filelist.h"
+#include "input.h"
+#include "menu.h"
+#include "utils/3ds.h"
 
 //#define gui_malloc malloc
 //#define gui_free free
 //#define gui_memalign memalign
 //#define gui_strdup  strdup
 
-#include "../utils/mem2_manager.h"
+#include "utils/mem2_manager.h"
 #define gui_malloc(x) mem2_malloc(x,MEM2_GUI)
 #define gui_memalign(x,y) mem2_memalign(x,y,MEM2_GUI)
 #define gui_free(x) mem2_free(x,MEM2_GUI)
@@ -593,6 +593,9 @@ class GuiImageData
 		//!\param s Image data size
 		//!\param f Target image format
 		GuiImageData(const u8 * i, int s, u8 f = GX_TF_RGBA8);
+		//!< The same, made at most maxSide pixels on its longer side (PNG:
+		//!< fix273, artwork panel; JPEG too: fix277, song covers)
+		GuiImageData(const u8 * i, int s, u8 f, int maxSide);
 		//!Destructor
 		~GuiImageData();
 
@@ -608,6 +611,10 @@ class GuiImageData
 		//!\param i Image data
 		//!\param s Image data size
 		//!\param f Target image format
+		//!< Loads another picture. Same size: decoded into the same buffer (a
+		//!< GuiImage showing it sees the change). Another size: a new buffer
+		//!< (fix267: before, it was written into the old one, too small), and
+		//!< the GuiImage showing it must be given this GuiImageData again
 		void SetImage(const u8 * i, int s = 0);
 		//!Gets a pointer to the image data
 		//!\return pointer to image data
@@ -622,9 +629,9 @@ class GuiImageData
 		//!\return texture format
 		u8 GetFormat();
 	protected:
-		void LoadPNG(const u8 *i); //!< Load a PNG
+		void LoadPNG(const u8 *i, int s = 0, int maxSide = 0); //!< Load a PNG (s = bytes, 0 = not known)
 		//void LoadBMP(const u8 *i, int s); //!< Load a BMP
-		void LoadJPEG(const u8 *i, int s); //!< Load a JPEG
+		void LoadJPEG(const u8 *i, int s, int maxSide = 0); //!< Load a JPEG
 		//void LoadGIF(const u8 *i, int s); //!< Load a GIF
 		u8 * data; //!< Image data
 		u8 format; //!< Texture format
@@ -753,6 +760,8 @@ class GuiText : public GuiElement
 		//!Sets the font size
 		//!\param s Font size
 		void SetFontSize(int s);
+		//!Gets the font size
+		int GetFontSize() { return size; }
 		//!Sets the maximum width of the drawn texture image
 		//!\param w Maximum width
 		void SetMaxWidth(int w);
@@ -821,6 +830,8 @@ class GuiTooltip : public GuiElement
 		void DrawTooltip();
 		//!Resets the text for all contained elements
 		void ResetText();
+		//!Shows the tooltip above its button (centred, kept inside the screen)
+		void SetAbove(bool a) { above = a; }
 		time_t time1, time2; //!< Tooltip times
 
 	protected:
@@ -828,6 +839,7 @@ class GuiTooltip : public GuiElement
 		GuiImage tileImage; //!< Tooltip tile image
 		GuiImage rightImage; //!< Tooltip right image
 		GuiText *text; //!< Tooltip text
+		bool above; //!< drawn above the button instead of over it
 };
 
 //!Display, manage, and manipulate buttons in the GUI. Buttons can have images, icons, text, and sound set (all of which are optional)
@@ -899,6 +911,11 @@ class GuiButton : public GuiElement
 		//!Sets the tooltip for the button
 		//!\param t Tooltip
 		void SetTooltip(GuiTooltip * t);
+		//!A hidden button takes no input and normally skips its update callback
+		//!too; with true the callback still runs while hidden (still no input).
+		//!For a callback that also decides when to show the button again
+		//!(audiobarNowPlayingBtn: AudioNowPlayingCallback hides it in the player)
+		void SetUpdateWhenHidden(bool u) { updateWhenHidden = u; }
 		//!Constantly called to draw the GuiButton
 		void Draw();
 		//!Constantly called to draw the GuiButton's tooltip
@@ -925,10 +942,11 @@ class GuiButton : public GuiElement
 		GuiSound * soundHold; //!< Sound to play for STATE_HELD
 		GuiSound * soundClick; //!< Sound to play for STATE_CLICKED
 		GuiTooltip * tooltip; //!< Tooltip to display on over
+		bool updateWhenHidden; //!< run the update callback while hidden (SetUpdateWhenHidden)
 };
 
 typedef struct _keytype {
-	char ch, chShift;
+	u16 ch, chShift; // Unicode (accented letters on the second layout)
 } Key;
 
 //!On-screen keyboard
@@ -967,6 +985,11 @@ class GuiKeyboard : public GuiWindow
 		GuiImage * keySpaceImg;
 		GuiImage * keySpaceOverImg;
 		GuiButton * keySpace;
+		GuiText * keyAccentText;
+		GuiImage * keyAccentImg;
+		GuiImage * keyAccentOverImg;
+		GuiButton * keyAccent;
+		int layout; // 0 letters, 1 accented letters and symbols
 		GuiButton * keyBtn[4][11];
 		GuiImage * keyImg[4][11];
 		GuiImage * keyImgOver[4][11];
@@ -979,7 +1002,9 @@ class GuiKeyboard : public GuiWindow
 		GuiImageData * keyLarge;
 		GuiImageData * keyLargeOver;
 		GuiTrigger * trigA;
-		Key keys[4][11]; // two chars = less space than one pointer
+		Key keys[2][4][11];
+		void AddChar(u16 c);
+		void UpdateLabels();
 };
 
 //!On-screen keypad

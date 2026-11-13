@@ -672,3 +672,12 @@ msgstr "Afsluiten bij inactiviteit"
 
 msgid "Invalid subtitle delay."
 msgstr "Ongeldige vertraging screensaver"
+
+msgid "Reconnecting..."
+msgstr "Opnieuw verbinden..."
+
+msgid "No data"
+msgstr "Geen gegevens"
+
+msgid "Server not responding"
+msgstr "Server reageert niet"

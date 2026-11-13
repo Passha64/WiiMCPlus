@@ -29,7 +29,7 @@ msgid "Cancel"
 msgstr "キャンセル"
 
 msgid "Information"
-msgstr "お知らせ"
+msgstr "情報"
 
 msgid "Credits"
 msgstr "クレジット"
@@ -95,13 +95,13 @@ msgid "Skip Backward"
 msgstr "後戻し"
 
 msgid "Pause"
-msgstr "中断"
+msgstr "一時停止"
 
 msgid "Skip Forward"
 msgstr "先送り"
 
 msgid "Single"
-msgstr "一曲だけ再生"
+msgstr "1曲だけ再生"
 
 msgid "now playing"
 msgstr "再生ファイル"
@@ -122,16 +122,16 @@ msgid "Go back"
 msgstr "戻る"
 
 msgid "Update Available"
-msgstr "更新のお知らせ"
+msgstr "アップデートがあります"
 
 msgid "An update is available!"
-msgstr "最新版に更新できます"
+msgstr "新しいバージョンがあります"
 
 msgid "Update now"
 msgstr "更新する"
 
 msgid "Update later"
-msgstr "キャンセル"
+msgstr "後で"
 
 msgid "Online media file not found."
 msgstr "ネットメディアファイルが見つかりません"
@@ -200,7 +200,7 @@ msgid "Power Off Wii"
 msgstr "電源を切る"
 
 msgid "Return to Loader"
-msgstr "HBCに戻る"
+msgstr "ローダーに戻る"
 
 msgid "Screen Zoom"
 msgstr "スクリーンの拡大率"
@@ -317,7 +317,7 @@ msgid "DVD Menu"
 msgstr "DVDメニュー"
 
 msgid "Skip to Main Title"
-msgstr "メインタイトルをスキップ"
+msgstr "本編へ移動"
 
 msgid "Unable to Initialize MPlayer"
 msgstr "再生処理の初期化に失敗しました"
@@ -356,13 +356,13 @@ msgid "No disc inserted!"
 msgstr "ディスクが挿入されていません！"
 
 msgid "Unsupported DVD."
-msgstr "非対応のDVDです"
+msgstr "このDVDには対応していません"
 
 msgid "Up One Level"
 msgstr "上の階層へ.."
 
 msgid "Error opening"
-msgstr "表示処理中にエラーが発生しました"
+msgstr "開けませんでした"
 
 msgid "Warning"
 msgstr "警告"
@@ -449,7 +449,7 @@ msgid "Failed to connect to FTP site."
 msgstr "FTPサイトへの接続に失敗しました"
 
 msgid "Could not find a valid SD or USB device - one is required for normal operation."
-msgstr "有効なSD・USBデバイスが見つかりません"
+msgstr "SDカードまたはUSBメモリが見つかりません。通常の動作にはどちらかが必要です"
 
 msgid "Could not create folder"
 msgstr "フォルダを作成できませんでした"
@@ -461,7 +461,7 @@ msgid "Could not save settings to"
 msgstr "設定を保存できませんでした"
 
 msgid "Thanks to"
-msgstr "このソフトの開発に当たって次の方々に感謝します"
+msgstr "謝辞"
 
 msgid "This software is open source and may be copied, distributed, or modified under the terms of the GNU General Public License (GPL) Version 2."
 msgstr "このソフトウェアはオープンソースです。GNU General Public License (GPL) Version 2に従い、複製、配布、編集が許可されます。"
@@ -506,16 +506,16 @@ msgid "Subtitle Language"
 msgstr "字幕言語"
 
 msgid "Default"
-msgstr "初期値"
+msgstr "標準"
 
 msgid "Could not change language. Not enough memory!"
 msgstr "メモリ不足のため言語設定を変更できませんでした"
 
 msgid "Font Required"
-msgstr "他言語フォントの導入"
+msgstr "フォントが必要です"
 
 msgid "A new font is required to display this language."
-msgstr "選択した言語のフォントをダウンロードします"
+msgstr "この言語を表示するには新しいフォントが必要です"
 
 msgid "Download font"
 msgstr "ダウンロード"
@@ -545,7 +545,7 @@ msgid "Downloading..."
 msgstr "ダウンロード中…"
 
 msgid "Unzipping..."
-msgstr "インストール中…"
+msgstr "展開中…"
 
 msgid "Color"
 msgstr "色"
@@ -590,7 +590,7 @@ msgid "Theme"
 msgstr "テーマ"
 
 msgid "Purple (Default)"
-msgstr "紫（初期値）"
+msgstr "紫（標準）"
 
 msgid "Auto-Play Next Video"
 msgstr "自動連続再生"
@@ -599,10 +599,10 @@ msgid "Adding files to playlist..."
 msgstr "再生リストに追加中…"
 
 msgid "Browser Folders"
-msgstr "フォルダ表示設定"
+msgstr "開始フォルダ"
 
 msgid "Static"
-msgstr "表示中のフォルダに固定"
+msgstr "固定"
 
 msgid "Use Last Browsed"
 msgstr "最後に表示したフォルダ"
@@ -719,4 +719,511 @@ msgid "hours"
 msgstr "時間"
 
 msgid "Through"
-msgstr "介する"
+msgstr "順番に再生"
+
+msgid "Video too heavy"
+msgstr "動画が重すぎます"
+
+msgid "This video is %dx%d: too large for the Wii (maximum 1280x1024). Convert it to 640x480 to watch it."
+msgstr "この動画は%dx%dで、Wiiには大きすぎます（最大1280x1024）。見るには640x480に変換してください。"
+
+msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "再生を停止しました：この動画（%dx%d）はWiiで滑らかに再生するには重すぎます。640x480（H.264 BaselineまたはXviD）に変換してください。"
+
+msgid "Video not supported"
+msgstr "非対応の動画です"
+
+msgid "File not found. It may have been moved, renamed or deleted."
+msgstr "ファイルが見つかりません。移動、名前の変更、または削除された可能性があります。"
+
+msgid "The device or network share is not connected."
+msgstr "デバイスまたはネットワーク共有が接続されていません。"
+
+msgid "Could not open the file: the connection to the server failed or timed out. Try again."
+msgstr "ファイルを開けません：サーバーへの接続に失敗したか、時間切れになりました。もう一度お試しください。"
+
+msgid "File format not recognized. The file may be incomplete, damaged, or in a format WiiMC does not support."
+msgstr "ファイル形式を認識できません。ファイルが不完全か、壊れているか、WiiMCが対応していない形式の可能性があります。"
+
+msgid "The connection dropped while opening the file. Try again."
+msgstr "ファイルを開いている途中で接続が切れました。もう一度お試しください。"
+
+msgid "Neither the video nor the audio of this file is in a supported format."
+msgstr "このファイルの映像も音声も対応形式ではありません。"
+
+msgid "The video format of this file (%s) is not supported by the Wii. Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "このファイルの映像形式（%s）はWiiでは再生できません。H.264 BaselineまたはXviD、640x480に変換してください。"
+
+msgid "The video format of this file is not supported by the Wii (for example HEVC/H.265, VP9 or AV1). Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "このファイルの映像形式はWiiでは再生できません（例：HEVC/H.265、VP9、AV1）。H.264 BaselineまたはXviD、640x480に変換してください。"
+
+msgid "Reconnecting to server..."
+msgstr "サーバーに再接続中…"
+
+msgid "Close video"
+msgstr "動画を閉じる"
+
+msgid "This link no longer works (HTTP %d): the file was removed or moved on the server."
+msgstr "このリンクは使えなくなりました（HTTP %d）：ファイルはサーバー上で削除または移動されました。"
+
+msgid "The server refused access to this file (HTTP %d)."
+msgstr "サーバーがこのファイルへのアクセスを拒否しました（HTTP %d）。"
+
+msgid "The server has a problem (HTTP %d). Try again later."
+msgstr "サーバーに問題があります（HTTP %d）。しばらくしてからお試しください。"
+
+msgid "The server rejected the request (HTTP %d)."
+msgstr "サーバーがリクエストを拒否しました（HTTP %d）。"
+
+msgid "Server address not found. Check the link and your internet connection."
+msgstr "サーバーのアドレスが見つかりません。リンクとインターネット接続を確認してください。"
+
+msgid "The server did not answer. It may be offline or overloaded. Try again later."
+msgstr "サーバーが応答しません。停止中か混雑している可能性があります。しばらくしてからお試しください。"
+
+msgid "Now Playing"
+msgstr "再生中"
+
+msgid "Invalid DVD."
+msgstr "無効なDVDです。"
+
+msgid "Videos Folder"
+msgstr "ビデオフォルダ"
+
+msgid "Music Folder"
+msgstr "音楽フォルダ"
+
+msgid "Art Folder"
+msgstr "アートワークフォルダ"
+
+msgid "Banner Folder"
+msgstr "バナーフォルダ"
+
+msgid "Artwork Viewer"
+msgstr "アートワーク表示"
+
+msgid "Banner Screensaver"
+msgstr "バナーのスクリーンセーバー"
+
+msgid "Screensaver Art"
+msgstr "スクリーンセーバーの画像"
+
+msgid "Screensaver Banners"
+msgstr "スクリーンセーバーのバナー"
+
+msgid "Force Fullscreen in 4:3"
+msgstr "4:3で全画面表示"
+
+msgid "Volume Normalizer"
+msgstr "音量の均一化"
+
+msgid "Deflicker"
+msgstr "ちらつき防止"
+
+msgid "Set VI Width to 720"
+msgstr "VI幅を720に"
+
+msgid "Skip Deblocking Filter"
+msgstr "デブロックフィルタを省略"
+
+msgid "Force 576p"
+msgstr "576pを強制"
+
+msgid "Enhanced Resolution"
+msgstr "高画質"
+
+msgid "Interlacing"
+msgstr "インターレース"
+
+msgid "Internal Loops"
+msgstr "内部ループ"
+
+msgid "JPEG Resample"
+msgstr "JPEGリサンプル"
+
+msgid "Night Filter"
+msgstr "ナイトフィルター"
+
+msgid "Screen Burn-in Reduction"
+msgstr "画面焼き付き防止"
+
+msgid "Wii Remote Rumble"
+msgstr "Wiiリモコンの振動"
+
+msgid "Monospaced"
+msgstr "等幅"
+
+msgid "Mixed"
+msgstr "混合"
+
+msgid "Original"
+msgstr "オリジナル"
+
+msgid "Blur"
+msgstr "ぼかし"
+
+msgid "Full"
+msgstr "全体"
+
+msgid "Full Alt"
+msgstr "全体（別）"
+
+msgid "Side"
+msgstr "横"
+
+msgid "Top"
+msgstr "上"
+
+msgid "Sort"
+msgstr "並べ替え"
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Date"
+msgstr "日付"
+
+msgid "Type"
+msgstr "種類"
+
+msgid "The connection dropped while opening the file. The server may be busy or limiting you after many requests: wait a minute and try again."
+msgstr "ファイルを開いている途中で接続が切れました。サーバーが混雑しているか、リクエストが多すぎて制限されている可能性があります。1分ほど待ってからもう一度お試しください。"
+
+msgid "Too many requests: the server is limiting you (HTTP 429). Wait a few minutes before trying again."
+msgstr "リクエストが多すぎます：サーバーに制限されています（HTTP 429）。数分待ってからもう一度お試しください。"
+
+msgid "The server is busy or limiting you (HTTP 503). Wait a few minutes before trying again."
+msgstr "サーバーが混雑しているか、制限されています（HTTP 503）。数分待ってからもう一度お試しください。"
+
+msgid "The server refused access to this file (HTTP %d). If other files from this site worked shortly before, it is probably limiting you after many requests: wait a few minutes."
+msgstr "サーバーがこのファイルへのアクセスを拒否しました（HTTP %d）。少し前まで同じサイトの他のファイルが再生できていたなら、リクエストが多すぎて制限されている可能性があります。数分待ってください。"
+
+msgid "This file is not available (HTTP %d): the same server sends other files normally, so it was probably removed or made private."
+msgstr "このファイルは利用できません（HTTP %d）：同じサーバーの他のファイルは正常なので、削除されたか非公開になった可能性があります。"
+
+msgid "The server refused access to this file (HTTP %d). It may have been removed or made private; if every file from this site fails, the server is probably limiting you: wait a few minutes."
+msgstr "サーバーがこのファイルへのアクセスを拒否しました（HTTP %d）。削除されたか非公開になった可能性があります。このサイトのどのファイルも再生できない場合は制限されている可能性があるので、数分待ってください。"
+
+msgid "Searching for media servers..."
+msgstr "メディアサーバーを検索中…"
+
+msgid "No DLNA media server found on the network. Check that the server is turned on (for example the DLNA service of the router) and that it shares a folder."
+msgstr "ネットワーク上にDLNAメディアサーバーが見つかりません。サーバー（例：ルーターのDLNA機能）が起動していて、フォルダを共有しているか確認してください。"
+
+msgid "Video Aspect Correction"
+msgstr "映像の縦横比補正"
+
+msgid "16:9 Video on 4:3 TV"
+msgstr "4:3テレビでの16:9映像"
+
+msgid "None (Auto)"
+msgstr "なし（自動）"
+
+msgid "Force 4:3"
+msgstr "4:3に固定"
+
+msgid "Force 16:9"
+msgstr "16:9に固定"
+
+msgid "Force 1.85:1"
+msgstr "1.85:1に固定"
+
+msgid "Force 2.35:1"
+msgstr "2.35:1に固定"
+
+msgid "Black Bars"
+msgstr "黒帯"
+
+msgid "Crop Sides"
+msgstr "左右をカット"
+
+msgid "Diagnostics"
+msgstr "診断"
+
+msgid "Logs"
+msgstr "ログ"
+
+msgid "Full (slower)"
+msgstr "すべて（低速）"
+
+msgid "Logs + Video Stats"
+msgstr "ログ＋映像統計"
+
+msgid "Logs + Full Panel"
+msgstr "ログ＋詳細パネル"
+
+msgid "Version 3.1 by Passha64, made with the help of artificial intelligence."
+msgstr "バージョン3.1：Passha64が人工知能の助けを借りて制作。"
+
+msgid "Free software under the GNU GPL v3 (libsmb2: LGPL 2.1)."
+msgstr "GNU GPL v3のフリーソフトウェア（libsmb2：LGPL 2.1）。"
+
+msgid "Programming"
+msgstr "プログラミング"
+
+msgid "Back"
+msgstr "削除"
+
+msgid "Caps"
+msgstr "大文字"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Internet Stream"
+msgstr "インターネット配信"
+
+msgid "WiiMC does not have DVD access."
+msgstr "WiiMCはDVDドライブにアクセスできません。"
+
+msgid "Subtitle font file not found. Using internal."
+msgstr "字幕フォントが見つからないため、内蔵フォントを使います。"
+
+msgid "Western European"
+msgstr "西ヨーロッパ"
+
+msgid "Eastern European"
+msgstr "東ヨーロッパ"
+
+msgid "South European"
+msgstr "南ヨーロッパ"
+
+msgid "North European"
+msgstr "北ヨーロッパ"
+
+msgid "Cyrillic alphabets"
+msgstr "キリル文字"
+
+msgid "Arabic"
+msgstr "アラビア語"
+
+msgid "Greek"
+msgstr "ギリシャ語"
+
+msgid "Hebrew"
+msgstr "ヘブライ語"
+
+msgid "Turkish"
+msgstr "トルコ語"
+
+msgid "Nordic"
+msgstr "北欧"
+
+msgid "Thai"
+msgstr "タイ語"
+
+msgid "Baltic and Polish"
+msgstr "バルト語・ポーランド語"
+
+msgid "Celtic"
+msgstr "ケルト語"
+
+msgid "Central/Eastern European"
+msgstr "中央・東ヨーロッパ"
+
+msgid "Baltic"
+msgstr "バルト語"
+
+msgid "Vietnamese"
+msgstr "ベトナム語"
+
+msgid "Japanese (Shift JIS)"
+msgstr "日本語（Shift JIS）"
+
+msgid "Chinese Simplified (GB2312)"
+msgstr "簡体字中国語（GB2312）"
+
+msgid "Chinese Traditional (Big5)"
+msgstr "繁体字中国語（Big5）"
+
+msgid "Korean (CP949)"
+msgstr "韓国語（CP949）"
+
+msgid "Chinese"
+msgstr "中国語"
+
+msgid "Japanese (Nihongo)"
+msgstr "日本語"
+
+msgid "Back to list"
+msgstr "リストに戻る"
+
+msgid "Song Names"
+msgstr "曲名の表示"
+
+msgid "File Name"
+msgstr "ファイル名"
+
+msgid "Song Title"
+msgstr "曲のタイトル"
+
+msgid "Clear Playlist"
+msgstr "プレイリストを空にする"
+
+msgid "Remove all the songs from the playlist?"
+msgstr "プレイリストからすべての曲を削除しますか？"
+
+msgid "No songs in this folder"
+msgstr "このフォルダーに曲がありません"
+
+msgid "The songs are already in the playlist"
+msgstr "曲はすでにプレイリストにあります"
+
+msgid "1 song added to the playlist"
+msgstr "1曲をプレイリストに追加しました"
+
+msgid "%d songs added to the playlist"
+msgstr "%d曲をプレイリストに追加しました"
+
+msgid "Esperanto"
+msgstr "エスペラント語"
+
+msgid "Javanese"
+msgstr "ジャワ語"
+
+msgid "Kannada"
+msgstr "カンナダ語"
+
+msgid "Kashmiri"
+msgstr "カシミール語"
+
+msgid "Kazakh"
+msgstr "カザフ語"
+
+msgid "Could not change language. The font file jp.ttf is missing from the WiiMC folder!"
+msgstr "言語を変更できません。WiiMCフォルダーにフォントファイルjp.ttfがありません！"
+
+msgid "Remote Power Button"
+msgstr "リモコンの電源ボタン"
+
+msgid "Closes WiiMC"
+msgstr "WiiMCを終了"
+
+msgid "Turns Off the Remote"
+msgstr "リモコンの電源を切る"
+
+msgid "Track"
+msgstr "トラック"
+
+msgid "Move"
+msgstr "移動"
+
+msgid "Remove from playlist"
+msgstr "プレイリストから削除"
+
+msgid "Up/Down: move  -  A: done  -  B: cancel"
+msgstr "上下: 移動  -  A: 決定  -  B: キャンセル"
+
+msgid "General"
+msgstr "一般"
+
+msgid "Screen"
+msgstr "画面"
+
+msgid "Artwork and Screensaver"
+msgstr "カバーとスクリーンセーバー"
+
+msgid "Online Media and Radio"
+msgstr "オンラインメディアとラジオ"
+
+msgid "Advanced Settings"
+msgstr "詳細設定"
+
+msgid "Buffer Before Playing"
+msgstr "再生前のバッファ"
+
+msgid "Yes"
+msgstr "はい"
+
+msgid "No"
+msgstr "いいえ"
+
+msgid "Sort by"
+msgstr "並べ替え"
+
+msgid "Ascending"
+msgstr "昇順"
+
+msgid "Descending"
+msgstr "降順"
+
+msgid "My Lists"
+msgstr "マイリスト"
+
+msgid "Lists Folder"
+msgstr "リストのフォルダ"
+
+msgid "Connecting to %s"
+msgstr "%s に接続中"
+
+msgid "Waiting for the server"
+msgstr "サーバーを待っています"
+
+msgid "Received %u KB"
+msgstr "%u KB 受信"
+
+msgid "Cancelling..."
+msgstr "キャンセル中..."
+
+msgid "Press B to cancel"
+msgstr "Bでキャンセル"
+
+msgid "This channel is %dx%d: too large for the Wii. Choose a channel at 480p or lower."
+msgstr "このチャンネルは %dx%d です。Wiiには大きすぎます。480p以下のチャンネルを選んでください。"
+
+msgid "Playback stopped: this channel (%dx%d) is too heavy for the Wii to play smoothly. Choose a channel at 480p or lower."
+msgstr "再生を停止しました：このチャンネル（%dx%d）はWiiには重すぎます。480p以下のチャンネルを選んでください。"
+
+msgid "This channel's format was not recognized: it may be encrypted or in a format WiiMC does not support. Choose another channel."
+msgstr "チャンネルの形式を認識できません。暗号化されているか、WiiMCが対応していない形式です。別のチャンネルを選んでください。"
+
+msgid "The video format of this channel (%s) is not supported by the Wii. Choose another channel."
+msgstr "このチャンネルの映像形式（%s）はWiiでは対応していません。別のチャンネルを選んでください。"
+
+msgid "The video format of this channel is not supported by the Wii. Choose another channel."
+msgstr "このチャンネルの映像形式はWiiでは対応していません。別のチャンネルを選んでください。"
+
+msgid "Channel Quality"
+msgstr "チャンネルの画質"
+
+msgid "Channel Frame Dropping"
+msgstr "コマ落とし（チャンネル）"
+
+msgid "Stop Channels Too Heavy"
+msgstr "重すぎるチャンネルを止める"
+
+msgid "Channel Skip Deblocking Filter"
+msgstr "デブロックフィルタを省略（チャンネル）"
+
+msgid "Lowest"
+msgstr "最低"
+
+msgid "Highest"
+msgstr "最高"
+
+msgid "Up to"
+msgstr "最大"
+
+msgid "The channel stopped: the server no longer sends it, or the connection is too slow. Try again, or choose another channel."
+msgstr "チャンネルが止まりました。サーバーが配信を停止したか、接続が遅すぎます。もう一度試すか、別のチャンネルを選んでください。"
+
+msgid "Check Certificates"
+msgstr "証明書を確認"
+
+msgid "The secure connection (https) to the server failed. Try again later, or choose another channel."
+msgstr "サーバーとの安全な接続(https)に失敗しました。後でもう一度試すか、別のチャンネルを選んでください。"
+
+msgid "The server's certificate is not valid (expired, or the Wii's date is wrong). To open it anyway, turn off Check Certificates in Settings - Online Media and Radio (advanced)."
+msgstr "サーバーの証明書が有効ではありません(期限切れ、またはWiiの日付が正しくありません)。それでも開くには、設定 - オンラインメディアとラジオ(詳細設定)で証明書を確認をオフにしてください。"
+
+msgid "Random"
+msgstr "ランダム"
+
+msgid "Reconnecting..."
+msgstr "再接続中..."
+
+msgid "No data"
+msgstr "データなし"
+
+msgid "Server not responding"
+msgstr "サーバーが応答しません"

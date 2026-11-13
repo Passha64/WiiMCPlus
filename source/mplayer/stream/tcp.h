@@ -34,4 +34,10 @@ int connect2Server (char *host, int port, int verb);
 #define TCP_ERROR_FATAL   -2     /* unable to resolve name */
 #define TCP_ERROR_PORT    -1     /* unable to connect to a particular port */
 
+#ifdef GEKKO
+int wii_connect_cancelled(void);
+// wii_net_error (tcp.c): 1 address not found, 2 no answer, 3 secure
+// connection failed, 4 certificate refused (network.c)
+#endif
+
 #endif /* MPLAYER_TCP_H */

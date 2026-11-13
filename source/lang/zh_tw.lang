@@ -675,3 +675,12 @@ msgstr "字幕延遲無效。"
 
 msgid "DVD playback is not supported on this Wii."
 msgstr "這台Wii主機不支援 DVD播放。"
+
+msgid "Reconnecting..."
+msgstr "正在重新連線..."
+
+msgid "No data"
+msgstr "無資料"
+
+msgid "Server not responding"
+msgstr "伺服器無回應"

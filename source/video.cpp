@@ -22,6 +22,8 @@
 #include "settings.h"
 
 #include "utils/vi_encoder.h"
+#include "player.h"
+#include <ogc/lwp_watchdog.h> // gettime, diff_sec
 
 extern bool AutobootExit; //if autobooting a video, ignore delay.
 
@@ -226,10 +228,25 @@ void Menu_Render()
  *
  * Draws the specified image on screen using GX
  ***************************************************************************/
+// a picture outside the Wii's memory would stop the graphics chip for
+// good (black screen, GUI stuck in GX_DrawDone): not drawn (fix281).
+// Pictures and text glyphs both come here.
+bool DrawTexOk(const void *data, u16 width, u16 height)
+{
+	u32 a = (u32)data;
+	bool inMem = (a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < 0x94000000);
+	if(!inMem || width == 0 || height == 0 || width > 1024 || height > 1024)
+		return false;
+	return true;
+}
+
 void Menu_DrawImg(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[],
 	f32 degrees, f32 scaleX, f32 scaleY, u8 alpha, u8 format)
 {
 	if(data == NULL)
+		return;
+
+	if(!DrawTexOk(data, width, height))
 		return;
 
 	// if width/height are not multiples of 4, assume that we correctly 
@@ -320,9 +337,69 @@ void Menu_DrawRectangle(f32 x, f32 y, f32 width, f32 height, GXColor color, u8 f
 bool safe_gc;
 extern bool point_on;
 
+/****************************************************************************
+ * PausedVideoBlank (fix191)
+ *
+ * A paused video showed the same picture for hours: the GUI (and its
+ * screensaver) does not run during a video. After the screensaver delay
+ * with no key the picture goes black (VIDEO_SetBlack); the video stays
+ * paused (user's choice: no going back to the menu). The first key only
+ * brings the picture back: it is swallowed until every key is let go, so
+ * A does not end the pause and the arrows do not seek.
+ * true while the keys must not reach MPlayerInput.
+ ***************************************************************************/
+static bool PausedVideoBlank()
+{
+	static u64 idleSince = 0;
+	static bool blanked = false, waking = false;
+
+	bool key = (userInput[0].wpad->btns_d | userInput[0].wpad->btns_h) != 0 ||
+		(userInput[0].pad.btns_d | userInput[0].pad.btns_h) != 0 ||
+		(userInput[0].cpad.data.down | userInput[0].cpad.data.held) != 0;
+
+	if(waking)
+	{
+		if(key)
+			return true;
+		waking = false; // all keys up: they work again
+	}
+
+	if(!Player_IsPaused())
+	{
+		if(blanked)
+		{
+			VIDEO_SetBlack(FALSE);
+			blanked = false;
+		}
+		idleSince = 0;
+		return false;
+	}
+
+	u64 now = gettime();
+	if(key || idleSince == 0)
+		idleSince = now;
+
+	if(blanked && key)
+	{
+		VIDEO_SetBlack(FALSE);
+		blanked = false;
+		waking = true;
+		return true;
+	}
+
+	if(!blanked && diff_sec(idleSince, now) >= (u32)WiiSettings.screensaverDelay)
+	{
+		VIDEO_SetBlack(TRUE);
+		blanked = true;
+	}
+	return false;
+}
+
 int DrawMPlayerGui()
 {
 	UpdatePads();
+	if(PausedVideoBlank())
+		return 0; // the key that woke the picture up does nothing else
 	if(safe_gc) { // GC controller reads 1 input as 2 inputs when using tiled rendering
 		MPlayerInput();
 		return 0;
@@ -331,7 +408,7 @@ int DrawMPlayerGui()
 	else if(point_on)
 		MPlayerInput();
 
-	if(!drawGui && wiiIsPaused())
+	if(!drawGui && Player_IsPaused())
 		return 1;
 
 	if(!drawGui)

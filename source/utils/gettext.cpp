@@ -16,7 +16,17 @@ typedef struct _MSG
 	char* msgstr;
 	struct _MSG *next;
 } MSG;
-static MSG *baseMSG = 0;
+// The table in use. LoadLanguage builds a new table on the side and then
+// puts it here with one store, so gettext() (any thread) sees either the old
+// table or the new one, complete. fix174: before, the table was emptied and
+// filled again line by line while other threads translated texts: a window
+// made at that moment got the texts of the first lines of the .lang file and
+// English for the rest ("Attendere" over "Initializing network...").
+static MSG * volatile baseMSG = 0;
+// the table before it: still kept, a thread may be copying a text from it
+static MSG *oldMSG = 0;
+// the language of baseMSG (-1: none yet)
+static int loadedLanguage = -1;
 
 #define HASHWORDBITS 32
 
@@ -139,10 +149,10 @@ static char * expand_escape(const char *str)
 	return retval;
 }
 
-static MSG *findMSG(u32 id)
+static MSG *findMSG(MSG *table, u32 id)
 {
 	MSG *msg;
-	for (msg = baseMSG; msg; msg = msg->next)
+	for (msg = table; msg; msg = msg->next)
 	{
 		if (msg->id == id)
 			return msg;
@@ -150,17 +160,19 @@ static MSG *findMSG(u32 id)
 	return NULL;
 }
 
-static MSG *setMSG(const char *msgid, const char *msgstr)
+static MSG *setMSG(MSG **table, const char *msgid, const char *msgstr)
 {
 	u32 id = hash_string(msgid);
-	MSG *msg = findMSG(id);
+	MSG *msg = findMSG(*table, id);
 	if (!msg)
 	{
 		msg = (MSG *) mem2_malloc(sizeof(MSG),MEM2_OTHER);
+		if (!msg)
+			return NULL;
 		msg->id = id;
 		msg->msgstr = NULL;
-		msg->next = baseMSG;
-		baseMSG = msg;
+		msg->next = *table;
+		*table = msg;
 	}
 	if (msg)
 	{
@@ -175,14 +187,14 @@ static MSG *setMSG(const char *msgid, const char *msgstr)
 	return NULL;
 }
 
-static void gettextCleanUp(void)
+static void FreeTable(MSG *table)
 {
-	while (baseMSG)
+	while (table)
 	{
-		MSG *nextMsg = baseMSG->next;
-		mem2_free(baseMSG->msgstr,MEM2_OTHER);
-		mem2_free(baseMSG,MEM2_OTHER);
-		baseMSG = nextMsg;
+		MSG *nextMsg = table->next;
+		mem2_free(table->msgstr,MEM2_OTHER);
+		mem2_free(table,MEM2_OTHER);
+		table = nextMsg;
 	}
 }
 
@@ -196,18 +208,27 @@ static char * memfgets(char * dst, int maxlen, char * src)
 	if(newline == NULL)
 		return NULL;
 
-	memcpy(dst, src, (newline-src));
-	dst[(newline-src)] = 0;
+	// longer lines are cut instead of overflowing dst
+	int len = newline - src;
+	if(len > maxlen - 1)
+		len = maxlen - 1;
+	memcpy(dst, src, len);
+	dst[len] = 0;
 	return ++newline;
 }
 
 bool LoadLanguage()
 {
-	char line[350];
+	char line[512];
 	char *lastID = NULL;
 	
 	char *file, *eof;
-	
+
+	// called again for every change of font (a Japanese name on the screen
+	// loads jp.ttf): the language is the same, keep the table (fix174)
+	if (WiiSettings.language == loadedLanguage)
+		return true;
+
 	switch(WiiSettings.language)
 	{
 		case LANG_JAPANESE: file = (char *)jp_lang; eof = file + jp_lang_size; break;
@@ -232,10 +253,11 @@ bool LoadLanguage()
 		case LANG_SWEDISH: file = (char *)sv_lang; eof = file + sv_lang_size; break;
 		case LANG_DANISH: file = (char *)da_lang; eof = file + da_lang_size; break;
 		case LANG_BULGARIAN: file = (char *)bg_lang; eof = file + bg_lang_size; break;
+		case LANG_UKRAINIAN: file = (char *)uk_lang; eof = file + uk_lang_size; break;
 		default: return false;
 	}
 
-	gettextCleanUp();
+	MSG *table = NULL; // the new table, not seen by gettext() until complete
 
 	while (file && file < eof)
 	{
@@ -276,18 +298,27 @@ bool LoadLanguage()
 			if (end && end - msgstr > 1)
 			{
 				*end = 0;
-				setMSG(lastID, msgstr);
+				setMSG(&table, lastID, msgstr);
 			}
 			free(lastID);
 			lastID = NULL;
 		}
 	}
+	if (lastID)
+		free(lastID);
+
+	// publish the new table; the one before the old one goes (nothing keeps
+	// a translated text for long: it is copied at once, see fix174)
+	FreeTable(oldMSG);
+	oldMSG = baseMSG;
+	baseMSG = table;
+	loadedLanguage = WiiSettings.language;
 	return true;
 }
 
 const char *gettext(const char *msgid)
 {
-	MSG *msg = findMSG(hash_string(msgid));
+	MSG *msg = findMSG(baseMSG, hash_string(msgid));
 
 	if (msg && msg->msgstr)
 	{

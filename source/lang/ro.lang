@@ -597,3 +597,12 @@ msgstr "Auto-redarea fişierului următor"
 
 msgid "Adding files to playlist..."
 msgstr "Fişierele sunt adăugate la lista de redare..."
+
+msgid "Reconnecting..."
+msgstr "Reconectare..."
+
+msgid "No data"
+msgstr "Fără date"
+
+msgid "Server not responding"
+msgstr "Serverul nu răspunde"

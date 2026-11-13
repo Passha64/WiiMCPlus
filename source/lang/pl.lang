@@ -675,3 +675,12 @@ msgstr "Niepoprawne opóźnienie napisów"
 
 msgid "DVD playback is not supported on this Wii."
 msgstr "Twoje Wii nie umożliwia odtwarzania płyt DVD"
+
+msgid "Reconnecting..."
+msgstr "Ponowne łączenie..."
+
+msgid "No data"
+msgstr "Brak danych"
+
+msgid "Server not responding"
+msgstr "Serwer nie odpowiada"

@@ -166,8 +166,9 @@ static int get_value(AVIOContext *pb, int type){
 }
 
 #include "../../utils/mem2_manager.h"
-extern u8 *pos_pic;
-extern int embedded_pic;
+u8 *EmbeddedPicAlloc(int len);
+void EmbeddedPicGive(u8 *buf, int len);
+void EmbeddedPicSet(const u8 *data, int len);
 //extern int wiim_inf;
 int wm_picture_type2 = 0;
 
@@ -248,15 +249,15 @@ static int asf_read_picture(AVFormatContext *s, int len)
         goto fail;
     }
 
-	pos_pic = (u8 *)mem2_memalign(32, 1.5*1024*1024, MEM2_OTHER);
 	avio_seek(s->pb, -picsize, SEEK_CUR);
-	
-	//limit length to avoid crash
-	if(picsize > 1.5*1024*1024)
-		picsize = 1.5*1024*1024;
-	
-	avio_read(s->pb, pos_pic, picsize);
-	embedded_pic = 1;
+	{
+		int plen = picsize > 1536*1024 ? 1536*1024 : picsize;
+		u8 *buf = plen > 0 ? EmbeddedPicAlloc(plen) : NULL;
+		if(buf)
+			EmbeddedPicGive(buf, avio_read(s->pb, buf, plen));
+		else if(plen > 0)
+			avio_skip(s->pb, plen); // same position as after reading it
+	}
 //	wiim_inf = 23;
 
     if (*desc)

@@ -2,7 +2,7 @@ msgid "********"
 msgstr "••••••••"
 
 msgid "Videos"
-msgstr ""
+msgstr "Videos"
 
 msgid "Music"
 msgstr "Musik"
@@ -20,7 +20,7 @@ msgid "Error"
 msgstr "Fehler"
 
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 msgid "Retry"
 msgstr "Wiederholen"
@@ -29,16 +29,16 @@ msgid "Cancel"
 msgstr "Abbrechen"
 
 msgid "Information"
-msgstr ""
+msgstr "Information"
 
 msgid "Credits"
-msgstr "Über"
+msgstr "Mitwirkende"
 
 msgid "Play"
 msgstr "Wiedergabe"
 
 msgid "Pause"
-msgstr ""
+msgstr "Pause"
 
 msgid "Single Play"
 msgstr "Einzeln abspielen"
@@ -59,7 +59,7 @@ msgid "Playlist"
 msgstr "Wiedergabeliste"
 
 msgid "Restart"
-msgstr "Neustarten"
+msgstr "Von vorne"
 
 msgid "Loading..."
 msgstr "Laden..."
@@ -95,7 +95,7 @@ msgid "Skip Backward"
 msgstr "Zurückspringen"
 
 msgid "Pause"
-msgstr ""
+msgstr "Pause"
 
 msgid "Skip Forward"
 msgstr "Vorwärtsspringen"
@@ -179,7 +179,7 @@ msgid "Volume"
 msgstr "Lautstärke"
 
 msgid "Exit Action"
-msgstr "Ausschaltaktion"
+msgstr "Beim Beenden"
 
 msgid "Wiimote Rumble"
 msgstr "Wiimote-Vibration"
@@ -191,10 +191,10 @@ msgid "Show"
 msgstr "Anzeigen"
 
 msgid "Auto"
-msgstr ""
+msgstr "Auto"
 
 msgid "Return to Wii Menu"
-msgstr "Zurück zum Wii Menü"
+msgstr "Zurück zum Wii-Menü"
 
 msgid "Power Off Wii"
 msgstr "Wii ausschalten"
@@ -203,19 +203,19 @@ msgid "Return to Loader"
 msgstr "Zurück zum Loader"
 
 msgid "Screen Zoom"
-msgstr "Bild Zoom"
+msgstr "Bildzoom"
 
 msgid "Screen Position"
 msgstr "Bildposition"
 
 msgid "Frame Dropping"
-msgstr "Frame-Dropping"
+msgstr "Bilder überspringen"
 
 msgid "Aspect Ratio"
 msgstr "Seitenverhältnis"
 
 msgid "Cache Fill"
-msgstr "Zwischenspeicher Füllung"
+msgstr "Cache-Füllstand"
 
 msgid "Audio Delay"
 msgstr "Tonverzögerung"
@@ -224,28 +224,28 @@ msgid "Auto-Resume"
 msgstr "Automatisch fortsetzen"
 
 msgid "Videos Files Folder"
-msgstr "Video Verzeichnis"
+msgstr "Video-Ordner"
 
 msgid "Play Order"
 msgstr "Abspielreihenfolge"
 
 msgid "Music Files Folder"
-msgstr "Musik-Verzeichnis"
+msgstr "Musik-Ordner"
 
 msgid "Pictures Files Folder"
-msgstr "Bilder-Verzeichnis"
+msgstr "Bilder-Ordner"
 
 msgid "Display Name"
 msgstr "Anzeigename"
 
 msgid "Share IP"
-msgstr "Freigabe-IP"
+msgstr "IP der Freigabe"
 
 msgid "Share Name"
-msgstr "Freigabename"
+msgstr "Name der Freigabe"
 
 msgid "Username"
-msgstr "Benutzer"
+msgstr "Benutzername"
 
 msgid "Password"
 msgstr "Passwort"
@@ -260,19 +260,19 @@ msgid "Delete Share"
 msgstr "Freigabe löschen"
 
 msgid "Are you sure that you want to delete this share?"
-msgstr "Wollen Sie diese Freigabe wirklich löschen?"
+msgstr "Möchtest du diese Freigabe wirklich löschen?"
 
 msgid "IP"
-msgstr ""
+msgstr "IP"
 
 msgid "Folder"
-msgstr "Verzeichnis"
+msgstr "Ordner"
 
 msgid "Mode"
 msgstr "Modus"
 
 msgid "New Site"
-msgstr "Neue Seite"
+msgstr "Neue FTP-Seite"
 
 msgid "Passive"
 msgstr "Passiv"
@@ -281,37 +281,37 @@ msgid "Active"
 msgstr "Aktiv"
 
 msgid "Delete Site"
-msgstr "Seite löschen"
+msgstr "FTP-Seite löschen"
 
 msgid "Are you sure that you want to delete this site?"
-msgstr "Wollen Sie diese Seite wirklich löschen?"
+msgstr "Möchtest du diese FTP-Seite wirklich löschen?"
 
 msgid "Port"
 msgstr "Port"
 
 msgid "Error loading file!"
-msgstr "Fehler beim laden der Datei!"
+msgstr "Fehler beim Laden der Datei!"
 
 msgid "Resume"
 msgstr "Fortsetzen"
 
 msgid "Stop Slideshow"
-msgstr "Slideshow beenden"
+msgstr "Diashow beenden"
 
 msgid "Start Slideshow"
-msgstr "Slideshow starten"
+msgstr "Diashow starten"
 
 msgid "Slideshow Delay"
-msgstr "Slideshow Verzögerung"
+msgstr "Diashow-Intervall"
 
 msgid "Online Media Folder"
-msgstr "Online-Medien Verzeichnis"
+msgstr "Online-Medien-Ordner"
 
 msgid "Add SMB Share"
-msgstr "Neuer SMB-Share"
+msgstr "SMB hinzufügen"
 
 msgid "Add FTP Site"
-msgstr "Neue FTP-Seite"
+msgstr "FTP hinzufügen"
 
 msgid "DVD Menu"
 msgstr "DVD-Menü"
@@ -320,10 +320,10 @@ msgid "Skip to Main Title"
 msgstr "Zum Haupttitel springen"
 
 msgid "Unable to Initialize MPlayer"
-msgstr "Mplayer-Initialisierung fehlgeschlagen"
+msgstr "MPlayer konnte nicht gestartet werden"
 
 msgid "Unable to find a valid working path"
-msgstr "Kein gültiger Programmpfad gefunden"
+msgstr "Kein gültiger Arbeitspfad gefunden"
 
 msgid "Unable to change path to"
 msgstr "Pfadänderung nicht möglich auf"
@@ -332,7 +332,7 @@ msgid "Out of memory: too many files!"
 msgstr "Speicher reicht nicht aus: Zu viele Dateien!"
 
 msgid "Directory name is too long!"
-msgstr "Verzeichnisname ist zu lange!"
+msgstr "Ordnername ist zu lang!"
 
 msgid "SD Card"
 msgstr "SD-Karte"
@@ -362,46 +362,46 @@ msgid "Up One Level"
 msgstr "Eine Ebene nach oben"
 
 msgid "Error opening"
-msgstr "Fehler beim öffnen"
+msgstr "Fehler beim Öffnen von"
 
 msgid "Warning"
 msgstr "Warnung"
 
 msgid "One or more pictures within this folder exceeds the maximum size (6 MB) and will not be viewable."
-msgstr "Ein oder mehrere Bilder dieses Verzeichnis sind über der Maximalgröße (6 MB) und werden nicht angezeigt."
+msgstr "Ein oder mehrere Bilder in diesem Ordner überschreiten die Maximalgröße (6 MB) und können nicht angezeigt werden."
 
 msgid "Error loading playlist!"
-msgstr "Fehler beim laden der Wiedergabeliste!"
+msgstr "Fehler beim Laden der Wiedergabeliste!"
 
 msgid "Playlist does not contain any supported entries!"
-msgstr "Wiedergabeliste enthält keine unterstützen Dateien!"
+msgstr "Die Wiedergabeliste enthält keine unterstützten Einträge!"
 
 msgid "No Results Found"
 msgstr "Nichts gefunden"
 
 msgid "Your search did not match any media files."
-msgstr "Ihre Suche passt zu keiner Mediendatei."
+msgstr "Die Suche hat keine Mediendateien gefunden."
 
 msgid "Error opening file!"
-msgstr "Fehler beim laden der Datei!"
+msgstr "Fehler beim Öffnen der Datei!"
 
 msgid "Saving..."
 msgstr "Speichern..."
 
 msgid "Error creating file!"
-msgstr "Fehler beim erstellen der Datei!"
+msgstr "Fehler beim Erstellen der Datei!"
 
 msgid "Error saving file!"
-msgstr "Fehler beim speichern der Datei!"
+msgstr "Fehler beim Speichern der Datei!"
 
 msgid "Playlist is Empty"
 msgstr "Wiedergabeliste ist leer"
 
 msgid "Hover over items and push the + button to add them to your playlist."
-msgstr "Auf Einträge zeigen und + drücken um sie der Wiedergabeliste hinzuzufügen."
+msgstr "Zeige auf einen Eintrag und drücke +, um ihn zur Wiedergabeliste hinzuzufügen."
 
 msgid "Exit Playlist"
-msgstr "Wiedergabeliste verlassen."
+msgstr "Wiedergabeliste verlassen"
 
 msgid "Update successful!"
 msgstr "Update erfolgreich!"
@@ -410,10 +410,10 @@ msgid "Update failed!"
 msgstr "Update fehlgeschlagen!"
 
 msgid "Initializing network..."
-msgstr "Initialisiere Netzwerk..."
+msgstr "Netzwerk wird gestartet..."
 
 msgid "Check settings file."
-msgstr "Überprüfe Einstellungsdatei."
+msgstr "Einstellungsdatei überprüfen."
 
 msgid "Share name is blank."
 msgstr "Freigabename ist leer."
@@ -422,40 +422,40 @@ msgid "Share IP is blank."
 msgstr "Freigabe-IP ist leer."
 
 msgid "Invalid network share settings"
-msgstr "Ungültige Netzwerkfreigabe Einstellungen"
+msgstr "Ungültige Einstellungen der Netzwerkfreigabe"
 
 msgid "Connecting to network share..."
-msgstr "Verbinde zu Netzwerkfreigabe..."
+msgstr "Verbindung zur Netzwerkfreigabe..."
 
 msgid "Failed to connect to network share."
-msgstr "Fehler beim verbinden zu Netzwerkfreigabe."
+msgstr "Verbindung zur Netzwerkfreigabe fehlgeschlagen."
 
 msgid "IP is blank."
 msgstr "IP ist leer."
 
 msgid "Username is blank."
-msgstr "Benutzer ist leer."
+msgstr "Benutzername ist leer."
 
 msgid "Password is blank."
 msgstr "Passwort ist leer."
 
 msgid "Invalid FTP site settings"
-msgstr "Ungültige FTP Seiten Einstellungen"
+msgstr "Ungültige FTP-Einstellungen"
 
 msgid "Connecting to FTP site..."
-msgstr "Verbinde zu FTP-Seite..."
+msgstr "Verbindung zur FTP-Seite..."
 
 msgid "Failed to connect to FTP site."
-msgstr "Fehler beim verbinden zu FTP-Seite."
+msgstr "Verbindung zur FTP-Seite fehlgeschlagen."
 
 msgid "Could not find a valid SD or USB device - one is required for normal operation."
-msgstr "Kein gültiges SD oder USB-Geräte gefunden - eines wird für Normalbetrieb benötigt."
+msgstr "Keine gültige SD-Karte oder USB-Speicher gefunden - eines davon wird für den normalen Betrieb benötigt."
 
 msgid "Could not create folder"
-msgstr "Ordner konnte nicht erstellt werden."
+msgstr "Ordner konnte nicht erstellt werden"
 
 msgid "Saving settings..."
-msgstr "Speichere Einstellungen..."
+msgstr "Einstellungen werden gespeichert..."
 
 msgid "Could not save settings to"
 msgstr "Speichern der Einstellungen nicht möglich auf"
@@ -467,25 +467,25 @@ msgid "This software is open source and may be copied, distributed, or modified 
 msgstr "Dieses Programm ist Open Source und darf nach den Bestimmungen der GNU General Public License (GPL) Version 2. kopiert, verteilt oder modifiziert werden."
 
 msgid "Menu artwork"
-msgstr "Menü Gestaltung"
+msgstr "Menügrafik"
 
 msgid "Coding"
 msgstr "Programmierung"
 
 msgid "Coding & menu design"
-msgstr "Programmierung & Menü Design"
+msgstr "Programmierung & Menüdesign"
 
 msgid "Logo"
-msgstr ""
+msgstr "Logo"
 
 msgid "Version"
-msgstr ""
+msgstr "Version"
 
 msgid "Buffering..."
-msgstr "Buffern..."
+msgstr "Puffern..."
 
 msgid "Buffering"
-msgstr "Buffern"
+msgstr "Puffern"
 
 msgid "Unable to initialize network (Error #:"
 msgstr "Konnte Netzwerk nicht initialisieren (Fehler #:"
@@ -500,7 +500,7 @@ msgid "Delay"
 msgstr "Verzögerung"
 
 msgid "Codepage"
-msgstr "Zeichentabelle"
+msgstr "Zeichensatz"
 
 msgid "Subtitle Language"
 msgstr "Untertitelsprache"
@@ -515,7 +515,7 @@ msgid "Font Required"
 msgstr "Schriftart benötigt"
 
 msgid "A new font is required to display this language."
-msgstr "Zum anzeigen dieser Sprache wird eine neue Schriftart benötigt."
+msgstr "Zum Anzeigen dieser Sprache wird eine neue Schriftart benötigt."
 
 msgid "Download font"
 msgstr "Schriftart herunterladen"
@@ -527,25 +527,25 @@ msgid "Out of Memory"
 msgstr "Arbeitsspeicher voll"
 
 msgid "WiiMC does not have enough free memory to load the picture viewer."
-msgstr "WiiMC hat nicht genug freien Speicher um den Bildbetrachter zu laden."
+msgstr "WiiMC hat nicht genug freien Speicher für die Bildanzeige."
 
 msgid "Close MPlayer"
 msgstr "MPlayer schließen"
 
 msgid "Subtitle Codepage"
-msgstr "Untertitel Zeichentabelle"
+msgstr "Untertitel-Zeichensatz"
 
 msgid "This directory contains more entries than the maximum allowed. Not all entries will be visible."
-msgstr "Dieses Verzeichnis hat mehr Einträge als maximal erlaubt sind. Nicht alle Einträge werden angezeigt."
+msgstr "Dieser Ordner enthält mehr Einträge als erlaubt. Nicht alle Einträge werden angezeigt."
 
 msgid "This playlist contains more entries than the maximum allowed. Not all entries will be visible."
-msgstr "Diese Wiedergabeliste hat mehr Einträge als maximal erlaubt sind. Nicht alle Einträge werden angezeigt."
+msgstr "Diese Wiedergabeliste enthält mehr Einträge als erlaubt. Nicht alle Einträge werden angezeigt."
 
 msgid "Downloading..."
 msgstr "Herunterladen..."
 
 msgid "Unzipping..."
-msgstr "Entpacke..."
+msgstr "Entpacken..."
 
 msgid "Color"
 msgstr "Farbe"
@@ -566,7 +566,7 @@ msgid "Red"
 msgstr "Rot"
 
 msgid "Sleep Timer"
-msgstr "Sleep-Timer"
+msgstr "Ausschalt-Timer"
 
 msgid "sec"
 msgstr "sek"
@@ -575,7 +575,7 @@ msgid "min"
 msgstr "min"
 
 msgid "Theme"
-msgstr ""
+msgstr "Design"
 
 msgid "Blue"
 msgstr "Blau"
@@ -587,7 +587,7 @@ msgid "Grey"
 msgstr "Grau"
 
 msgid "Orange"
-msgstr ""
+msgstr "Orange"
 
 msgid "Purple (Default)"
 msgstr "Violett (Standard)"
@@ -596,7 +596,7 @@ msgid "Auto-Play Next Video"
 msgstr "Nächstes Video automatisch spielen"
 
 msgid "Adding files to playlist..."
-msgstr "Füge Dateien zu Wiedergabeliste hinzu..."
+msgstr "Dateien werden zur Wiedergabeliste hinzugefügt..."
 
 msgid "Browser Folders"
 msgstr "Startverzeichnis"
@@ -617,40 +617,40 @@ msgid "Enabled"
 msgstr "Aktiviert"
 
 msgid "Error loading YouTube file!"
-msgstr "Fehler beim laden der YouTube Datei!"
+msgstr "Fehler beim Laden des YouTube-Videos!"
 
 msgid "Rotate"
 msgstr "Drehen"
 
 msgid "Resolution exceeds maximum allowed (1280x720)!"
-msgstr "Auflösung über der Maximal erlaubten (1280x720)!"
+msgstr "Die Auflösung überschreitet das Maximum (1280x720)!"
 
 msgid "The current IOS has been altered (fake-signed). Functionality and/or stability may be adversely affected."
 msgstr "Das aktuelle IOS wurde modifiziert (fake-signed). Funktionalität und/oder Stabilität können beeinträchtigt sein."
 
 msgid "Online media file is invalid."
-msgstr "Online-Mediendatei ist ungültig"
+msgstr "Online-Mediendatei ist ungültig."
 
 msgid "Subtitle font file not found. Subtitles will not be visible."
-msgstr "Untertitel Schriftartdatei nicht vorhanden. Untertitel werden nicht angezeigt."
+msgstr "Untertitel-Schriftart nicht gefunden. Untertitel werden nicht angezeigt."
 
 msgid "WiiMC does not have DVD access - AHBPROT is not enabled."
-msgstr "WiiMC hat keinen DVD Zugriff - AHBPROT ist nicht aktiviert."
+msgstr "WiiMC hat keinen DVD-Zugriff - AHBPROT ist nicht aktiviert."
 
 msgid "Starting Area"
 msgstr "Startansicht"
 
 msgid "Error downloading font file!"
-msgstr "Fehler beim herunterladen der Schriftartdatei!"
+msgstr "Fehler beim Herunterladen der Schriftart!"
 
 msgid "Error opening font file!"
-msgstr "Fehler beim öffnen der Schriftartdatei!"
+msgstr "Fehler beim Öffnen der Schriftart!"
 
 msgid "Could not change language. The font file is corrupted!"
-msgstr "Konnte Sprache nicht wechseln. Die Schriftartdatei ist fehlerhaft!"
+msgstr "Sprache konnte nicht gewechselt werden. Die Schriftartdatei ist beschädigt!"
 
 msgid "YouTube Quality"
-msgstr "YouTube Qualität"
+msgstr "YouTube-Qualität"
 
 msgid "Low (400x240)"
 msgstr "Niedrig (400x240)"
@@ -662,10 +662,10 @@ msgid "High (854x480)"
 msgstr "Hoch (854x480)"
 
 msgid "The current IOS is unsupported. Functionality and/or stability may be adversely affected."
-msgstr "Das aktuelle IOS wird nicht unterstützt. Funktion und/oder Stabilität können beeinträchtigt sein."
+msgstr "Das aktuelle IOS wird nicht unterstützt. Funktion und Stabilität können beeinträchtigt sein."
 
 msgid "Screensaver Delay"
-msgstr "Bildschirmschoner Wartezeit"
+msgstr "Bildschirmschoner nach"
 
 msgid "Inactivity Shutdown"
 msgstr "Inaktivitätsabschaltung"
@@ -683,4 +683,514 @@ msgid "Exit Playlist"
 msgstr "Wiedergabeliste verlassen"
 
 msgid "Through"
-msgstr "Bis zum Ende"
+msgstr "Der Reihe nach"
+
+msgid "Video too heavy"
+msgstr "Video zu anspruchsvoll"
+
+msgid "This video is %dx%d: too large for the Wii (maximum 1280x1024). Convert it to 640x480 to watch it."
+msgstr "Dieses Video hat %dx%d: zu groß für die Wii (maximal 1280x1024). Wandle es in 640x480 um, um es anzusehen."
+
+msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "Wiedergabe gestoppt: Dieses Video (%dx%d) ist zu anspruchsvoll für die Wii. Wandle es in 640x480 um (H.264 Baseline oder XviD)."
+
+msgid "Video not supported"
+msgstr "Video nicht unterstützt"
+
+msgid "File not found. It may have been moved, renamed or deleted."
+msgstr "Datei nicht gefunden. Sie wurde vielleicht verschoben, umbenannt oder gelöscht."
+
+msgid "The device or network share is not connected."
+msgstr "Das Gerät oder die Netzwerkfreigabe ist nicht verbunden."
+
+msgid "Could not open the file: the connection to the server failed or timed out. Try again."
+msgstr "Datei konnte nicht geöffnet werden: Die Verbindung zum Server ist fehlgeschlagen oder hat zu lange gedauert. Versuche es erneut."
+
+msgid "File format not recognized. The file may be incomplete, damaged, or in a format WiiMC does not support."
+msgstr "Dateiformat nicht erkannt. Die Datei ist vielleicht unvollständig, beschädigt oder in einem Format, das WiiMC nicht unterstützt."
+
+msgid "The connection dropped while opening the file. Try again."
+msgstr "Die Verbindung wurde beim Öffnen der Datei unterbrochen. Versuche es erneut."
+
+msgid "Neither the video nor the audio of this file is in a supported format."
+msgstr "Weder Video noch Audio dieser Datei liegen in einem unterstützten Format vor."
+
+msgid "The video format of this file (%s) is not supported by the Wii. Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Das Videoformat dieser Datei (%s) wird von der Wii nicht unterstützt. Wandle sie in H.264 Baseline oder XviD, 640x480 um."
+
+msgid "The video format of this file is not supported by the Wii (for example HEVC/H.265, VP9 or AV1). Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Das Videoformat dieser Datei wird von der Wii nicht unterstützt (zum Beispiel HEVC/H.265, VP9 oder AV1). Wandle sie in H.264 Baseline oder XviD, 640x480 um."
+
+msgid "Reconnecting to server..."
+msgstr "Verbindung zum Server wird wiederhergestellt..."
+
+msgid "Close video"
+msgstr "Video schließen"
+
+msgid "This link no longer works (HTTP %d): the file was removed or moved on the server."
+msgstr "Dieser Link funktioniert nicht mehr (HTTP %d): Die Datei wurde auf dem Server gelöscht oder verschoben."
+
+msgid "The server refused access to this file (HTTP %d)."
+msgstr "Der Server hat den Zugriff auf diese Datei verweigert (HTTP %d)."
+
+msgid "The server has a problem (HTTP %d). Try again later."
+msgstr "Der Server hat ein Problem (HTTP %d). Versuche es später erneut."
+
+msgid "The server rejected the request (HTTP %d)."
+msgstr "Der Server hat die Anfrage abgelehnt (HTTP %d)."
+
+msgid "Server address not found. Check the link and your internet connection."
+msgstr "Serveradresse nicht gefunden. Prüfe den Link und deine Internetverbindung."
+
+msgid "The server did not answer. It may be offline or overloaded. Try again later."
+msgstr "Der Server antwortet nicht. Er ist vielleicht offline oder überlastet. Versuche es später erneut."
+
+msgid "Now Playing"
+msgstr "Aktuelle Wiedergabe"
+
+msgid "Invalid DVD."
+msgstr "Ungültige DVD."
+
+msgid "Videos Folder"
+msgstr "Video-Ordner"
+
+msgid "Music Folder"
+msgstr "Musik-Ordner"
+
+msgid "Art Folder"
+msgstr "Cover-Ordner"
+
+msgid "Banner Folder"
+msgstr "Banner-Ordner"
+
+msgid "Artwork Viewer"
+msgstr "Cover-Anzeige"
+
+msgid "Banner Screensaver"
+msgstr "Banner-Bildschirmschoner"
+
+msgid "Screensaver Art"
+msgstr "Bilder im Bildschirmschoner"
+
+msgid "Screensaver Banners"
+msgstr "Banner im Bildschirmschoner"
+
+msgid "Force Fullscreen in 4:3"
+msgstr "Vollbild in 4:3 erzwingen"
+
+msgid "Volume Normalizer"
+msgstr "Lautstärkeausgleich"
+
+msgid "Deflicker"
+msgstr "Flimmerfilter"
+
+msgid "Set VI Width to 720"
+msgstr "VI-Breite auf 720"
+
+msgid "Skip Deblocking Filter"
+msgstr "Deblocking-Filter überspringen"
+
+msgid "Force 576p"
+msgstr "576p erzwingen"
+
+msgid "Enhanced Resolution"
+msgstr "Verbesserte Auflösung"
+
+msgid "Interlacing"
+msgstr "Zeilensprung"
+
+msgid "Internal Loops"
+msgstr "Interne Schleifen"
+
+msgid "JPEG Resample"
+msgstr "JPEG-Neuberechnung"
+
+msgid "Night Filter"
+msgstr "Nachtfilter"
+
+msgid "Screen Burn-in Reduction"
+msgstr "Einbrennschutz"
+
+msgid "Wii Remote Rumble"
+msgstr "Wiimote-Vibration"
+
+msgid "Monospaced"
+msgstr "Feste Breite"
+
+msgid "Mixed"
+msgstr "Gemischt"
+
+msgid "Original"
+msgstr "Original"
+
+msgid "Blur"
+msgstr "Unscharf"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "Full Alt"
+msgstr "Voll alt."
+
+msgid "Side"
+msgstr "Seite"
+
+msgid "Top"
+msgstr "Oben"
+
+msgid "Sort"
+msgstr "Sortieren"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "The connection dropped while opening the file. The server may be busy or limiting you after many requests: wait a minute and try again."
+msgstr "Die Verbindung wurde beim Öffnen der Datei unterbrochen. Der Server ist vielleicht ausgelastet oder begrenzt dich nach vielen Anfragen: Warte eine Minute und versuche es erneut."
+
+msgid "Too many requests: the server is limiting you (HTTP 429). Wait a few minutes before trying again."
+msgstr "Zu viele Anfragen: Der Server begrenzt dich (HTTP 429). Warte ein paar Minuten, bevor du es erneut versuchst."
+
+msgid "The server is busy or limiting you (HTTP 503). Wait a few minutes before trying again."
+msgstr "Der Server ist ausgelastet oder begrenzt dich (HTTP 503). Warte ein paar Minuten, bevor du es erneut versuchst."
+
+msgid "The server refused access to this file (HTTP %d). If other files from this site worked shortly before, it is probably limiting you after many requests: wait a few minutes."
+msgstr "Der Server hat den Zugriff auf diese Datei verweigert (HTTP %d). Wenn kurz zuvor andere Dateien dieser Seite funktioniert haben, begrenzt er dich wahrscheinlich nach vielen Anfragen: Warte ein paar Minuten."
+
+msgid "This file is not available (HTTP %d): the same server sends other files normally, so it was probably removed or made private."
+msgstr "Diese Datei ist nicht verfügbar (HTTP %d): Derselbe Server liefert andere Dateien normal, sie wurde also wahrscheinlich gelöscht oder privat gestellt."
+
+msgid "The server refused access to this file (HTTP %d). It may have been removed or made private; if every file from this site fails, the server is probably limiting you: wait a few minutes."
+msgstr "Der Server hat den Zugriff auf diese Datei verweigert (HTTP %d). Sie wurde vielleicht gelöscht oder privat gestellt; wenn keine Datei dieser Seite funktioniert, begrenzt dich der Server wahrscheinlich: Warte ein paar Minuten."
+
+msgid "Searching for media servers..."
+msgstr "Suche nach Medienservern..."
+
+msgid "No DLNA media server found on the network. Check that the server is turned on (for example the DLNA service of the router) and that it shares a folder."
+msgstr "Kein DLNA-Medienserver im Netzwerk gefunden. Prüfe, ob der Server eingeschaltet ist (zum Beispiel der DLNA-Dienst des Routers) und einen Ordner freigibt."
+
+msgid "Video Aspect Correction"
+msgstr "Seitenverhältnis-Korrektur"
+
+msgid "16:9 Video on 4:3 TV"
+msgstr "16:9-Video auf 4:3-TV"
+
+msgid "None (Auto)"
+msgstr "Keine (Auto)"
+
+msgid "Force 4:3"
+msgstr "4:3 erzwingen"
+
+msgid "Force 16:9"
+msgstr "16:9 erzwingen"
+
+msgid "Force 1.85:1"
+msgstr "1,85:1 erzwingen"
+
+msgid "Force 2.35:1"
+msgstr "2,35:1 erzwingen"
+
+msgid "Black Bars"
+msgstr "Schwarze Balken"
+
+msgid "Crop Sides"
+msgstr "Seiten abschneiden"
+
+msgid "Diagnostics"
+msgstr "Diagnose"
+
+msgid "Logs"
+msgstr "Protokolle"
+
+msgid "Full (slower)"
+msgstr "Vollständig (langsamer)"
+
+msgid "Logs + Video Stats"
+msgstr "Protokolle + Videostatistik"
+
+msgid "Logs + Full Panel"
+msgstr "Protokolle + Panel"
+
+msgid "Version 3.1 by Passha64, made with the help of artificial intelligence."
+msgstr "Version 3.1 von Passha64, erstellt mit Hilfe künstlicher Intelligenz."
+
+msgid "Free software under the GNU GPL v3 (libsmb2: LGPL 2.1)."
+msgstr "Freie Software unter der GNU GPL v3 (libsmb2: LGPL 2.1)."
+
+msgid "Programming"
+msgstr "Programmierung"
+
+msgid "Back"
+msgstr "Löschen"
+
+msgid "Caps"
+msgstr "Feststell"
+
+msgid "Shift"
+msgstr "Umschalt"
+
+msgid "Internet Stream"
+msgstr "Internet-Stream"
+
+msgid "WiiMC does not have DVD access."
+msgstr "WiiMC hat keinen Zugriff auf das DVD-Laufwerk."
+
+msgid "Subtitle font file not found. Using internal."
+msgstr "Untertitel-Schriftart nicht gefunden: Die interne wird verwendet."
+
+msgid "Western European"
+msgstr "Westeuropäisch"
+
+msgid "Eastern European"
+msgstr "Osteuropäisch"
+
+msgid "South European"
+msgstr "Südeuropäisch"
+
+msgid "North European"
+msgstr "Nordeuropäisch"
+
+msgid "Cyrillic alphabets"
+msgstr "Kyrillisch"
+
+msgid "Arabic"
+msgstr "Arabisch"
+
+msgid "Greek"
+msgstr "Griechisch"
+
+msgid "Hebrew"
+msgstr "Hebräisch"
+
+msgid "Turkish"
+msgstr "Türkisch"
+
+msgid "Nordic"
+msgstr "Nordisch"
+
+msgid "Thai"
+msgstr "Thailändisch"
+
+msgid "Baltic and Polish"
+msgstr "Baltisch und Polnisch"
+
+msgid "Celtic"
+msgstr "Keltisch"
+
+msgid "Central/Eastern European"
+msgstr "Mittel-/Osteuropäisch"
+
+msgid "Baltic"
+msgstr "Baltisch"
+
+msgid "Vietnamese"
+msgstr "Vietnamesisch"
+
+msgid "Japanese (Shift JIS)"
+msgstr "Japanisch (Shift JIS)"
+
+msgid "Chinese Simplified (GB2312)"
+msgstr "Chinesisch vereinfacht (GB2312)"
+
+msgid "Chinese Traditional (Big5)"
+msgstr "Chinesisch traditionell (Big5)"
+
+msgid "Korean (CP949)"
+msgstr "Koreanisch (CP949)"
+
+msgid "Chinese"
+msgstr "Chinesisch"
+
+msgid "Japanese"
+msgstr "Japanisch"
+
+msgid "Korean"
+msgstr "Koreanisch"
+
+msgid "Back to list"
+msgstr "Zurück zur Liste"
+
+msgid "Song Names"
+msgstr "Liednamen"
+
+msgid "File Name"
+msgstr "Dateiname"
+
+msgid "Song Title"
+msgstr "Liedtitel"
+
+msgid "Clear Playlist"
+msgstr "Playlist leeren"
+
+msgid "Remove all the songs from the playlist?"
+msgstr "Alle Lieder aus der Playlist entfernen?"
+
+msgid "No songs in this folder"
+msgstr "Keine Lieder in diesem Ordner"
+
+msgid "The songs are already in the playlist"
+msgstr "Die Lieder sind schon in der Playlist"
+
+msgid "1 song added to the playlist"
+msgstr "1 Lied zur Playlist hinzugefügt"
+
+msgid "%d songs added to the playlist"
+msgstr "%d Lieder zur Playlist hinzugefügt"
+
+msgid "Esperanto"
+msgstr "Esperanto"
+
+msgid "Javanese"
+msgstr "Javanisch"
+
+msgid "Kannada"
+msgstr "Kannada"
+
+msgid "Kashmiri"
+msgstr "Kaschmiri"
+
+msgid "Kazakh"
+msgstr "Kasachisch"
+
+msgid "Could not change language. The font file jp.ttf is missing from the WiiMC folder!"
+msgstr "Sprache kann nicht geändert werden. Die Schriftdatei jp.ttf fehlt im WiiMC-Ordner!"
+
+msgid "Remote Power Button"
+msgstr "Ein/Aus-Taste der Fernbedienung"
+
+msgid "Closes WiiMC"
+msgstr "Schließt WiiMC"
+
+msgid "Turns Off the Remote"
+msgstr "Schaltet die Fernbedienung aus"
+
+msgid "Track"
+msgstr "Track"
+
+msgid "Move"
+msgstr "Verschieben"
+
+msgid "Remove from playlist"
+msgstr "Aus der Playlist entfernen"
+
+msgid "Up/Down: move  -  A: done  -  B: cancel"
+msgstr "Hoch/Runter: verschieben  -  A: fertig  -  B: abbrechen"
+
+msgid "General"
+msgstr "Allgemein"
+
+msgid "Screen"
+msgstr "Bildschirm"
+
+msgid "Artwork and Screensaver"
+msgstr "Cover und Bildschirmschoner"
+
+msgid "Online Media and Radio"
+msgstr "Online-Medien und Radio"
+
+msgid "Advanced Settings"
+msgstr "Erweiterte Einstellungen"
+
+msgid "Buffer Before Playing"
+msgstr "Puffer vor dem Abspielen"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "Sort by"
+msgstr "Sortieren nach"
+
+msgid "Ascending"
+msgstr "Aufsteigend"
+
+msgid "Descending"
+msgstr "Absteigend"
+
+msgid "My Lists"
+msgstr "Meine Listen"
+
+msgid "Lists Folder"
+msgstr "Listenordner"
+
+msgid "Connecting to %s"
+msgstr "Verbinde mit %s"
+
+msgid "Waiting for the server"
+msgstr "Warte auf den Server"
+
+msgid "Received %u KB"
+msgstr "%u KB empfangen"
+
+msgid "Cancelling..."
+msgstr "Wird abgebrochen..."
+
+msgid "Press B to cancel"
+msgstr "B zum Abbrechen"
+
+msgid "This channel is %dx%d: too large for the Wii. Choose a channel at 480p or lower."
+msgstr "Dieser Sender hat %dx%d: zu groß für die Wii. Wähle einen Sender mit 480p oder weniger."
+
+msgid "Playback stopped: this channel (%dx%d) is too heavy for the Wii to play smoothly. Choose a channel at 480p or lower."
+msgstr "Wiedergabe gestoppt: Dieser Sender (%dx%d) ist zu schwer für die Wii. Wähle einen Sender mit 480p oder weniger."
+
+msgid "This channel's format was not recognized: it may be encrypted or in a format WiiMC does not support. Choose another channel."
+msgstr "Format des Senders nicht erkannt: Er ist vielleicht verschlüsselt oder in einem Format, das WiiMC nicht unterstützt. Wähle einen anderen Sender."
+
+msgid "The video format of this channel (%s) is not supported by the Wii. Choose another channel."
+msgstr "Das Videoformat dieses Senders (%s) wird von der Wii nicht unterstützt. Wähle einen anderen Sender."
+
+msgid "The video format of this channel is not supported by the Wii. Choose another channel."
+msgstr "Das Videoformat dieses Senders wird von der Wii nicht unterstützt. Wähle einen anderen Sender."
+
+msgid "Channel Quality"
+msgstr "Senderqualität"
+
+msgid "Channel Frame Dropping"
+msgstr "Bilder überspringen (Sender)"
+
+msgid "Stop Channels Too Heavy"
+msgstr "Zu schwere Sender stoppen"
+
+msgid "Channel Skip Deblocking Filter"
+msgstr "Deblocking-Filter überspringen (Sender)"
+
+msgid "Lowest"
+msgstr "Niedrigste"
+
+msgid "Highest"
+msgstr "Höchste"
+
+msgid "Up to"
+msgstr "Bis"
+
+msgid "The channel stopped: the server no longer sends it, or the connection is too slow. Try again, or choose another channel."
+msgstr "Der Sender wurde unterbrochen: Der Server sendet ihn nicht mehr oder die Verbindung ist zu langsam. Versuche es erneut oder wähle einen anderen Sender."
+
+msgid "Check Certificates"
+msgstr "Zertifikate prüfen"
+
+msgid "The secure connection (https) to the server failed. Try again later, or choose another channel."
+msgstr "Die sichere Verbindung (https) zum Server ist fehlgeschlagen. Versuche es später erneut oder wähle einen anderen Sender."
+
+msgid "The server's certificate is not valid (expired, or the Wii's date is wrong). To open it anyway, turn off Check Certificates in Settings - Online Media and Radio (advanced)."
+msgstr "Das Zertifikat des Servers ist ungültig (abgelaufen, oder das Datum der Wii ist falsch). Um es trotzdem zu öffnen, schalte Zertifikate prüfen unter Einstellungen - Online-Medien und Radio aus (erweiterte Einstellungen)."
+
+msgid "Random"
+msgstr "Zufällig"
+
+msgid "Reconnecting..."
+msgstr "Verbinde neu..."
+
+msgid "No data"
+msgstr "Keine Daten"
+
+msgid "Server not responding"
+msgstr "Server antwortet nicht"

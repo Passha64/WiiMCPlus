@@ -615,3 +615,12 @@ msgstr "ＤＶＤ지원"
 
 msgid "Enabled"
 msgstr "효과"
+
+msgid "Reconnecting..."
+msgstr "다시 연결 중..."
+
+msgid "No data"
+msgstr "데이터 없음"
+
+msgid "Server not responding"
+msgstr "서버가 응답하지 않습니다"

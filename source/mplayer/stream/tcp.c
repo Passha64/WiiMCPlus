@@ -60,6 +60,18 @@
 
 /* IPv6 options */
 int   network_prefer_ipv4 = 0;
+#ifdef GEKKO
+// why the last network open failed, shown by the GUI:
+// 1 address not found, 2 no answer; HTTP status code in wii_http_status
+int wii_net_error = 0;
+// the "Please wait" window says what happens while a stream opens (fix206)
+extern void LoadingStatusConnecting(const char *host);
+extern void LoadingStatusConnected(void);
+int wii_http_status = 0;
+char wii_http_ok_host[64];       // last server that answered with a file or a redirect
+unsigned wii_http_ok_ms = 0;     // when (GetTimerMS)
+int wii_http_same_host_ok = 0;   // the failing request went to that server, recently
+#endif
 
 // Converts an address family constant to a string
 
@@ -77,8 +89,32 @@ static const char *af2String(int af) {
 
 
 // Connect to a server using a TCP connection, with specified address family
+#ifdef GEKKO
+// 1 when a connection being made must give up: B while loading (fix206), B
+// while a playlist is read (fix210), the cache thread must rest (fix218).
+// Also asked during the TLS handshake of https (fix224)
+int wii_connect_cancelled(void)
+{
+	extern int controlledbygui;
+	extern volatile _Bool http_cancel; // utils/http.cpp
+	extern int stop_cache_thread;
+	extern volatile int stream_net_in_cache;
+	return controlledbygui == 2 || http_cancel || (stream_net_in_cache && stop_cache_thread);
+}
+#endif
+
 // return -2 for fatal error, like unable to resolve name, connection timeout...
 // return -1 is unable to connect to a particular port
+
+#ifdef GEKKO
+// The server that did not answer in 8 s (fix264). MPlayer tries the same
+// address up to three times while opening it (HTTP, ASF, HTTP again): a
+// server that is off cost 24 s, and as many before the next server of a
+// station was tried. Valid for one opening only: wii_net_error is reset
+// for every file (mplayer.c)
+static char deadHost[256];
+static int deadPort = -1;
+#endif
 
 static int
 connect2Server_with_af(char *host, int port, int af,int verb) {
@@ -111,6 +147,14 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 	if (af == AF_INET6) {
 		mp_msg(MSGT_NETWORK, MSGL_WARN, "IPv6 not supported for winsock2\n");
 		return TCP_ERROR_FATAL;
+	}
+#endif
+
+#ifdef GEKKO
+	if(wii_net_error == 2 && port == deadPort && strcmp(host, deadHost) == 0)
+	{
+		mp_msg(MSGT_NETWORK, MSGL_INFO, "%s:%d did not answer just before: not tried again\n", host, port);
+		return TCP_ERROR_PORT;
 	}
 #endif
 
@@ -156,6 +200,9 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 #endif
 	{
 		if(verb) mp_msg(MSGT_NETWORK,MSGL_STATUS,MSGTR_MPDEMUX_NW_ResolvingHostForAF, host, af2String(af));
+#ifdef GEKKO
+		LoadingStatusConnecting(host);
+#endif
 
 #ifdef HAVE_GETHOSTBYNAME2
 		hp=(struct hostent*)gethostbyname2( host, af );
@@ -164,6 +211,9 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 #endif
 		if( hp==NULL ) {
 			if(verb) mp_msg(MSGT_NETWORK,MSGL_ERR,MSGTR_MPDEMUX_NW_CantResolv, af2String(af), host);
+#ifdef GEKKO
+			wii_net_error = 1; // address not found
+#endif
 			return TCP_ERROR_FATAL;
 		}
 
@@ -208,20 +258,29 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 	net_setsockopt(socket_server_fd,IPPROTO_TCP,TCP_NODELAY,&nodelay,sizeof(nodelay));
 
 	net_fcntl(socket_server_fd, F_SETFL, net_fcntl(socket_server_fd, F_GETFL, 0) | IOS_O_NONBLOCK);
+	LoadingStatusConnecting(host);
 	u64 t1,t2;
 	t1=ticks_to_millisecs(gettime());
 	do {
 		ret = net_connect(socket_server_fd,(struct sockaddr*)&server_address,server_address_size);
 		t2=ticks_to_millisecs(gettime());
 		if(t2-t1 > 8000) break; // 8 secs to try to connect
+		if(wii_connect_cancelled()) break;
 		usleep(500);
 	}while(ret != -EISCONN);
 	if(ret != -EISCONN)
 	{		
 		closesocket(socket_server_fd);
+		wii_net_error = 2; // server did not answer
+		if(!wii_connect_cancelled())
+		{
+			snprintf(deadHost, sizeof(deadHost), "%s", host);
+			deadPort = port;
+		}
 		return TCP_ERROR_PORT;
 	}
 	net_fcntl(socket_server_fd, F_SETFL, net_fcntl(socket_server_fd, F_GETFL, 0) & ~IOS_O_NONBLOCK);		
+	LoadingStatusConnected();
 #elif !HAVE_WINSOCK2_H
 	fcntl( socket_server_fd, F_SETFL, fcntl(socket_server_fd, F_GETFL) | O_NONBLOCK );
 #else

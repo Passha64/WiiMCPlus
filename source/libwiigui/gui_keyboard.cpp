@@ -12,6 +12,15 @@
 
 static char tmptxt[MAX_KEYBOARD_DISPLAY+1];
 
+// writes Unicode c as UTF-8, returns the number of bytes
+static int EncodeUTF8(u16 c, char *out)
+{
+	if(c < 0x80) { out[0] = c; out[1] = 0; return 1; }
+	if(c < 0x800) { out[0] = 0xC0 | (c >> 6); out[1] = 0x80 | (c & 0x3F); out[2] = 0; return 2; }
+	out[0] = 0xE0 | (c >> 12); out[1] = 0x80 | ((c >> 6) & 0x3F); out[2] = 0x80 | (c & 0x3F); out[3] = 0;
+	return 3;
+}
+
 static char * GetDisplayText(char * t)
 {
 	if(!t)
@@ -22,7 +31,10 @@ static char * GetDisplayText(char * t)
 	if(len < MAX_KEYBOARD_DISPLAY)
 		return t;
 
-	strncpy(tmptxt, &t[len-MAX_KEYBOARD_DISPLAY], MAX_KEYBOARD_DISPLAY);
+	int start = len-MAX_KEYBOARD_DISPLAY;
+	while(start < len && (t[start] & 0xC0) == 0x80) // not inside a UTF-8 char
+		++start;
+	strncpy(tmptxt, &t[start], MAX_KEYBOARD_DISPLAY);
 	tmptxt[MAX_KEYBOARD_DISPLAY] = 0;
 	return &tmptxt[0];
 }
@@ -41,63 +53,28 @@ GuiKeyboard::GuiKeyboard(char * t, u32 max)
 	focus = 1; // allow focus
 	alignmentHor = ALIGN_CENTRE;
 	alignmentVert = ALIGN_MIDDLE;
+	// kbtextstr holds at most 255 bytes (folders ask for up to MAXPATHLEN)
+	if(max > sizeof(kbtextstr)-1)
+		max = sizeof(kbtextstr)-1;
 	strncpy(kbtextstr, t, max);
 	kbtextstr[max] = 0;
 	kbtextmaxlen = max;
+	layout = 0;
 
-	Key thekeys[4][11] = {
+	// layout 0: US letters and symbols; layout 1: accented letters for
+	// Italian, Spanish, French, German and Portuguese, and the other symbols
+	Key thekeys[2][4][11] = {
 	{
-		{'1','!'},
-		{'2','@'},
-		{'3','#'},
-		{'4','$'},
-		{'5','%'},
-		{'6','^'},
-		{'7','&'},
-		{'8','*'},
-		{'9','('},
-		{'0',')'},
-		{'\0','\0'}
+	{ {'1','!'},{'2','@'},{'3','#'},{'4','$'},{'5','%'},{'6','^'},{'7','&'},{'8','*'},{'9','('},{'0',')'},{0,0} },
+	{ {'q','Q'},{'w','W'},{'e','E'},{'r','R'},{'t','T'},{'y','Y'},{'u','U'},{'i','I'},{'o','O'},{'p','P'},{'-','_'} },
+	{ {'a','A'},{'s','S'},{'d','D'},{'f','F'},{'g','G'},{'h','H'},{'j','J'},{'k','K'},{'l','L'},{';',':'},{'\'','"'} },
+	{ {'z','Z'},{'x','X'},{'c','C'},{'v','V'},{'b','B'},{'n','N'},{'m','M'},{',','<'},{'.','>'},{'/','?'},{0,0} }
 	},
-	{
-		{'q','Q'},
-		{'w','W'},
-		{'e','E'},
-		{'r','R'},
-		{'t','T'},
-		{'y','Y'},
-		{'u','U'},
-		{'i','I'},
-		{'o','O'},
-		{'p','P'},
-		{'-','_'}
-	},
-	{
-		{'a','A'},
-		{'s','S'},
-		{'d','D'},
-		{'f','F'},
-		{'g','G'},
-		{'h','H'},
-		{'j','J'},
-		{'k','K'},
-		{'l','L'},
-		{';',':'},
-		{'\'','"'}
-	},
-
-	{
-		{'z','Z'},
-		{'x','X'},
-		{'c','C'},
-		{'v','V'},
-		{'b','B'},
-		{'n','N'},
-		{'m','M'},
-		{',','<'},
-		{'.','>'},
-		{'/','?'},
-		{'\0','\0'}
+	{ // same places as layout 0 (row 0 and row 3 have 10 keys)
+	{ {0xE0,0xC0},{0xE1,0xC1},{0xE2,0xC2},{0xE4,0xC4},{0xE3,0xC3},{0xE5,0xC5},{0xE6,0xC6},{0xE7,0xC7},{0xE8,0xC8},{0xE9,0xC9},{0,0} },
+	{ {0xEA,0xCA},{0xEB,0xCB},{0xEC,0xCC},{0xED,0xCD},{0xEE,0xCE},{0xEF,0xCF},{0xF1,0xD1},{0xF2,0xD2},{0xF3,0xD3},{0xF4,0xD4},{0xF6,0xD6} },
+	{ {0xF5,0xD5},{0xF8,0xD8},{0x153,0x152},{0xF9,0xD9},{0xFA,0xDA},{0xFB,0xDB},{0xFC,0xDC},{0xFD,0xDD},{0xFF,0x178},{0xDF,0xDF},{0xB0,0xB0} },
+	{ {0xA1,0xA1},{0xBF,0xBF},{0x20AC,0xA3},{'=','+'},{'[','{'},{']','}'},{'\\','|'},{'~','`'},{0xAB,0xBB},{0xBA,0xAA},{0,0} }
 	}
 	};
 	memcpy(keys, thekeys, sizeof(thekeys));
@@ -180,15 +157,27 @@ GuiKeyboard::GuiKeyboard(char * t, u32 max)
 	keySpace->SetEffectGrow();
 	this->Append(keySpace);
 
-	char txt[2] = { 0, 0 };
+	keyAccentImg = new GuiImage(keyMedium);
+	keyAccentOverImg = new GuiImage(keyMediumOver);
+	keyAccentText = new GuiText("\xC3\xA0\xC3\xA9\xC3\xB1", 20, (GXColor){255, 255, 255, 0xff}); // "\u00E0\u00E9\u00F1" in UTF-8: the accented letters
+	keyAccent = new GuiButton(keyMedium->GetWidth(), keyMedium->GetHeight());
+	keyAccent->SetImage(keyAccentImg);
+	keyAccent->SetImageOver(keyAccentOverImg);
+	keyAccent->SetLabel(keyAccentText);
+	keyAccent->SetTrigger(trigA);
+	keyAccent->SetPosition(0, 4*42+80);
+	keyAccent->SetEffectGrow();
+	this->Append(keyAccent);
+
+	char txt[4];
 
 	for(int i=0; i<4; i++)
 	{
 		for(int j=0; j<11; j++)
 		{
-			if(keys[i][j].ch != '\0')
+			if(keys[0][i][j].ch != 0)
 			{
-				txt[0] = keys[i][j].ch;
+				EncodeUTF8(keys[0][i][j].ch, txt);
 				keyImg[i][j] = new GuiImage(key);
 				keyImgOver[i][j] = new GuiImage(keyOver);
 				keyTxt[i][j] = new GuiText(txt, 20, (GXColor){255, 255, 255, 0xff});
@@ -232,6 +221,10 @@ GuiKeyboard::~GuiKeyboard()
 	delete keySpaceImg;
 	delete keySpaceOverImg;
 	delete keySpace;
+	delete keyAccentText;
+	delete keyAccentImg;
+	delete keyAccentOverImg;
+	delete keyAccent;
 	delete key;
 	delete keyOver;
 	delete keyMedium;
@@ -246,7 +239,7 @@ GuiKeyboard::~GuiKeyboard()
 	{
 		for(int j=0; j<11; j++)
 		{
-			if(keys[i][j].ch != '\0')
+			if(keys[0][i][j].ch != 0)
 			{
 				delete keyImg[i][j];
 				delete keyImgOver[i][j];
@@ -295,6 +288,34 @@ void GuiKeyboard::operator delete[](void *p)
 	gui_free(p);
 }
 
+// adds c at the end of the text, if it fits
+void GuiKeyboard::AddChar(u16 c)
+{
+	char utf8[4];
+	int n = EncodeUTF8(c, utf8);
+	int len = strlen(kbtextstr);
+
+	if(len + n > (int)kbtextmaxlen)
+		return;
+
+	memcpy(&kbtextstr[len], utf8, n+1);
+	kbText->SetText(GetDisplayText(kbtextstr));
+}
+
+// key labels for the current layout and shift/caps
+void GuiKeyboard::UpdateLabels()
+{
+	char txt[4];
+
+	for(int i=0; i<4; i++)
+		for(int j=0; j<11; j++)
+			if(keys[0][i][j].ch != 0)
+			{
+				EncodeUTF8((shift || caps) ? keys[layout][i][j].chShift : keys[layout][i][j].ch, txt);
+				keyTxt[i][j]->SetText(txt);
+			}
+}
+
 void GuiKeyboard::Update(GuiTrigger * t)
 {
 	if(_elements.size() == 0 || (state == STATE_DISABLED && parentElement))
@@ -310,11 +331,7 @@ void GuiKeyboard::Update(GuiTrigger * t)
 
 	if(keySpace->GetState() == STATE_CLICKED)
 	{
-		if(strlen(kbtextstr) < kbtextmaxlen)
-		{
-			kbtextstr[strlen(kbtextstr)] = ' ';
-			kbText->SetText(kbtextstr);
-		}
+		AddChar(' ');
 		keySpace->SetState(STATE_SELECTED, t->chan);
 		
 		//don't reset pos
@@ -326,9 +343,14 @@ void GuiKeyboard::Update(GuiTrigger * t)
 	}
 	else if(keyBack->GetState() == STATE_CLICKED)
 	{
-		if(strlen(kbtextstr) > 0)
+		int len = strlen(kbtextstr);
+		if(len > 0)
 		{
-			kbtextstr[strlen(kbtextstr)-1] = 0;
+			// remove the whole last character (UTF-8 may use several bytes)
+			--len;
+			while(len > 0 && (kbtextstr[len] & 0xC0) == 0x80)
+				--len;
+			kbtextstr[len] = 0;
 			kbText->SetText(GetDisplayText(kbtextstr));
 		}
 		keyBack->SetState(STATE_SELECTED, t->chan);
@@ -352,56 +374,37 @@ void GuiKeyboard::Update(GuiTrigger * t)
 		keyCaps->SetState(STATE_SELECTED, t->chan);
 		update = true;
 	}
+	else if(keyAccent->GetState() == STATE_CLICKED)
+	{
+		layout ^= 1;
+		keyAccentText->SetText(layout ? "abc" : "\xC3\xA0\xC3\xA9\xC3\xB1");
+		keyAccent->SetState(STATE_SELECTED, t->chan);
+		update = true;
+	}
 
-	char txt[2] = { 0, 0 };
-
-	startloop:
+	if(update)
+		UpdateLabels();
 
 	for(int i=0; i<4; i++)
 	{
 		for(int j=0; j<11; j++)
 		{
-			if(keys[i][j].ch != '\0')
+			if(keys[0][i][j].ch != 0 && keyBtn[i][j]->GetState() == STATE_CLICKED)
 			{
-				if(update)
-				{
-					if(shift || caps)
-						txt[0] = keys[i][j].chShift;
-					else
-						txt[0] = keys[i][j].ch;
+				AddChar((shift || caps) ? keys[layout][i][j].chShift : keys[layout][i][j].ch);
+				keyBtn[i][j]->SetState(STATE_SELECTED, t->chan);
 
-					keyTxt[i][j]->SetText(txt);
+				//don't reset pos
+				if(focus)
+				{
+					int selected = this->GetSelected();
+					_elements.at(selected)->SetState(STATE_SELECTED);
 				}
 
-				if(keyBtn[i][j]->GetState() == STATE_CLICKED)
+				if(shift)
 				{
-					if(strlen(kbtextstr) < kbtextmaxlen)
-					{
-						if(shift || caps)
-						{
-							kbtextstr[strlen(kbtextstr)] = keys[i][j].chShift;
-						}
-						else
-						{
-							kbtextstr[strlen(kbtextstr)] = keys[i][j].ch;
-						}
-					}
-					kbText->SetText(GetDisplayText(kbtextstr));
-					keyBtn[i][j]->SetState(STATE_SELECTED, t->chan);
-
-					//don't reset pos
-					if(focus)
-					{
-						int selected = this->GetSelected();
-						_elements.at(selected)->SetState(STATE_SELECTED);
-					}
-
-					if(shift)
-					{
-						shift ^= 1;
-						update = true;
-						goto startloop;
-					}
+					shift = 0;
+					UpdateLabels();
 				}
 			}
 		}

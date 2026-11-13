@@ -9,7 +9,7 @@ jobs:
     strategy:
       matrix:
         image: ["Wii"]
-    container: ghcr.io/extremscorner/libogc2:latest
+    container: ghcr.io/extremscorner/libogc2@sha256:d575dc7fc373ffcc77248fecf91501117b31650680a985358578cf506ab9af57
 
     steps:
     - name: Checkout wiimc repo
@@ -25,9 +25,9 @@ jobs:
     - name: Copy Wii artifacts
       if: ${{ matrix.image == 'Wii' }}
       run: |
-        mkdir -p dist/WiiMC/apps/wiimc
-        cp hbc/* dist/WiiMC/apps/wiimc/
-        cp executables/wiimc.dol dist/WiiMC/apps/wiimc/boot.dol
+        mkdir -p dist/WiiMC/apps/wiimcplus
+        cp -r hbc/* dist/WiiMC/apps/wiimcplus/
+        cp executables/wiimc.dol dist/WiiMC/apps/wiimcplus/boot.dol
 
     - name: Upload Wii artifacts
       uses: actions/upload-artifact@v4

@@ -615,3 +615,12 @@ msgstr "DVD támogatás"
 
 msgid "Enabled"
 msgstr "Bekapcsolva"
+
+msgid "Reconnecting..."
+msgstr "Újracsatlakozás..."
+
+msgid "No data"
+msgstr "Nincs adat"
+
+msgid "Server not responding"
+msgstr "A szerver nem válaszol"

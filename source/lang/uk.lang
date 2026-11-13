@@ -1,0 +1,1196 @@
+msgid "********"
+msgstr "••••••••"
+
+msgid "Videos"
+msgstr "Відео"
+
+msgid "Music"
+msgstr "Музика"
+
+msgid "Pictures"
+msgstr "Фото"
+
+msgid "Online Media"
+msgstr "Онлайн-медіа"
+
+msgid "Please Wait"
+msgstr "Зачекайте"
+
+msgid "Error"
+msgstr "Помилка"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Retry"
+msgstr "Повторити"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Information"
+msgstr "Інформація"
+
+msgid "Credits"
+msgstr "Автори"
+
+msgid "Play"
+msgstr "Відтворити"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "Single Play"
+msgstr "Одиночне відтворення"
+
+msgid "Continuous Play"
+msgstr "Безперервне відтворення"
+
+msgid "Shuffle"
+msgstr "Перемішати"
+
+msgid "Loop"
+msgstr "Повтор"
+
+msgid "Continuous"
+msgstr "Безперервно"
+
+msgid "Playlist"
+msgstr "Плейлист"
+
+msgid "Restart"
+msgstr "Спочатку"
+
+msgid "Loading..."
+msgstr "Завантаження..."
+
+msgid "Global"
+msgstr "Глобальні"
+
+msgid "Network"
+msgstr "Мережа"
+
+msgid "Subtitles"
+msgstr "Субтитри"
+
+msgid "Subtitle Delay"
+msgstr "Затримка субтитрів"
+
+msgid "Settings"
+msgstr "Налаштування"
+
+msgid "On"
+msgstr "Увімк."
+
+msgid "Off"
+msgstr "Вимк."
+
+msgid "Always"
+msgstr "Завжди"
+
+msgid "Disabled"
+msgstr "Вимкнено"
+
+msgid "Skip Backward"
+msgstr "Назад"
+
+msgid "Skip Forward"
+msgstr "Вперед"
+
+msgid "Single"
+msgstr "Одиночне"
+
+msgid "now playing"
+msgstr "відтворюється"
+
+msgid "Previous"
+msgstr "Попередній"
+
+msgid "Next"
+msgstr "Наступний"
+
+msgid "Close"
+msgstr "Закрити"
+
+msgid "DVD"
+msgstr "DVD"
+
+msgid "Go back"
+msgstr "Назад"
+
+msgid "Update Available"
+msgstr "Доступне оновлення"
+
+msgid "An update is available!"
+msgstr "Доступне оновлення!"
+
+msgid "Update now"
+msgstr "Оновити зараз"
+
+msgid "Update later"
+msgstr "Оновити пізніше"
+
+msgid "Online media file not found."
+msgstr "Файл онлайн-медіа не знайдено."
+
+msgid "Unrecognized DVD format!"
+msgstr "Невідомий формат DVD!"
+
+msgid "Port cannot be blank!"
+msgstr "Порт не може бути порожнім!"
+
+msgid "Port is not a number!"
+msgstr "Порт не є числом!"
+
+msgid "Port is outside the allowed range (4-49151)!"
+msgstr "Порт поза допустимим діапазоном (4-49151)!"
+
+msgid "Settings - Global"
+msgstr "Налаштування - Глобальні"
+
+msgid "Settings - Videos"
+msgstr "Налаштування - Відео"
+
+msgid "Settings - Music"
+msgstr "Налаштування - Музика"
+
+msgid "Settings - Pictures"
+msgstr "Налаштування - Фото"
+
+msgid "Settings - Online Media"
+msgstr "Налаштування - Онлайн-медіа"
+
+msgid "Settings - Network"
+msgstr "Налаштування - Мережа"
+
+msgid "Settings - DVD"
+msgstr "Налаштування - DVD"
+
+msgid "File Extensions"
+msgstr "Розширення файлів"
+
+msgid "Language"
+msgstr "Мова"
+
+msgid "Volume"
+msgstr "Гучність"
+
+msgid "Exit Action"
+msgstr "Дія під час виходу"
+
+msgid "Wiimote Rumble"
+msgstr "Вібрація Wiimote"
+
+msgid "Hide"
+msgstr "Сховати"
+
+msgid "Show"
+msgstr "Показати"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Return to Wii Menu"
+msgstr "Повернутися до меню Wii"
+
+msgid "Power Off Wii"
+msgstr "Вимкнути Wii"
+
+msgid "Return to Loader"
+msgstr "Повернутися до завантажувача"
+
+msgid "Screen Zoom"
+msgstr "Масштаб екрана"
+
+msgid "Screen Position"
+msgstr "Положення екрана"
+
+msgid "Frame Dropping"
+msgstr "Пропуск кадрів"
+
+msgid "Aspect Ratio"
+msgstr "Співвідношення сторін"
+
+msgid "Cache Fill"
+msgstr "Заповнення кешу"
+
+msgid "Audio Delay"
+msgstr "Затримка звуку"
+
+msgid "Auto-Resume"
+msgstr "Автопродовження"
+
+msgid "Videos Files Folder"
+msgstr "Папка з відеофайлами"
+
+msgid "Play Order"
+msgstr "Порядок відтворення"
+
+msgid "Music Files Folder"
+msgstr "Папка з музикою"
+
+msgid "Pictures Files Folder"
+msgstr "Папка з фото"
+
+msgid "Display Name"
+msgstr "Відображуване ім'я"
+
+msgid "Share IP"
+msgstr "IP ресурсу"
+
+msgid "Share Name"
+msgstr "Назва ресурсу"
+
+msgid "Username"
+msgstr "Ім'я користувача"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "New Share"
+msgstr "Новий ресурс"
+
+msgid "Delete"
+msgstr "Видалити"
+
+msgid "Delete Share"
+msgstr "Видалити ресурс"
+
+msgid "Are you sure that you want to delete this share?"
+msgstr "Ви впевнені, що хочете видалити цей ресурс?"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "Folder"
+msgstr "Папка"
+
+msgid "Mode"
+msgstr "Режим"
+
+msgid "New Site"
+msgstr "Новий сайт"
+
+msgid "Passive"
+msgstr "Пасивний"
+
+msgid "Active"
+msgstr "Активний"
+
+msgid "Delete Site"
+msgstr "Видалити сайт"
+
+msgid "Are you sure that you want to delete this site?"
+msgstr "Ви впевнені, що хочете видалити цей сайт?"
+
+msgid "Port"
+msgstr "Порт"
+
+msgid "Error loading file!"
+msgstr "Помилка завантаження файлу!"
+
+msgid "Resume"
+msgstr "Продовжити"
+
+msgid "Stop Slideshow"
+msgstr "Зупинити слайдшоу"
+
+msgid "Start Slideshow"
+msgstr "Почати слайдшоу"
+
+msgid "Slideshow Delay"
+msgstr "Затримка слайдшоу"
+
+msgid "Online Media Folder"
+msgstr "Папка онлайн-медіа"
+
+msgid "Add SMB Share"
+msgstr "Додати ресурс SMB"
+
+msgid "Add FTP Site"
+msgstr "Додати сайт FTP"
+
+msgid "DVD Menu"
+msgstr "Меню DVD"
+
+msgid "Skip to Main Title"
+msgstr "До головного фільму"
+
+msgid "Unable to Initialize MPlayer"
+msgstr "Не вдалося запустити MPlayer"
+
+msgid "Unable to find a valid working path"
+msgstr "Не вдалося знайти робочий шлях"
+
+msgid "Unable to change path to"
+msgstr "Не вдалося змінити шлях на"
+
+msgid "Out of memory: too many files!"
+msgstr "Недостатньо пам'яті: забагато файлів!"
+
+msgid "Directory name is too long!"
+msgstr "Назва папки задовга!"
+
+msgid "SD Card"
+msgstr "SD-карта"
+
+msgid "USB Mass Storage"
+msgstr "USB-накопичувач"
+
+msgid "Data DVD"
+msgstr "DVD з даними"
+
+msgid "USB drive not found!"
+msgstr "USB-накопичувач не знайдено!"
+
+msgid "SD card not found!"
+msgstr "SD-карту не знайдено!"
+
+msgid "Loading DVD..."
+msgstr "Завантаження DVD..."
+
+msgid "No disc inserted!"
+msgstr "Диск не вставлено!"
+
+msgid "Unsupported DVD."
+msgstr "DVD не підтримується."
+
+msgid "Up One Level"
+msgstr "На рівень вище"
+
+msgid "Error opening"
+msgstr "Помилка відкриття"
+
+msgid "Warning"
+msgstr "Увага"
+
+msgid "One or more pictures within this folder exceeds the maximum size (6 MB) and will not be viewable."
+msgstr "Одне чи кілька фото в цій папці перевищують максимальний розмір (6 МБ) і не будуть доступні для перегляду."
+
+msgid "Error loading playlist!"
+msgstr "Помилка завантаження плейлиста!"
+
+msgid "Playlist does not contain any supported entries!"
+msgstr "Плейлист не містить підтримуваних записів!"
+
+msgid "No Results Found"
+msgstr "Нічого не знайдено"
+
+msgid "Your search did not match any media files."
+msgstr "Пошук не знайшов жодного медіафайлу."
+
+msgid "Error opening file!"
+msgstr "Помилка відкриття файлу!"
+
+msgid "Saving..."
+msgstr "Збереження..."
+
+msgid "Error creating file!"
+msgstr "Помилка створення файлу!"
+
+msgid "Error saving file!"
+msgstr "Помилка збереження файлу!"
+
+msgid "Playlist is Empty"
+msgstr "Плейлист порожній"
+
+msgid "Hover over items and push the + button to add them to your playlist."
+msgstr "Наведіть курсор на елементи й натисніть +, щоб додати їх до плейлиста."
+
+msgid "Exit Playlist"
+msgstr "Вийти з плейлиста"
+
+msgid "Update successful!"
+msgstr "Оновлення успішне!"
+
+msgid "Update failed!"
+msgstr "Не вдалося оновити!"
+
+msgid "Initializing network..."
+msgstr "Ініціалізація мережі..."
+
+msgid "Check settings file."
+msgstr "Перевірте файл налаштувань."
+
+msgid "Share name is blank."
+msgstr "Назва ресурсу порожня."
+
+msgid "Share IP is blank."
+msgstr "IP ресурсу порожній."
+
+msgid "Invalid network share settings"
+msgstr "Недійсні налаштування мережевого ресурсу"
+
+msgid "Connecting to network share..."
+msgstr "Підключення до мережевого ресурсу..."
+
+msgid "Failed to connect to network share."
+msgstr "Не вдалося підключитися до мережевого ресурсу."
+
+msgid "IP is blank."
+msgstr "IP порожній."
+
+msgid "Username is blank."
+msgstr "Ім'я користувача порожнє."
+
+msgid "Password is blank."
+msgstr "Пароль порожній."
+
+msgid "Invalid FTP site settings"
+msgstr "Недійсні налаштування сайту FTP"
+
+msgid "Connecting to FTP site..."
+msgstr "Підключення до сайту FTP..."
+
+msgid "Failed to connect to FTP site."
+msgstr "Не вдалося підключитися до сайту FTP."
+
+msgid "Could not find a valid SD or USB device - one is required for normal operation."
+msgstr "Не знайдено SD- чи USB-пристрою - він потрібен для нормальної роботи."
+
+msgid "Could not create folder"
+msgstr "Не вдалося створити папку"
+
+msgid "Saving settings..."
+msgstr "Збереження налаштувань..."
+
+msgid "Could not save settings to"
+msgstr "Не вдалося зберегти налаштування в"
+
+msgid "Thanks to"
+msgstr "Подяки"
+
+msgid "This software is open source and may be copied, distributed, or modified under the terms of the GNU General Public License (GPL) Version 2."
+msgstr "Це програмне забезпечення має відкритий код і може копіюватися, розповсюджуватися або змінюватися на умовах Загальної публічної ліцензії GNU (GPL) версії 2."
+
+msgid "Menu artwork"
+msgstr "Оформлення меню"
+
+msgid "Coding"
+msgstr "Програмування"
+
+msgid "Coding & menu design"
+msgstr "Програмування та дизайн меню"
+
+msgid "Logo"
+msgstr "Логотип"
+
+msgid "Version"
+msgstr "Версія"
+
+msgid "Buffering..."
+msgstr "Буферизація..."
+
+msgid "Buffering"
+msgstr "Буферизація"
+
+msgid "Unable to initialize network (Error #:"
+msgstr "Не вдалося ініціалізувати мережу (помилка №:"
+
+msgid "Settings - Subtitles"
+msgstr "Налаштування - Субтитри"
+
+msgid "Visibility"
+msgstr "Видимість"
+
+msgid "Delay"
+msgstr "Затримка"
+
+msgid "Codepage"
+msgstr "Кодування"
+
+msgid "Subtitle Language"
+msgstr "Мова субтитрів"
+
+msgid "Default"
+msgstr "Типово"
+
+msgid "Could not change language. Not enough memory!"
+msgstr "Не вдалося змінити мову. Недостатньо пам'яті!"
+
+msgid "Font Required"
+msgstr "Потрібен шрифт"
+
+msgid "A new font is required to display this language."
+msgstr "Для відображення цієї мови потрібен новий шрифт."
+
+msgid "Download font"
+msgstr "Завантажити шрифт"
+
+msgid "Unable to save font file!"
+msgstr "Не вдалося зберегти файл шрифту!"
+
+msgid "Out of Memory"
+msgstr "Недостатньо пам'яті"
+
+msgid "WiiMC does not have enough free memory to load the picture viewer."
+msgstr "Для WiiMC недостатньо вільної пам'яті, щоб запустити перегляд фото."
+
+msgid "Close MPlayer"
+msgstr "Закрити MPlayer"
+
+msgid "Subtitle Codepage"
+msgstr "Кодування субтитрів"
+
+msgid "This directory contains more entries than the maximum allowed. Not all entries will be visible."
+msgstr "Ця папка містить більше записів, ніж дозволено. Не всі записи будуть видимі."
+
+msgid "This playlist contains more entries than the maximum allowed. Not all entries will be visible."
+msgstr "Цей плейлист містить більше записів, ніж дозволено. Не всі записи будуть видимі."
+
+msgid "Downloading..."
+msgstr "Завантаження..."
+
+msgid "Unzipping..."
+msgstr "Розпакування..."
+
+msgid "Color"
+msgstr "Колір"
+
+msgid "Size"
+msgstr "Розмір"
+
+msgid "White"
+msgstr "Білий"
+
+msgid "Black"
+msgstr "Чорний"
+
+msgid "Yellow"
+msgstr "Жовтий"
+
+msgid "Red"
+msgstr "Червоний"
+
+msgid "Sleep Timer"
+msgstr "Таймер сну"
+
+msgid "sec"
+msgstr "с"
+
+msgid "min"
+msgstr "хв"
+
+msgid "Blue"
+msgstr "Синій"
+
+msgid "Green"
+msgstr "Зелений"
+
+msgid "Grey"
+msgstr "Сірий"
+
+msgid "Orange"
+msgstr "Помаранчевий"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "Purple (Default)"
+msgstr "Фіолетовий (типовий)"
+
+msgid "Auto-Play Next Video"
+msgstr "Автозапуск наступного відео"
+
+msgid "Adding files to playlist..."
+msgstr "Додавання файлів до плейлиста..."
+
+msgid "Browser Folders"
+msgstr "Початкові папки"
+
+msgid "Static"
+msgstr "Фіксовані"
+
+msgid "Use Last Browsed"
+msgstr "Остання відкрита"
+
+msgid "Audio Language"
+msgstr "Мова звуку"
+
+msgid "DVD Support"
+msgstr "Підтримка DVD"
+
+msgid "Enabled"
+msgstr "Увімкнено"
+
+msgid "Error loading YouTube file!"
+msgstr "Помилка завантаження файлу YouTube!"
+
+msgid "Rotate"
+msgstr "Повернути"
+
+msgid "Resolution exceeds maximum allowed (1280x720)!"
+msgstr "Роздільна здатність перевищує максимум (1280x720)!"
+
+msgid "The current IOS has been altered (fake-signed). Functionality and/or stability may be adversely affected."
+msgstr "Поточний IOS змінено (fake-signed). Це може погіршити роботу та стабільність."
+
+msgid "Online media file is invalid."
+msgstr "Файл онлайн-медіа недійсний."
+
+msgid "Subtitle font file not found. Subtitles will not be visible."
+msgstr "Файл шрифту субтитрів не знайдено. Субтитри не відображатимуться."
+
+msgid "WiiMC does not have DVD access - AHBPROT is not enabled."
+msgstr "WiiMC не має доступу до DVD - AHBPROT не ввімкнено."
+
+msgid "Starting Area"
+msgstr "Початковий розділ"
+
+msgid "Error downloading font file!"
+msgstr "Помилка завантаження файлу шрифту!"
+
+msgid "Error opening font file!"
+msgstr "Помилка відкриття файлу шрифту!"
+
+msgid "Could not change language. The font file is corrupted!"
+msgstr "Не вдалося змінити мову. Файл шрифту пошкоджено!"
+
+msgid "YouTube Quality"
+msgstr "Якість YouTube"
+
+msgid "Low (400x240)"
+msgstr "Низька (400x240)"
+
+msgid "Medium (480x360)"
+msgstr "Середня (480x360)"
+
+msgid "High (854x480)"
+msgstr "Висока (854x480)"
+
+msgid "The current IOS is unsupported. Functionality and/or stability may be adversely affected."
+msgstr "Поточний IOS не підтримується. Це може погіршити роботу та стабільність."
+
+msgid "Screensaver Delay"
+msgstr "Затримка заставки"
+
+msgid "Inactivity Shutdown"
+msgstr "Вимкнення через бездіяльність"
+
+msgid "Invalid subtitle delay."
+msgstr "Недійсна затримка субтитрів."
+
+msgid "hours"
+msgstr "год"
+
+msgid "Video too heavy"
+msgstr "Відео надто важке"
+
+msgid "This video is %dx%d: too large for the Wii (maximum 1280x1024). Convert it to 640x480 to watch it."
+msgstr "Це відео %dx%d: завелике для Wii (максимум 1280x1024). Перетворіть його на 640x480, щоб дивитися."
+
+msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "Відтворення зупинено: це відео (%dx%d) надто важке для плавного відтворення на Wii. Перетворіть його на 640x480 (H.264 Baseline або XviD)."
+
+msgid "Video not supported"
+msgstr "Відео не підтримується"
+
+msgid "File not found. It may have been moved, renamed or deleted."
+msgstr "Файл не знайдено. Його могли перемістити, перейменувати або видалити."
+
+msgid "The device or network share is not connected."
+msgstr "Пристрій або мережевий ресурс не підключено."
+
+msgid "Could not open the file: the connection to the server failed or timed out. Try again."
+msgstr "Не вдалося відкрити файл: не вдалося з'єднатися із сервером або вичерпано час очікування. Спробуйте ще раз."
+
+msgid "File format not recognized. The file may be incomplete, damaged, or in a format WiiMC does not support."
+msgstr "Формат файлу не розпізнано. Файл може бути неповним, пошкодженим або у форматі, який WiiMC не підтримує."
+
+msgid "The connection dropped while opening the file. Try again."
+msgstr "З'єднання обірвалося під час відкриття файлу. Спробуйте ще раз."
+
+msgid "Neither the video nor the audio of this file is in a supported format."
+msgstr "Ні відео, ні звук цього файлу не в підтримуваному форматі."
+
+msgid "The video format of this file (%s) is not supported by the Wii. Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Формат відео цього файлу (%s) не підтримується Wii. Перетворіть його на H.264 Baseline або XviD, 640x480."
+
+msgid "The video format of this file is not supported by the Wii (for example HEVC/H.265, VP9 or AV1). Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Формат відео цього файлу не підтримується Wii (наприклад, HEVC/H.265, VP9 або AV1). Перетворіть його на H.264 Baseline або XviD, 640x480."
+
+msgid "Reconnecting to server..."
+msgstr "Повторне підключення до сервера..."
+
+msgid "Close video"
+msgstr "Закрити відео"
+
+msgid "This link no longer works (HTTP %d): the file was removed or moved on the server."
+msgstr "Це посилання більше не працює (HTTP %d): файл видалено або переміщено на сервері."
+
+msgid "The server refused access to this file (HTTP %d)."
+msgstr "Сервер відмовив у доступі до цього файлу (HTTP %d)."
+
+msgid "The server has a problem (HTTP %d). Try again later."
+msgstr "На сервері виникла проблема (HTTP %d). Спробуйте пізніше."
+
+msgid "The server rejected the request (HTTP %d)."
+msgstr "Сервер відхилив запит (HTTP %d)."
+
+msgid "Server address not found. Check the link and your internet connection."
+msgstr "Адресу сервера не знайдено. Перевірте посилання та з'єднання з інтернетом."
+
+msgid "The server did not answer. It may be offline or overloaded. Try again later."
+msgstr "Сервер не відповів. Він може бути вимкнений або перевантажений. Спробуйте пізніше."
+
+msgid "Now Playing"
+msgstr "Зараз відтворюється"
+
+msgid "Invalid DVD."
+msgstr "Недійсний DVD."
+
+msgid "DVD playback is not supported on this Wii."
+msgstr "Відтворення DVD на цій Wii не підтримується."
+
+msgid "Videos Folder"
+msgstr "Папка відео"
+
+msgid "Music Folder"
+msgstr "Папка музики"
+
+msgid "Art Folder"
+msgstr "Папка обкладинок"
+
+msgid "Banner Folder"
+msgstr "Папка банерів"
+
+msgid "Artwork Viewer"
+msgstr "Перегляд обкладинок"
+
+msgid "Banner Screensaver"
+msgstr "Заставка з банерами"
+
+msgid "Screensaver Art"
+msgstr "Обкладинки в заставці"
+
+msgid "Screensaver Banners"
+msgstr "Банери в заставці"
+
+msgid "Force Fullscreen in 4:3"
+msgstr "Повний екран у 4:3"
+
+msgid "Volume Normalizer"
+msgstr "Нормалізація гучності"
+
+msgid "Deflicker"
+msgstr "Усунення мерехтіння"
+
+msgid "Set VI Width to 720"
+msgstr "Ширина VI 720"
+
+msgid "Skip Deblocking Filter"
+msgstr "Пропуск деблокінгу"
+
+msgid "Force 576p"
+msgstr "Примусово 576p"
+
+msgid "Enhanced Resolution"
+msgstr "Покращена роздільність"
+
+msgid "Interlacing"
+msgstr "Черезрядковість"
+
+msgid "Internal Loops"
+msgstr "Внутрішні цикли"
+
+msgid "JPEG Resample"
+msgstr "Передискретизація JPEG"
+
+msgid "Night Filter"
+msgstr "Нічний фільтр"
+
+msgid "Screen Burn-in Reduction"
+msgstr "Захист від вигорання"
+
+msgid "Wii Remote Rumble"
+msgstr "Вібрація Wii Remote"
+
+msgid "Monospaced"
+msgstr "Моноширинний"
+
+msgid "Through"
+msgstr "Підряд"
+
+msgid "Mixed"
+msgstr "Змішаний"
+
+msgid "Original"
+msgstr "Оригінал"
+
+msgid "Blur"
+msgstr "Розмиття"
+
+msgid "Full"
+msgstr "Повний"
+
+msgid "Full Alt"
+msgstr "Повний (альт.)"
+
+msgid "Side"
+msgstr "Збоку"
+
+msgid "Top"
+msgstr "Угорі"
+
+msgid "Sort"
+msgstr "Сортування"
+
+msgid "Name"
+msgstr "Назва"
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "The connection dropped while opening the file. The server may be busy or limiting you after many requests: wait a minute and try again."
+msgstr "З'єднання обірвалося під час відкриття файлу. Сервер може бути зайнятий або обмежувати вас через багато запитів: зачекайте хвилину й спробуйте ще раз."
+
+msgid "Too many requests: the server is limiting you (HTTP 429). Wait a few minutes before trying again."
+msgstr "Забагато запитів: сервер вас обмежує (HTTP 429). Зачекайте кілька хвилин і спробуйте знову."
+
+msgid "The server is busy or limiting you (HTTP 503). Wait a few minutes before trying again."
+msgstr "Сервер зайнятий або обмежує вас (HTTP 503). Зачекайте кілька хвилин і спробуйте знову."
+
+msgid "The server refused access to this file (HTTP %d). If other files from this site worked shortly before, it is probably limiting you after many requests: wait a few minutes."
+msgstr "Сервер відмовив у доступі до цього файлу (HTTP %d). Якщо інші файли з цього сайту нещодавно відкривалися, імовірно, сервер обмежує вас через багато запитів: зачекайте кілька хвилин."
+
+msgid "This file is not available (HTTP %d): the same server sends other files normally, so it was probably removed or made private."
+msgstr "Цей файл недоступний (HTTP %d): той самий сервер нормально віддає інші файли, тож його, імовірно, видалено або зроблено приватним."
+
+msgid "The server refused access to this file (HTTP %d). It may have been removed or made private; if every file from this site fails, the server is probably limiting you: wait a few minutes."
+msgstr "Сервер відмовив у доступі до цього файлу (HTTP %d). Його могли видалити або зробити приватним; якщо не відкривається жоден файл із цього сайту, імовірно, сервер обмежує вас: зачекайте кілька хвилин."
+
+msgid "Searching for media servers..."
+msgstr "Пошук медіасерверів..."
+
+msgid "No DLNA media server found on the network. Check that the server is turned on (for example the DLNA service of the router) and that it shares a folder."
+msgstr "У мережі не знайдено медіасервера DLNA. Перевірте, чи сервер увімкнено (наприклад, служба DLNA на роутері) і чи він надає доступ до папки."
+
+msgid "Video Aspect Correction"
+msgstr "Корекція пропорцій відео"
+
+msgid "16:9 Video on 4:3 TV"
+msgstr "Відео 16:9 на ТВ 4:3"
+
+msgid "None (Auto)"
+msgstr "Немає (авто)"
+
+msgid "Force 4:3"
+msgstr "Примусово 4:3"
+
+msgid "Force 16:9"
+msgstr "Примусово 16:9"
+
+msgid "Force 1.85:1"
+msgstr "Примусово 1.85:1"
+
+msgid "Force 2.35:1"
+msgstr "Примусово 2.35:1"
+
+msgid "Black Bars"
+msgstr "Чорні смуги"
+
+msgid "Crop Sides"
+msgstr "Обрізати краї"
+
+msgid "Diagnostics"
+msgstr "Діагностика"
+
+msgid "Logs"
+msgstr "Журнали"
+
+msgid "Full (slower)"
+msgstr "Повна (повільніше)"
+
+msgid "Logs + Video Stats"
+msgstr "Журнали + статистика відео"
+
+msgid "Logs + Full Panel"
+msgstr "Журнали + повна панель"
+
+msgid "Based on WiiMC 3.1.0"
+msgstr "На основі WiiMC 3.1.0"
+
+msgid "Version 3.1 by Passha64, made with the help of artificial intelligence."
+msgstr "Версія 3.1 від Passha64, створена за допомогою штучного інтелекту."
+
+msgid "Free software under the GNU GPL v3 (libsmb2: LGPL 2.1)."
+msgstr "Вільне програмне забезпечення за ліцензією GNU GPL v3 (libsmb2: LGPL 2.1)."
+
+msgid "Programming"
+msgstr "Програмування"
+
+msgid "Back"
+msgstr "Стерти"
+
+msgid "Caps"
+msgstr "Caps"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Internet Stream"
+msgstr "Інтернет-потік"
+
+msgid "WiiMC does not have DVD access."
+msgstr "WiiMC не має доступу до DVD."
+
+msgid "Subtitle font file not found. Using internal."
+msgstr "Файл шрифту субтитрів не знайдено. Використовується вбудований."
+
+msgid "Western European"
+msgstr "Західноєвропейська"
+
+msgid "Eastern European"
+msgstr "Східноєвропейська"
+
+msgid "South European"
+msgstr "Південноєвропейська"
+
+msgid "North European"
+msgstr "Північноєвропейська"
+
+msgid "Cyrillic alphabets"
+msgstr "Кирилиця"
+
+msgid "Arabic"
+msgstr "Арабська"
+
+msgid "Greek"
+msgstr "Грецька"
+
+msgid "Hebrew"
+msgstr "Іврит"
+
+msgid "Turkish"
+msgstr "Турецька"
+
+msgid "Nordic"
+msgstr "Скандинавська"
+
+msgid "Thai"
+msgstr "Тайська"
+
+msgid "Baltic and Polish"
+msgstr "Балтійська та польська"
+
+msgid "Celtic"
+msgstr "Кельтська"
+
+msgid "Central/Eastern European"
+msgstr "Центрально-/східноєвропейська"
+
+msgid "Baltic"
+msgstr "Балтійська"
+
+msgid "Vietnamese"
+msgstr "В'єтнамська"
+
+msgid "Japanese (Shift JIS)"
+msgstr "Японська (Shift JIS)"
+
+msgid "Chinese Simplified (GB2312)"
+msgstr "Китайська спрощена (GB2312)"
+
+msgid "Chinese Traditional (Big5)"
+msgstr "Китайська традиційна (Big5)"
+
+msgid "Korean (CP949)"
+msgstr "Корейська (CP949)"
+
+msgid "Chinese"
+msgstr "Китайська"
+
+msgid "Japanese"
+msgstr "Японська"
+
+msgid "Korean"
+msgstr "Корейська"
+
+msgid "Back to list"
+msgstr "До списку"
+
+msgid "Song Names"
+msgstr "Назви пісень"
+
+msgid "File Name"
+msgstr "Назва файлу"
+
+msgid "Song Title"
+msgstr "Назва пісні"
+
+msgid "Clear Playlist"
+msgstr "Очистити плейлист"
+
+msgid "Remove all the songs from the playlist?"
+msgstr "Видалити всі пісні з плейлиста?"
+
+msgid "No songs in this folder"
+msgstr "У цій папці немає пісень"
+
+msgid "The songs are already in the playlist"
+msgstr "Пісні вже є в плейлисті"
+
+msgid "1 song added to the playlist"
+msgstr "1 пісню додано до плейлиста"
+
+msgid "%d songs added to the playlist"
+msgstr "Пісень додано до плейлиста: %d"
+
+msgid "Esperanto"
+msgstr "Есперанто"
+
+msgid "Javanese"
+msgstr "Яванська"
+
+msgid "Kannada"
+msgstr "Каннада"
+
+msgid "Kashmiri"
+msgstr "Кашмірі"
+
+msgid "Kazakh"
+msgstr "Казахська"
+
+msgid "Could not change language. The font file jp.ttf is missing from the WiiMC folder!"
+msgstr "Не вдалося змінити мову. Файлу шрифту jp.ttf немає в папці WiiMC!"
+
+msgid "Remote Power Button"
+msgstr "Кнопка живлення пульта"
+
+msgid "Closes WiiMC"
+msgstr "Закриває WiiMC"
+
+msgid "Turns Off the Remote"
+msgstr "Вимикає пульт"
+
+msgid "Track"
+msgstr "Доріжка"
+
+msgid "Move"
+msgstr "Перемістити"
+
+msgid "Remove from playlist"
+msgstr "Видалити з плейлиста"
+
+msgid "Up/Down: move  -  A: done  -  B: cancel"
+msgstr "Вгору/вниз: перемістити  -  A: готово  -  B: скасувати"
+
+msgid "General"
+msgstr "Загальні"
+
+msgid "Screen"
+msgstr "Екран"
+
+msgid "Artwork and Screensaver"
+msgstr "Обкладинки та заставка"
+
+msgid "Online Media and Radio"
+msgstr "Онлайн-медіа та радіо"
+
+msgid "Advanced Settings"
+msgstr "Додаткові налаштування"
+
+msgid "Buffer Before Playing"
+msgstr "Буфер перед відтворенням"
+
+msgid "Yes"
+msgstr "Так"
+
+msgid "No"
+msgstr "Ні"
+
+msgid "Sort by"
+msgstr "Сортувати за"
+
+msgid "Ascending"
+msgstr "За зростанням"
+
+msgid "Descending"
+msgstr "За спаданням"
+
+msgid "My Lists"
+msgstr "Мої списки"
+
+msgid "Lists Folder"
+msgstr "Папка списків"
+
+msgid "Connecting to %s"
+msgstr "Підключення до %s"
+
+msgid "Waiting for the server"
+msgstr "Очікування сервера"
+
+msgid "Received %u KB"
+msgstr "Отримано %u КБ"
+
+msgid "Cancelling..."
+msgstr "Скасування..."
+
+msgid "Press B to cancel"
+msgstr "Натисніть B для скасування"
+
+msgid "This channel is %dx%d: too large for the Wii. Choose a channel at 480p or lower."
+msgstr "Цей канал %dx%d: завеликий для Wii. Виберіть канал із 480p або нижче."
+
+msgid "Playback stopped: this channel (%dx%d) is too heavy for the Wii to play smoothly. Choose a channel at 480p or lower."
+msgstr "Відтворення зупинено: цей канал (%dx%d) надто важкий для плавного відтворення на Wii. Виберіть канал із 480p або нижче."
+
+msgid "This channel's format was not recognized: it may be encrypted or in a format WiiMC does not support. Choose another channel."
+msgstr "Формат цього каналу не розпізнано: він може бути зашифрованим або у форматі, який WiiMC не підтримує. Виберіть інший канал."
+
+msgid "The video format of this channel (%s) is not supported by the Wii. Choose another channel."
+msgstr "Формат відео цього каналу (%s) не підтримується Wii. Виберіть інший канал."
+
+msgid "The video format of this channel is not supported by the Wii. Choose another channel."
+msgstr "Формат відео цього каналу не підтримується Wii. Виберіть інший канал."
+
+msgid "Channel Quality"
+msgstr "Якість каналу"
+
+msgid "Channel Frame Dropping"
+msgstr "Пропуск кадрів каналу"
+
+msgid "Stop Channels Too Heavy"
+msgstr "Зупиняти надто важкі канали"
+
+msgid "Channel Skip Deblocking Filter"
+msgstr "Пропуск деблокінгу каналу"
+
+msgid "Lowest"
+msgstr "Найнижча"
+
+msgid "Highest"
+msgstr "Найвища"
+
+msgid "Up to"
+msgstr "До"
+
+msgid "The channel stopped: the server no longer sends it, or the connection is too slow. Try again, or choose another channel."
+msgstr "Канал зупинився: сервер його більше не надсилає або з'єднання надто повільне. Спробуйте ще раз або виберіть інший канал."
+
+msgid "Check Certificates"
+msgstr "Перевіряти сертифікати"
+
+msgid "The secure connection (https) to the server failed. Try again later, or choose another channel."
+msgstr "Не вдалося встановити захищене з'єднання (https) із сервером. Спробуйте пізніше або виберіть інший канал."
+
+msgid "The server's certificate is not valid (expired, or the Wii's date is wrong). To open it anyway, turn off Check Certificates in Settings - Online Media and Radio (advanced)."
+msgstr "Сертифікат сервера недійсний (термін дії минув або на Wii неправильна дата). Щоб усе одно відкрити, вимкніть пункт Перевіряти сертифікати в Налаштування - Онлайн-медіа та радіо (додатково)."
+
+msgid "Random"
+msgstr "Випадково"
+
+msgid "WiiMC+ %s by Passha64, made with the help of AI."
+msgstr "WiiMC+ %s від Passha64, створено за допомогою ШІ."
+
+msgid "Reconnecting..."
+msgstr "Перепідключення..."
+
+msgid "No data"
+msgstr "Немає даних"
+
+msgid "Server not responding"
+msgstr "Сервер не відповідає"

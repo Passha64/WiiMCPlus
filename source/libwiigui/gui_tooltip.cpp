@@ -43,6 +43,7 @@ GuiTooltip::GuiTooltip(const char *t)
 	
 	time1 = 0;
 	time2 = 0;
+	above = false;
 }
 
 /*
@@ -102,17 +103,18 @@ float GuiTooltip::GetScale()
  */
 void GuiTooltip::SetText(const char * t)
 {
-	if(text)
-	{
-		delete text;
-		text = NULL;
-	}
-
+	// change the text in place: deleting it (Play/Pause, play order) while the
+	// GUI thread was drawing the tooltip used freed memory
 	if(!t)
 		return;
 
-	text = new GuiText(t, 16, (GXColor){0, 0, 0, 255});
-	text->SetParent(this);
+	if(text)
+		text->SetText(t);
+	else
+	{
+		text = new GuiText(t, 16, (GXColor){0, 0, 0, 255});
+		text->SetParent(this);
+	}
 
 	int tile = ((float)text->GetTextWidth() / (float)tileImage.GetWidth()) + 1;
 
@@ -176,6 +178,24 @@ void GuiTooltip::DrawTooltip()
 	if(GetEffect())
 	{
 		draw:
+		if(above)
+		{
+			// above the button, centred on it, but never past the screen edges
+			// (the last one of the music bar was cut on the right)
+			extern int screenwidth;
+			int l;
+			SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+			xoffset = 0;
+			yoffset = -(height + 4);
+			// 40 px: the safe area of a CRT TV, which hides the edges of
+			// the picture (fix288: "Chiudi video" cut on the right; 12 px
+			// was enough only on flat screens)
+			l = GetLeft();
+			if(l + width > screenwidth - 40)
+				xoffset = (screenwidth - 40) - (l + width);
+			else if(l < 40)
+				xoffset = 40 - l;
+		}
 		leftImage.Draw();
 		tileImage.Draw();
 		rightImage.Draw();

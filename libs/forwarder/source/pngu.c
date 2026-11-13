@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <malloc.h>
 #include "pngu.h"
+#include <string.h>
 #include <png.h>
 
 // Constants

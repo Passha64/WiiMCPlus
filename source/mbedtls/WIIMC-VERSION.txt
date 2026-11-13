@@ -1,0 +1,11 @@
+Mbed TLS 3.6.2 (LTS) from https://github.com/Mbed-TLS/mbedtls
+tag mbedtls-3.6.2, commit 107ea89daaefb9867ea9121002fbbdf926780e98 (Apache-2.0, see LICENSE)
+
+Copied as is: library/ and include/, without the library's Makefile and
+CMakeLists.txt and include/.gitignore. No source file is changed.
+
+Ours (WiiMC):
+  Makefile.wii              builds build/libmbedtls_wii.a (called by the main Makefile)
+  wii/wiimc_tls_config.h    our settings, added on top of include/mbedtls/mbedtls_config.h
+  wii/threading_alt.h       the mutex type (libogc) for MBEDTLS_THREADING_ALT
+The code that uses it is source/utils/tls.c.

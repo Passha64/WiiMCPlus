@@ -64,7 +64,13 @@ GuiImage::GuiImage(u8 * img, int w, int h)
 
 GuiImage::GuiImage(int w, int h, GXColor c)
 {
-	image = (u8 *)gui_memalign (32, w * h << 2);
+	// the texture is made of 4x4 blocks (SetPixel): with a size that is not a
+	// multiple of 4 the last blocks went past the end of the memory asked
+	// for (fix198: a 62 px high bar wrote ~4 KB over the heap at startup,
+	// black screen). Room for whole blocks; the width should still be a
+	// multiple of 4, or the right edge shows coloured dots (fix187)
+	int bw = (w + 3) & ~3, bh = (h + 3) & ~3;
+	image = (u8 *)gui_memalign (32, bw * bh << 2);
 	width = w;
 	height = h;
 	imageangle = 0;
@@ -86,7 +92,7 @@ GuiImage::GuiImage(int w, int h, GXColor c)
 			this->SetPixel(x, y, c);
 		}
 	}
-	int len = w * h << 2;
+	int len = bw * bh << 2;
 	if(len%32) len += (32-len%32);
 	DCFlushRange(image, len);
 }

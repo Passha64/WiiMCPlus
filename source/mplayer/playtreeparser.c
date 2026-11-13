@@ -465,17 +465,30 @@ parse_m3u(play_tree_parser_t* p) {
 #endif
 #ifdef GEKKO
       if(strncasecmp(line,"#EXTINF:",8) == 0) {
-        char *eq = strchr(line, '=');
-	    // Get the title of .m3u entry
-        char *comma = strchr(line, ',');
-        if(comma) snprintf(title, 256, "%s", comma+1);
-		
-        if(eq) snprintf(logo, 256, "%s", eq+2);
-		//static const u16 twobyte[1] = { 0x222C };
-		//strtok(logo, twobyte);
-		strtok(logo, "\",");
-		
-		//printf("check thumb: %s", logo);
+        // #EXTINF:-1 tvg-id="..." tvg-logo="..." http-user-agent="..., ..." group-title="...",Title
+        // The title is after the first comma OUTSIDE the quotes, the logo is
+        // the value of tvg-logo (fix210, IPTV lists: before, a comma inside a
+        // user agent gave "like Gecko) Chrome/..." as the title, and the first
+        // attribute, whatever it was (tvg-id), was taken as the logo)
+        char *c = line + 8;
+        int quoted = 0;
+        title[0] = 0;
+        logo[0] = 0;
+        for(; *c; c++) {
+          if(*c == '"') quoted = !quoted;
+          else if(*c == ',' && !quoted) { snprintf(title, 256, "%s", c+1); break; }
+        }
+        {
+          char *l = strstr(line, "tvg-logo=\"");
+          if(l) {
+            l += 10;
+            char *end = strchr(l, '"');
+            int n = end ? (int)(end - l) : (int)strlen(l);
+            if(n > 255) n = 255;
+            memcpy(logo, l, n);
+            logo[n] = 0;
+          }
+        }
       }
 #endif
       continue;

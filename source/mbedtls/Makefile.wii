@@ -1,0 +1,25 @@
+#---------------------------------------------------------------------------------
+# WiiMC: builds Mbed TLS for the Wii into build/libmbedtls_wii.a (one archive
+# with the TLS, X.509 and crypto parts). Called by the main Makefile.
+# The settings are wii/wiimc_tls_config.h, added on top of the library's
+# own include/mbedtls/mbedtls_config.h.
+#---------------------------------------------------------------------------------
+include $(DEVKITPPC)/wii_rules
+
+TLS_CFLAGS := -O2 -Wall $(MACHDEP) -Iinclude -Ilibrary -Iwii \
+	-I$(LIBOGC_INC) -DMBEDTLS_USER_CONFIG_FILE='"wiimc_tls_config.h"'
+
+SRCS := $(wildcard library/*.c)
+OBJS := $(patsubst library/%.c,build/%.o,$(SRCS))
+
+build/libmbedtls_wii.a: $(OBJS)
+	@rm -f $@
+	$(AR) rcs $@ $(OBJS)
+
+build/%.o: library/%.c wii/wiimc_tls_config.h wii/threading_alt.h
+	@mkdir -p build
+	@echo $(notdir $<)
+	@$(CC) $(TLS_CFLAGS) -c $< -o $@
+
+clean:
+	rm -rf build

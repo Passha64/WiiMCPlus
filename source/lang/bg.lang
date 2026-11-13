@@ -14,7 +14,7 @@ msgid "Online Media"
 msgstr "Онлайн медия"
 
 msgid "Please Wait"
-msgstr "Моля изчакайте"
+msgstr "Моля, изчакайте"
 
 msgid "Error"
 msgstr "Грешка"
@@ -32,34 +32,34 @@ msgid "Information"
 msgstr "Информация"
 
 msgid "Credits"
-msgstr "Относно"
+msgstr "Автори"
 
 msgid "Play"
-msgstr "Старт"
+msgstr "Пусни"
 
 msgid "Pause"
 msgstr "Пауза"
 
 msgid "Single Play"
-msgstr "Единично изпълнение"
+msgstr "Еднократно възпроизвеждане"
 
 msgid "Continuous Play"
-msgstr "Продължаващо изпълнение"
+msgstr "Непрекъснато възпроизвеждане"
 
 msgid "Shuffle"
-msgstr "Разместване"
+msgstr "Разбъркване"
 
 msgid "Loop"
 msgstr "Повторение"
 
 msgid "Continuous"
-msgstr "Продължаващо"
+msgstr "Непрекъснато"
 
 msgid "Playlist"
 msgstr "Плейлист"
 
 msgid "Restart"
-msgstr "Рестарт"
+msgstr "От начало"
 
 msgid "Loading..."
 msgstr "Зареждане..."
@@ -86,7 +86,7 @@ msgid "Off"
 msgstr "Изключено"
 
 msgid "Always"
-msgstr "Вниаги"
+msgstr "Винаги"
 
 msgid "Disabled"
 msgstr "Забранено"
@@ -94,17 +94,14 @@ msgstr "Забранено"
 msgid "Skip Backward"
 msgstr "Назад"
 
-msgid "Pause"
-msgstr "Пауза"
-
 msgid "Skip Forward"
-msgstr "Премини напред"
+msgstr "Напред"
 
 msgid "Single"
-msgstr "Единичен"
+msgstr "Еднократно"
 
 msgid "now playing"
-msgstr "изпълнява се"
+msgstr "възпроизвежда се"
 
 msgid "Previous"
 msgstr "Предишен"
@@ -122,19 +119,19 @@ msgid "Go back"
 msgstr "Връщане"
 
 msgid "Update Available"
-msgstr "Обновление"
+msgstr "Налично обновление"
 
 msgid "An update is available!"
 msgstr "Налично е обновление!"
 
 msgid "Update now"
-msgstr "Обнови"
+msgstr "Обнови сега"
 
 msgid "Update later"
 msgstr "Обнови по-късно"
 
 msgid "Online media file not found."
-msgstr "Онлайн съдържанието не е намерено."
+msgstr "Файлът с онлайн медия не е намерен."
 
 msgid "Unrecognized DVD format!"
 msgstr "Неизвестен DVD формат!"
@@ -143,10 +140,10 @@ msgid "Port cannot be blank!"
 msgstr "Липсва номер на порт!"
 
 msgid "Port is not a number!"
-msgstr "Не е въведен номер за порт!"
+msgstr "Портът не е число!"
 
 msgid "Port is outside the allowed range (4-49151)!"
-msgstr "Порта е извън позволения интервал (4-49151)!"
+msgstr "Портът е извън допустимия диапазон (4-49151)!"
 
 msgid "Settings - Global"
 msgstr "Настройки - Общи"
@@ -161,7 +158,7 @@ msgid "Settings - Pictures"
 msgstr "Настройки - Снимки"
 
 msgid "Settings - Online Media"
-msgstr "Настройки – Онлайн медия"
+msgstr "Настройки - Онлайн медия"
 
 msgid "Settings - Network"
 msgstr "Настройки - Мрежа"
@@ -170,16 +167,16 @@ msgid "Settings - DVD"
 msgstr "Настройки - DVD"
 
 msgid "File Extensions"
-msgstr "Файлови разширения"
+msgstr "Разширения на файлове"
 
 msgid "Language"
 msgstr "Език"
 
 msgid "Volume"
-msgstr "Звук"
+msgstr "Сила на звука"
 
 msgid "Exit Action"
-msgstr "Действие 'Изход'"
+msgstr "При изход"
 
 msgid "Wiimote Rumble"
 msgstr "Вибрация на Wiimote"
@@ -191,16 +188,16 @@ msgid "Show"
 msgstr "Покажи"
 
 msgid "Auto"
-msgstr "Автоматчичен"
+msgstr "Автоматично"
 
 msgid "Return to Wii Menu"
-msgstr "Върни се в Wii меню"
+msgstr "Към менюто на Wii"
 
 msgid "Power Off Wii"
 msgstr "Изключи Wii"
 
 msgid "Return to Loader"
-msgstr "Върни се в Loader"
+msgstr "Към Loader"
 
 
 msgid "Screen Zoom"
@@ -213,16 +210,16 @@ msgid "Frame Dropping"
 msgstr "Пропускане на кадри"
 
 msgid "Aspect Ratio"
-msgstr "Съотношение на екрана"
+msgstr "Съотношение на страните"
 
 msgid "Cache Fill"
-msgstr "Запълване на кеш"
+msgstr "Запълване на кеша"
 
 msgid "Audio Delay"
 msgstr "Забавяне на звука"
 
 msgid "Auto-Resume"
-msgstr "Авто-продължение"
+msgstr "Автопродължаване"
 
 msgid "Videos Files Folder"
 msgstr "Папка с видео"
@@ -261,7 +258,7 @@ msgid "Delete Share"
 msgstr "Изтрий споделена папка"
 
 msgid "Are you sure that you want to delete this share?"
-msgstr "Сигурни ли сте, че изкате да изтриете тази споделена папка?"
+msgstr "Сигурни ли сте, че искате да изтриете тази споделена папка?"
 
 msgid "IP"
 msgstr "IP"
@@ -285,7 +282,7 @@ msgid "Delete Site"
 msgstr "Изтрий сайт"
 
 msgid "Are you sure that you want to delete this site?"
-msgstr "Сигурни ли сте, че изкате да изтриете този сайт?"
+msgstr "Сигурни ли сте, че искате да изтриете този сайт?"
 
 msgid "Port"
 msgstr "Порт"
@@ -303,10 +300,10 @@ msgid "Start Slideshow"
 msgstr "Пусни слайдшоу"
 
 msgid "Slideshow Delay"
-msgstr "Забавяне на слайдшоу"
+msgstr "Интервал на слайдшоу"
 
 msgid "Online Media Folder"
-msgstr "Папка с онлайн-медия"
+msgstr "Папка с онлайн медия"
 
 msgid "Add SMB Share"
 msgstr "Добави SMB папка"
@@ -318,19 +315,19 @@ msgid "DVD Menu"
 msgstr "DVD меню"
 
 msgid "Skip to Main Title"
-msgstr "Връщане към главното меню"
+msgstr "Към главното заглавие"
 
 msgid "Unable to Initialize MPlayer"
 msgstr "Не може да се инициализира MPlayer"
 
 msgid "Unable to find a valid working path"
-msgstr "Не може да се открие валидна работна папка"
+msgstr "Не може да се намери валиден работен път"
 
 msgid "Unable to change path to"
-msgstr "Пътя не може да се промени на "
+msgstr "Пътят не може да се смени на"
 
 msgid "Out of memory: too many files!"
-msgstr "Няма памет: твърде много файлове!"
+msgstr "Недостатъчно памет: твърде много файлове!"
 
 msgid "Directory name is too long!"
 msgstr "Името на папката е твърде дълго!"
@@ -357,10 +354,10 @@ msgid "No disc inserted!"
 msgstr "Не е поставен диск!"
 
 msgid "Unsupported DVD."
-msgstr "Невалиден DVD."
+msgstr "DVD не се поддържа."
 
 msgid "Up One Level"
-msgstr "Назад"
+msgstr "Едно ниво нагоре"
 
 msgid "Error opening"
 msgstr "Грешка при отваряне"
@@ -372,16 +369,16 @@ msgid "One or more pictures within this folder exceeds the maximum size (6 MB) a
 msgstr "Една или повече снимки от тази папка превишават ограничението за размер (6 MB) и няма да се покажат."
 
 msgid "Error loading playlist!"
-msgstr "Грешка при зареждане на плейлист!"
+msgstr "Грешка при зареждане на плейлиста!"
 
 msgid "Playlist does not contain any supported entries!"
-msgstr "Плейлиста не съдържа поддържани формати!"
+msgstr "Плейлистът не съдържа поддържани записи!"
 
 msgid "No Results Found"
 msgstr "Няма открити резултати"
 
 msgid "Your search did not match any media files."
-msgstr "Вашето търсене не върна никакви резултати."
+msgstr "Търсенето не намери медийни файлове."
 
 msgid "Error opening file!"
 msgstr "Грешка при отваряне на файла!"
@@ -393,17 +390,17 @@ msgid "Error creating file!"
 msgstr "Грешка при създаване на файла!"
 
 msgid "Error saving file!"
-msgstr "Грешка при съхранение на файла!"
+msgstr "Грешка при запис на файла!"
 
 msgid "Playlist is Empty"
-msgstr "Плейлиста е празен"
+msgstr "Плейлистът е празен"
 
 
 msgid "Hover over items and push the + button to add them to your playlist."
-msgstr "Посочете елементите и натиснете бутона + за да ги добавите към плейлиста."
+msgstr "Посочете елемент и натиснете бутона +, за да го добавите към плейлиста."
 
 msgid "Exit Playlist"
-msgstr "Изход от плейлист"
+msgstr "Изход от плейлиста"
 
 msgid "Update successful!"
 msgstr "Успешно обновление!"
@@ -415,7 +412,7 @@ msgid "Initializing network..."
 msgstr "Инициализиране на мрежа..."
 
 msgid "Check settings file."
-msgstr "Проверка на файла с настройки."
+msgstr "Проверете файла с настройки."
 
 msgid "Share name is blank."
 msgstr "Липсва име на споделена папка."
@@ -424,7 +421,7 @@ msgid "Share IP is blank."
 msgstr "Липсва IP адрес на споделена папка."
 
 msgid "Invalid network share settings"
-msgstr "Грешни настройки на споделена папка"
+msgstr "Невалидни настройки на споделената папка"
 
 msgid "Connecting to network share..."
 msgstr "Свързване към споделена папка..."
@@ -433,7 +430,7 @@ msgid "Failed to connect to network share."
 msgstr "Неуспешно свързване към споделена папка."
 
 msgid "IP is blank."
-msgstr "IP е празно."
+msgstr "Липсва IP адрес."
 
 msgid "Username is blank."
 msgstr "Липсва потребителско име."
@@ -442,7 +439,7 @@ msgid "Password is blank."
 msgstr "Липсва парола."
 
 msgid "Invalid FTP site settings"
-msgstr "Грешни FTP настройки"
+msgstr "Невалидни FTP настройки"
 
 msgid "Connecting to FTP site..."
 msgstr "Свързване към FTP..."
@@ -451,31 +448,31 @@ msgid "Failed to connect to FTP site."
 msgstr "Неуспешно свързване към FTP."
 
 msgid "Could not find a valid SD or USB device - one is required for normal operation."
-msgstr "Не може да се намери SD или USB устройство, а е необходимо за нормална работа."
+msgstr "Не е намерено валидно SD или USB устройство - необходимо е за нормална работа."
 
 msgid "Could not create folder"
 msgstr "Не може да се създаде папка"
 
 msgid "Saving settings..."
-msgstr "Съхраняване на настройки..."
+msgstr "Запис на настройките..."
 
 msgid "Could not save settings to"
-msgstr "Настройките не могат да е съхранят в"
+msgstr "Настройките не могат да се запишат в"
 
 msgid "Thanks to"
 msgstr "Благодарности"
 
 msgid "This software is open source and may be copied, distributed, or modified under the terms of the GNU General Public License (GPL) Version 2."
-msgstr "This software is open source and may be copied, distributed, or modified under the terms of the GNU General Public License (GPL) Version 2."
+msgstr "Този софтуер е с отворен код и може да се копира, разпространява или променя при условията на GNU General Public License (GPL) версия 2."
 
 msgid "Menu artwork"
-msgstr "Графики на меню"
+msgstr "Графика на менюто"
 
 msgid "Coding"
 msgstr "Програмиране"
 
 msgid "Coding & menu design"
-msgstr "Кодиране и дизайн на меню"
+msgstr "Програмиране и дизайн на менюто"
 
 msgid "Logo"
 msgstr "Лого"
@@ -490,7 +487,7 @@ msgid "Buffering"
 msgstr "Буфериране"
 
 msgid "Unable to initialize network (Error #:"
-msgstr "Не може да се инициализира мрежата(Грешка #:"
+msgstr "Не може да се инициализира мрежата (грешка №:"
 
 msgid "Settings - Subtitles"
 msgstr "Настройки - Субтитри"
@@ -511,25 +508,25 @@ msgid "Default"
 msgstr "По подразбиране"
 
 msgid "Could not change language. Not enough memory!"
-msgstr "Не може дас е смени езика. Няма достатъчно памет!"
+msgstr "Езикът не може да се смени. Няма достатъчно памет!"
 
 msgid "Font Required"
 msgstr "Необходим е шрифт"
 
 msgid "A new font is required to display this language."
-msgstr "Нужен е нов шрифт за да се използва този език."
+msgstr "За този език е необходим нов шрифт."
 
 msgid "Download font"
 msgstr "Изтегляне на шрифт"
 
 msgid "Unable to save font file!"
-msgstr "Не може да се съхрани шрифта!"
+msgstr "Шрифтът не може да се запише!"
 
 msgid "Out of Memory"
 msgstr "Няма достатъчно памет"
 
 msgid "WiiMC does not have enough free memory to load the picture viewer."
-msgstr "WiiMC не разполага с достатъчно свободна памет за зареждане на изображения."
+msgstr "WiiMC няма достатъчно свободна памет за зареждане на прегледа на снимки."
 
 msgid "Close MPlayer"
 msgstr "Затвори MPlayer"
@@ -589,34 +586,34 @@ msgid "Orange"
 msgstr "Оранжево"
 
 msgid "Theme"
-msgstr "Стил"
+msgstr "Тема"
 
 msgid "Purple (Default)"
 msgstr "Лилаво (по подразбиране)"
 
 msgid "Auto-Play Next Video"
-msgstr "Автоматично стартиране на следващото видео"
+msgstr "Автоматично следващо видео"
 
 msgid "Adding files to playlist..."
 msgstr "Добавяне на файлове към плейлиста..."
 
 msgid "Browser Folders"
-msgstr "Преглеждане на папки"
+msgstr "Начални папки"
 
 msgid "Static"
-msgstr "Статичен"
+msgstr "Фиксирани"
 
 msgid "Use Last Browsed"
-msgstr "Използване на послената прегледана"
+msgstr "Последно разгледана"
 
 msgid "Audio Language"
-msgstr "Език на аудио"
+msgstr "Език на звука"
 
 msgid "DVD Support"
 msgstr "Поддръжка на DVD"
 
 msgid "Enabled"
-msgstr "Разрешен"
+msgstr "Разрешено"
 
 msgid "Error loading YouTube file!"
 msgstr "Грешка при зареждане на YouTube файл!"
@@ -628,28 +625,28 @@ msgid "Resolution exceeds maximum allowed (1280x720)!"
 msgstr "Разделителната способност превишава максимално допустимата (1280x720)!"
 
 msgid "The current IOS has been altered (fake-signed). Functionality and/or stability may be adversely affected."
-msgstr "Текущия IOS е променен (fake-sign). Възможно е негативно влияние на стабилността на работа."
+msgstr "Текущият IOS е променен (fake-signed). Възможно е негативно влияние на функциите и стабилността."
 
 msgid "Online media file is invalid."
-msgstr "Онлайн медията е невалидна."
+msgstr "Файлът с онлайн медия е невалиден."
 
 msgid "Subtitle font file not found. Subtitles will not be visible."
-msgstr "Шрифта за субтитрите не е намерен. Субтитрите не могат да се покажат."
+msgstr "Шрифтът за субтитрите не е намерен. Субтитрите няма да се виждат."
 
 msgid "WiiMC does not have DVD access - AHBPROT is not enabled."
-msgstr "WiiMC няма достъп до DVD - AHBPROT не е включен"
+msgstr "WiiMC няма достъп до DVD - AHBPROT не е включен."
 
 msgid "Starting Area"
 msgstr "Стартов екран"
 
 msgid "Error downloading font file!"
-msgstr "Грешка при изтегляне на шрифта!"
+msgstr "Грешка при изтегляне на файла на шрифта!"
 
 msgid "Error opening font file!"
-msgstr "Грешка при отваряне на шрифта!"
+msgstr "Грешка при отваряне на файла на шрифта!"
 
 msgid "Could not change language. The font file is corrupted!"
-msgstr "Не може да се смени езика. Шрифта е повреден!"
+msgstr "Езикът не може да се смени. Файлът на шрифта е повреден!"
 
 msgid "YouTube Quality"
 msgstr "Качество на YouTube"
@@ -664,13 +661,538 @@ msgid "High (854x480)"
 msgstr "Високо (854x480)"
 
 msgid "The current IOS is unsupported. Functionality and/or stability may be adversely affected."
-msgstr "Текущия IOS не се поддържа. Възможно е негативно влияние на стабилността на работа."
+msgstr "Текущият IOS не се поддържа. Възможно е негативно влияние на функциите и стабилността."
 
 msgid "Screensaver Delay"
-msgstr "Забавяне на скрийнсейвър"
+msgstr "Изчакване за скрийнсейвър"
 
 msgid "Inactivity Shutdown"
 msgstr "Изключване при бездействие"
 
 msgid "Invalid subtitle delay."
-msgstr "Грешна стойност за забавяне на субтитри"
+msgstr "Невалидно забавяне на субтитрите."
+
+msgid "hours"
+msgstr "ч"
+
+msgid "Video too heavy"
+msgstr "Видеото е твърде тежко"
+
+msgid "This video is %dx%d: too large for the Wii (maximum 1280x1024). Convert it to 640x480 to watch it."
+msgstr "Това видео е %dx%d: твърде голямо за Wii (максимум 1280x1024). Преобразувайте го в 640x480, за да го гледате."
+
+msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "Възпроизвеждането е спряно: това видео (%dx%d) е твърде тежко за плавно възпроизвеждане на Wii. Преобразувайте го в 640x480 (H.264 Baseline или XviD)."
+
+msgid "Video not supported"
+msgstr "Видеото не се поддържа"
+
+msgid "File not found. It may have been moved, renamed or deleted."
+msgstr "Файлът не е намерен. Може да е преместен, преименуван или изтрит."
+
+msgid "The device or network share is not connected."
+msgstr "Устройството или мрежовата папка не е свързана."
+
+msgid "Could not open the file: the connection to the server failed or timed out. Try again."
+msgstr "Файлът не може да се отвори: връзката със сървъра е неуспешна или времето за изчакване изтече. Опитайте отново."
+
+msgid "File format not recognized. The file may be incomplete, damaged, or in a format WiiMC does not support."
+msgstr "Форматът на файла не е разпознат. Файлът може да е непълен, повреден или в формат, който WiiMC не поддържа."
+
+msgid "The connection dropped while opening the file. Try again."
+msgstr "Връзката прекъсна при отваряне на файла. Опитайте отново."
+
+msgid "Neither the video nor the audio of this file is in a supported format."
+msgstr "Нито видеото, нито звукът на този файл са в поддържан формат."
+
+msgid "The video format of this file (%s) is not supported by the Wii. Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Видео форматът на този файл (%s) не се поддържа от Wii. Преобразувайте го в H.264 Baseline или XviD, 640x480."
+
+msgid "The video format of this file is not supported by the Wii (for example HEVC/H.265, VP9 or AV1). Convert it to H.264 Baseline or XviD, 640x480."
+msgstr "Видео форматът на този файл не се поддържа от Wii (например HEVC/H.265, VP9 или AV1). Преобразувайте го в H.264 Baseline или XviD, 640x480."
+
+msgid "Reconnecting to server..."
+msgstr "Повторно свързване със сървъра..."
+
+msgid "Close video"
+msgstr "Затвори видеото"
+
+msgid "This link no longer works (HTTP %d): the file was removed or moved on the server."
+msgstr "Тази връзка вече не работи (HTTP %d): файлът е премахнат или преместен на сървъра."
+
+msgid "The server refused access to this file (HTTP %d)."
+msgstr "Сървърът отказа достъп до този файл (HTTP %d)."
+
+msgid "The server has a problem (HTTP %d). Try again later."
+msgstr "Сървърът има проблем (HTTP %d). Опитайте по-късно."
+
+msgid "The server rejected the request (HTTP %d)."
+msgstr "Сървърът отхвърли заявката (HTTP %d)."
+
+msgid "Server address not found. Check the link and your internet connection."
+msgstr "Адресът на сървъра не е намерен. Проверете връзката и интернет свързаността си."
+
+msgid "The server did not answer. It may be offline or overloaded. Try again later."
+msgstr "Сървърът не отговаря. Може да е изключен или претоварен. Опитайте по-късно."
+
+msgid "Now Playing"
+msgstr "Възпроизвежда се"
+
+msgid "Invalid DVD."
+msgstr "Невалиден DVD."
+
+msgid "DVD playback is not supported on this Wii."
+msgstr "Възпроизвеждането на DVD не се поддържа на това Wii."
+
+msgid "Videos Folder"
+msgstr "Папка с видео"
+
+msgid "Music Folder"
+msgstr "Папка с музика"
+
+msgid "Art Folder"
+msgstr "Папка с обложки"
+
+msgid "Banner Folder"
+msgstr "Папка с банери"
+
+msgid "Artwork Viewer"
+msgstr "Преглед на обложки"
+
+msgid "Banner Screensaver"
+msgstr "Скрийнсейвър с банери"
+
+msgid "Screensaver Art"
+msgstr "Обложки в скрийнсейвъра"
+
+msgid "Screensaver Banners"
+msgstr "Банери в скрийнсейвъра"
+
+msgid "Force Fullscreen in 4:3"
+msgstr "Цял екран в 4:3"
+
+msgid "Volume Normalizer"
+msgstr "Нормализиране на звука"
+
+msgid "Deflicker"
+msgstr "Против трептене"
+
+msgid "Set VI Width to 720"
+msgstr "Ширина на VI 720"
+
+msgid "Skip Deblocking Filter"
+msgstr "Без филтър за блокове"
+
+msgid "Force 576p"
+msgstr "Принудително 576p"
+
+msgid "Enhanced Resolution"
+msgstr "Подобрена резолюция"
+
+msgid "Interlacing"
+msgstr "Презредово сканиране"
+
+msgid "Internal Loops"
+msgstr "Вътрешни цикли"
+
+msgid "JPEG Resample"
+msgstr "Преоразмеряване на JPEG"
+
+msgid "Night Filter"
+msgstr "Нощен филтър"
+
+msgid "Screen Burn-in Reduction"
+msgstr "Защита от прегаряне"
+
+msgid "Wii Remote Rumble"
+msgstr "Вибрация на Wii Remote"
+
+msgid "Monospaced"
+msgstr "Равноширок"
+
+msgid "Through"
+msgstr "Последователно"
+
+msgid "Mixed"
+msgstr "Смесено"
+
+msgid "Original"
+msgstr "Оригинал"
+
+msgid "Blur"
+msgstr "Размазване"
+
+msgid "Full"
+msgstr "Пълно"
+
+msgid "Full Alt"
+msgstr "Пълно (алт.)"
+
+msgid "Side"
+msgstr "Отстрани"
+
+msgid "Top"
+msgstr "Отгоре"
+
+msgid "Sort"
+msgstr "Сортиране"
+
+msgid "Name"
+msgstr "Име"
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "The connection dropped while opening the file. The server may be busy or limiting you after many requests: wait a minute and try again."
+msgstr "Връзката прекъсна при отваряне на файла. Сървърът може да е зает или да ви ограничава след много заявки: изчакайте минута и опитайте отново."
+
+msgid "Too many requests: the server is limiting you (HTTP 429). Wait a few minutes before trying again."
+msgstr "Твърде много заявки: сървърът ви ограничава (HTTP 429). Изчакайте няколко минути, преди да опитате отново."
+
+msgid "The server is busy or limiting you (HTTP 503). Wait a few minutes before trying again."
+msgstr "Сървърът е зает или ви ограничава (HTTP 503). Изчакайте няколко минути, преди да опитате отново."
+
+msgid "The server refused access to this file (HTTP %d). If other files from this site worked shortly before, it is probably limiting you after many requests: wait a few minutes."
+msgstr "Сървърът отказа достъп до този файл (HTTP %d). Ако преди малко други файлове от този сайт са работили, вероятно сървърът ви ограничава след много заявки: изчакайте няколко минути."
+
+msgid "This file is not available (HTTP %d): the same server sends other files normally, so it was probably removed or made private."
+msgstr "Този файл не е достъпен (HTTP %d): същият сървър изпраща другите файлове нормално, така че вероятно е премахнат или направен личен."
+
+msgid "The server refused access to this file (HTTP %d). It may have been removed or made private; if every file from this site fails, the server is probably limiting you: wait a few minutes."
+msgstr "Сървърът отказа достъп до този файл (HTTP %d). Може да е премахнат или направен личен; ако не работи нито един файл от този сайт, вероятно сървърът ви ограничава: изчакайте няколко минути."
+
+msgid "Searching for media servers..."
+msgstr "Търсене на медиа сървъри..."
+
+msgid "No DLNA media server found on the network. Check that the server is turned on (for example the DLNA service of the router) and that it shares a folder."
+msgstr "В мрежата не е намерен DLNA медиа сървър. Проверете дали сървърът е включен (например DLNA услугата на рутера) и дали споделя папка."
+
+msgid "Video Aspect Correction"
+msgstr "Корекция на пропорциите"
+
+msgid "16:9 Video on 4:3 TV"
+msgstr "Видео 16:9 на ТВ 4:3"
+
+msgid "None (Auto)"
+msgstr "Няма (авто)"
+
+msgid "Force 4:3"
+msgstr "Принудително 4:3"
+
+msgid "Force 16:9"
+msgstr "Принудително 16:9"
+
+msgid "Force 1.85:1"
+msgstr "Принудително 1.85:1"
+
+msgid "Force 2.35:1"
+msgstr "Принудително 2.35:1"
+
+msgid "Black Bars"
+msgstr "Черни ленти"
+
+msgid "Crop Sides"
+msgstr "Отрязване на краищата"
+
+msgid "Diagnostics"
+msgstr "Диагностика"
+
+msgid "Logs"
+msgstr "Дневници"
+
+msgid "Full (slower)"
+msgstr "Пълна (по-бавно)"
+
+msgid "Logs + Video Stats"
+msgstr "Дневници + статистика на видеото"
+
+msgid "Logs + Full Panel"
+msgstr "Дневници + пълен панел"
+
+msgid "Based on WiiMC 3.1.0"
+msgstr "Базирано на WiiMC 3.1.0"
+
+msgid "Version 3.1 by Passha64, made with the help of artificial intelligence."
+msgstr "Версия 3.1 от Passha64, създадена с помощта на изкуствен интелект."
+
+msgid "Free software under the GNU GPL v3 (libsmb2: LGPL 2.1)."
+msgstr "Свободен софтуер под лиценза GNU GPL v3 (libsmb2: LGPL 2.1)."
+
+msgid "Programming"
+msgstr "Програмиране"
+
+msgid "Back"
+msgstr "Изтрий"
+
+msgid "Caps"
+msgstr "Caps"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Internet Stream"
+msgstr "Интернет поток"
+
+msgid "WiiMC does not have DVD access."
+msgstr "WiiMC няма достъп до DVD."
+
+msgid "Subtitle font file not found. Using internal."
+msgstr "Шрифтът за субтитрите не е намерен. Използва се вграденият."
+
+msgid "Western European"
+msgstr "Западноевропейски"
+
+msgid "Eastern European"
+msgstr "Източноевропейски"
+
+msgid "South European"
+msgstr "Южноевропейски"
+
+msgid "North European"
+msgstr "Северноевропейски"
+
+msgid "Cyrillic alphabets"
+msgstr "Кирилица"
+
+msgid "Arabic"
+msgstr "Арабски"
+
+msgid "Greek"
+msgstr "Гръцки"
+
+msgid "Hebrew"
+msgstr "Иврит"
+
+msgid "Turkish"
+msgstr "Турски"
+
+msgid "Nordic"
+msgstr "Скандинавски"
+
+msgid "Thai"
+msgstr "Тайски"
+
+msgid "Baltic and Polish"
+msgstr "Балтийски и полски"
+
+msgid "Celtic"
+msgstr "Келтски"
+
+msgid "Central/Eastern European"
+msgstr "Централно/източноевропейски"
+
+msgid "Baltic"
+msgstr "Балтийски"
+
+msgid "Vietnamese"
+msgstr "Виетнамски"
+
+msgid "Japanese (Shift JIS)"
+msgstr "Японски (Shift JIS)"
+
+msgid "Chinese Simplified (GB2312)"
+msgstr "Китайски опростен (GB2312)"
+
+msgid "Chinese Traditional (Big5)"
+msgstr "Китайски традиционен (Big5)"
+
+msgid "Korean (CP949)"
+msgstr "Корейски (CP949)"
+
+msgid "Chinese"
+msgstr "Китайски"
+
+msgid "Japanese"
+msgstr "Японски"
+
+msgid "Korean"
+msgstr "Корейски"
+
+msgid "Back to list"
+msgstr "Към списъка"
+
+msgid "Song Names"
+msgstr "Имена на песните"
+
+msgid "File Name"
+msgstr "Име на файла"
+
+msgid "Song Title"
+msgstr "Заглавие на песента"
+
+msgid "Clear Playlist"
+msgstr "Изчисти плейлиста"
+
+msgid "Remove all the songs from the playlist?"
+msgstr "Да се премахнат ли всички песни от плейлиста?"
+
+msgid "No songs in this folder"
+msgstr "Няма песни в тази папка"
+
+msgid "The songs are already in the playlist"
+msgstr "Песните вече са в плейлиста"
+
+msgid "1 song added to the playlist"
+msgstr "1 песен е добавена към плейлиста"
+
+msgid "%d songs added to the playlist"
+msgstr "Добавени песни към плейлиста: %d"
+
+msgid "Esperanto"
+msgstr "Есперанто"
+
+msgid "Javanese"
+msgstr "Явански"
+
+msgid "Kannada"
+msgstr "Каннада"
+
+msgid "Kashmiri"
+msgstr "Кашмирски"
+
+msgid "Kazakh"
+msgstr "Казахски"
+
+msgid "Could not change language. The font file jp.ttf is missing from the WiiMC folder!"
+msgstr "Езикът не може да се смени. В папката на WiiMC липсва файлът на шрифта jp.ttf!"
+
+msgid "Remote Power Button"
+msgstr "Бутон за захранване"
+
+msgid "Closes WiiMC"
+msgstr "Затваря WiiMC"
+
+msgid "Turns Off the Remote"
+msgstr "Изключва дистанционното"
+
+msgid "Track"
+msgstr "Писта"
+
+msgid "Move"
+msgstr "Премести"
+
+msgid "Remove from playlist"
+msgstr "Махни от плейлиста"
+
+msgid "Up/Down: move  -  A: done  -  B: cancel"
+msgstr "Нагоре/надолу: премести  -  A: готово  -  B: отказ"
+
+msgid "General"
+msgstr "Основни"
+
+msgid "Screen"
+msgstr "Екран"
+
+msgid "Artwork and Screensaver"
+msgstr "Обложки и скрийнсейвър"
+
+msgid "Online Media and Radio"
+msgstr "Онлайн медия и радио"
+
+msgid "Advanced Settings"
+msgstr "Допълнителни настройки"
+
+msgid "Buffer Before Playing"
+msgstr "Буфер преди старт"
+
+msgid "Yes"
+msgstr "Да"
+
+msgid "No"
+msgstr "Не"
+
+msgid "Sort by"
+msgstr "Сортиране по"
+
+msgid "Ascending"
+msgstr "Възходящо"
+
+msgid "Descending"
+msgstr "Низходящо"
+
+msgid "My Lists"
+msgstr "Моите списъци"
+
+msgid "Lists Folder"
+msgstr "Папка със списъци"
+
+msgid "Connecting to %s"
+msgstr "Свързване с %s"
+
+msgid "Waiting for the server"
+msgstr "Изчакване на сървъра"
+
+msgid "Received %u KB"
+msgstr "Получени %u KB"
+
+msgid "Cancelling..."
+msgstr "Отказване..."
+
+msgid "Press B to cancel"
+msgstr "Натиснете B за отказ"
+
+msgid "This channel is %dx%d: too large for the Wii. Choose a channel at 480p or lower."
+msgstr "Този канал е %dx%d: твърде голям за Wii. Изберете канал с 480p или по-ниско."
+
+msgid "Playback stopped: this channel (%dx%d) is too heavy for the Wii to play smoothly. Choose a channel at 480p or lower."
+msgstr "Възпроизвеждането е спряно: този канал (%dx%d) е твърде тежък за плавно възпроизвеждане на Wii. Изберете канал с 480p или по-ниско."
+
+msgid "This channel's format was not recognized: it may be encrypted or in a format WiiMC does not support. Choose another channel."
+msgstr "Форматът на този канал не е разпознат: може да е криптиран или в формат, който WiiMC не поддържа. Изберете друг канал."
+
+msgid "The video format of this channel (%s) is not supported by the Wii. Choose another channel."
+msgstr "Видео форматът на този канал (%s) не се поддържа от Wii. Изберете друг канал."
+
+msgid "The video format of this channel is not supported by the Wii. Choose another channel."
+msgstr "Видео форматът на този канал не се поддържа от Wii. Изберете друг канал."
+
+msgid "Channel Quality"
+msgstr "Качество на каналите"
+
+msgid "Channel Frame Dropping"
+msgstr "Пропускане на кадри (канали)"
+
+msgid "Stop Channels Too Heavy"
+msgstr "Спри твърде тежките канали"
+
+msgid "Channel Skip Deblocking Filter"
+msgstr "Без филтър за блокове (канали)"
+
+msgid "Lowest"
+msgstr "Най-ниско"
+
+msgid "Highest"
+msgstr "Най-високо"
+
+msgid "Up to"
+msgstr "До"
+
+msgid "The channel stopped: the server no longer sends it, or the connection is too slow. Try again, or choose another channel."
+msgstr "Каналът спря: сървърът вече не го изпраща или връзката е твърде бавна. Опитайте отново или изберете друг канал."
+
+msgid "Check Certificates"
+msgstr "Проверка на сертификати"
+
+msgid "The secure connection (https) to the server failed. Try again later, or choose another channel."
+msgstr "Защитената връзка (https) със сървъра е неуспешна. Опитайте по-късно или изберете друг канал."
+
+msgid "The server's certificate is not valid (expired, or the Wii's date is wrong). To open it anyway, turn off Check Certificates in Settings - Online Media and Radio (advanced)."
+msgstr "Сертификатът на сървъра не е валиден (изтекъл или датата на Wii е грешна). За да го отворите въпреки това, изключете Проверка на сертификати в Настройки - Онлайн медия и радио (допълнителни)."
+
+msgid "Random"
+msgstr "Случайно"
+
+msgid "WiiMC+ %s by Passha64, made with the help of AI."
+msgstr "WiiMC+ %s от Passha64, създаден с помощта на ИИ."
+
+msgid "Reconnecting..."
+msgstr "Повторно свързване..."
+
+msgid "No data"
+msgstr "Няма данни"
+
+msgid "Server not responding"
+msgstr "Сървърът не отговаря"

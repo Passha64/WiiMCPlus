@@ -3,11 +3,11 @@
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 #---------------------------------------------------------------------------------
-ifeq ($(strip $(DEVKITPPC)),)
-$(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPRO")
 endif
 
-include $(DEVKITPPC)/wii_rules
+include $(DEVKITPRO)/libogc2/wii_rules
 
 #---------------------------------------------------------------------------------
 # TARGET is the name of the output
@@ -25,18 +25,22 @@ INCLUDES	:=
 # options for code generation
 #---------------------------------------------------------------------------------
 
-CFLAGS	= -g -O2 -Wall $(MACHDEP) $(INCLUDE) -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE
+CFLAGS	= -g -Os -Wall -ffunction-sections -fdata-sections $(MACHDEP) $(INCLUDE) -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE
 CXXFLAGS	=	$(CFLAGS)
 
 #---------------------------------------------------------------------------------
-# move loader to another location - THANKS CREDIAR - 0x81330000 for HBC
+# the loader lives high in MEM1, above everything WiiMC loads from its .dol
+# (only its .bss may reach here, and WiiMC's own start-up clears that):
+# dol.c refuses a .dol with a section at or above __forwarder_start
 #---------------------------------------------------------------------------------
-LDFLAGS = -g $(MACHDEP) -Wl,-Map,$(notdir $@).map -Wl,--section-start,.init=0x81230000
+FORWARDER_START = 0x81000000
+LDFLAGS = -g $(MACHDEP) -Wl,--gc-sections -Wl,-Map,$(notdir $@).map -Wl,--section-start,.init=$(FORWARDER_START) \
+	-Wl,--defsym,__forwarder_start=$(FORWARDER_START)
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
-LIBS	:=	-logc -lfat -lntfs -lext2fs -lpng -lm -lz
+LIBS	:=	-lfat -lpng -lz -logc -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

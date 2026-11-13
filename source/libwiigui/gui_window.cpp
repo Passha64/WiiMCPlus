@@ -431,7 +431,8 @@ void GuiWindow::Update(GuiTrigger * t)
 
 	this->ToggleFocus(t);
 
-	if(focus) // only send actions to this window if it's in focus
+	if(focus == 1) // only send actions to this window if it's in focus
+	               // (-1 = can't be focused: it was taken as "in focus")
 	{
 		// pad/joystick navigation
 		if(t->Right())
