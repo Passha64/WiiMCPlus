@@ -9,6 +9,20 @@ de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
 🇬🇧 [Read in English](README.md) · 🇮🇹 [Leggi in italiano](README.it.md)
 
+## Capturas de pantalla
+
+| | |
+|:-:|:-:|
+| ![Reproductor de música: carátula, canciones, títulos en japonés](screenshots/music-player.png) | ![Lista de música con la franja de reproducción](screenshots/music-list.png) |
+| Reproductor de música: carátula, canciones, títulos en japonés | Lista de música con la franja de reproducción |
+| ![Radio por internet: logo de la emisora y título de la canción](screenshots/online-radio.png) | ![Reproductor de vídeo](screenshots/video-player.png) |
+| Radio por internet: logo de la emisora y título de la canción | Reproductor de vídeo |
+| ![Vídeo en pausa: la franja para reanudarlo](screenshots/video-resume.png) | ![Fuentes: tarjeta SD y red (DLNA)](screenshots/sources.png) |
+| Vídeo en pausa: la franja para reanudarlo | Fuentes: tarjeta SD y red (DLNA) |
+
+*Capturadas con el emulador Dolphin. Vídeo: Big Buck Bunny, © Blender Foundation, CC BY 3.0.<br>
+Álbum: Meiko Nakahara, Coconuts House (1982); portada © de sus respectivos propietarios.*
+
 ## Descarga e instalación
 
 1. Descarga `WiiMCPlus-1.0.0.zip` desde la página [Releases](../../releases).

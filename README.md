@@ -9,6 +9,20 @@ WiiMC-SS by Diego A. By Passha64, made with the help of AI.
 
 🇮🇹 [Leggi in italiano](README.it.md) · 🇪🇸 [Leer en español](README.es.md)
 
+## Screenshots
+
+| | |
+|:-:|:-:|
+| ![Music player: cover, songs, Japanese titles](screenshots/music-player.png) | ![Music list with the playing strip](screenshots/music-list.png) |
+| Music player: cover, songs, Japanese titles | Music list with the playing strip |
+| ![Internet radio: station logo and song title](screenshots/online-radio.png) | ![Video player](screenshots/video-player.png) |
+| Internet radio: station logo and song title | Video player |
+| ![Paused video: the strip to resume it](screenshots/video-resume.png) | ![Sources: SD card and network (DLNA)](screenshots/sources.png) |
+| Paused video: the strip to resume it | Sources: SD card and network (DLNA) |
+
+*Taken in the Dolphin emulator. Video: Big Buck Bunny, © Blender Foundation, CC BY 3.0.<br>
+Album: Meiko Nakahara, Coconuts House (1982); cover art © its respective owners.*
+
 ## Download and installation
 
 1. Download `WiiMCPlus-1.0.0.zip` from the
