@@ -3,13 +3,19 @@
   <name>WiiMC+</name>
   <coder>Tantric, rodries, Diego A., Passha64</coder>
   <version>1.0.0</version>
-  <release_date>20261107</release_date>
-  <short_description>Wii Media Player (based on WiiMC 3.1.0)</short_description>
-  <long_description>Homebrew media player for Nintendo Wii, based on WiiMC 3.1.0.
+  <release_date>20261113</release_date>
+  <short_description>Media player, internet radio and TV channels</short_description>
+  <long_description>WiiMC+ is a media player for the Wii, based on WiiMC 3.1.0 by Tantric and rodries and on WiiMC-SS by Diego A. Made by Passha64 with the help of artificial intelligence, and tested on a real Wii.
 
-Version 3.1 by Passha64, made with the help of artificial intelligence: SMB2/SMB3 shares, DLNA/UPnP media servers, more reliable FTP and HTTP streaming, Italian and Spanish translations.
+- New music player with album covers, music strip while browsing
+- Internet radio and TV channels: song titles, station logos, your own .m3u lists, a list of anime and video game radios
+- Japanese, Chinese, Korean and Cyrillic titles
+- Strip to resume a paused video
+- Files from SD, USB, SMB (also SMB2/3), FTP, DLNA/UPnP and https
+- Optional channel for the Wii Menu
+- English, Italian and Spanish user guides in this folder
 
-Free software under the GNU GPL v3 (see LICENSE.txt). SMB2/3 support uses libsmb2 (LGPL 2.1).</long_description>
+Free software under the GNU GPL v3 (see LICENSE.txt); SMB2/3 support uses libsmb2 (LGPL 2.1). Source code: github.com/Passha64/WiiMCPlus</long_description>
   <no_ios_reload/>
   <ahb_access/>
 </app>
