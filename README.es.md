@@ -3,9 +3,12 @@
 **Un reproductor multimedia para Nintendo Wii: vídeos, música, radios y
 canales de TV por internet desde SD, USB, tu PC (SMB, FTP, DLNA) y la web.**
 
-WiiMC+ 1.0.0 está basado en WiiMC 3.1.0, que a su vez está basado en
+WiiMC+ 1.1.1 está basado en WiiMC 3.1.0, que a su vez está basado en
 [WiiMC](https://github.com/dborth/wiimc) de Tantric y rodries y en WiiMC-SS
 de Diego A. Por Passha64, hecho con la ayuda de la IA.
+
+> **Nota:** es un proyecto nuevo. No es el antiguo "WIIMC+ Enhancement Pack"
+> de cadbusca y no tiene nada que ver con él, aparte del nombre parecido.
 
 🇬🇧 [Read in English](README.md) · 🇮🇹 [Leggi in italiano](README.it.md)
 
@@ -13,33 +16,49 @@ de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
 | | |
 |:-:|:-:|
-| ![Reproductor de música: carátula, canciones, títulos en japonés](screenshots/music-player.png) | ![Lista de música con la franja de reproducción](screenshots/music-list.png) |
-| Reproductor de música: carátula, canciones, títulos en japonés | Lista de música con la franja de reproducción |
-| ![Radio por internet: logo de la emisora y título de la canción](screenshots/online-radio.png) | ![Reproductor de vídeo](screenshots/video-player.png) |
-| Radio por internet: logo de la emisora y título de la canción | Reproductor de vídeo |
-| ![Vídeo en pausa: la franja para reanudarlo](screenshots/video-resume.png) | ![Fuentes: tarjeta SD y red (DLNA)](screenshots/sources.png) |
-| Vídeo en pausa: la franja para reanudarlo | Fuentes: tarjeta SD y red (DLNA) |
+| ![Reproductor de música: carátula, cola, títulos en japonés](screenshots/music-player.png) | ![Lista de música con la barra de reproducción](screenshots/music-list.png) |
+| Reproductor de música: carátula, cola, títulos en japonés | Lista de música con la barra de reproducción |
+| ![Reproductor de vídeo](screenshots/video-player.png) | ![Vídeo en pausa: la barra para continuarlo](screenshots/video-resume.png) |
+| Reproductor de vídeo | Vídeo en pausa: la barra para continuarlo |
+| ![Radio por internet: logo, título de la canción, LIVE](screenshots/online-radio.png) | ![Opciones en 12 secciones, Calibrar la TV](screenshots/settings.png) |
+| Radio por internet: logo, título de la canción, LIVE | Opciones en 12 secciones, Calibrar la TV |
+| ![El tema WiiMC Classic](screenshots/classic-theme.png) | ![Elegir un tema](screenshots/themes.png) |
+| El tema WiiMC Classic | Elegir un tema |
 
 *Capturadas con el emulador Dolphin. Vídeo: Big Buck Bunny, © Blender Foundation, CC BY 3.0.<br>
 Álbum: Meiko Nakahara, Coconuts House (1982); portada © de sus respectivos propietarios.*
 
 ## Descarga e instalación
 
-1. Descarga `WiiMCPlus-1.0.0.zip` desde la página [Releases](../../releases).
-2. Copia la carpeta `apps` a la raíz de tu tarjeta SD o memoria USB.
+1. Descarga `WiiMCPlus-1.1.1.zip` desde la página [Releases](../../releases).
+2. Copia la carpeta `apps` en la raíz de la tarjeta SD o de la memoria USB.
+   Si estás actualizando, combínala con la que ya está: las opciones y las
+   listas se conservan.
 3. Inicia WiiMC+ desde el Homebrew Channel.
 
 WiiMC+ está en `apps/wiimcplus`, así que puede convivir con un WiiMC antiguo
-en `apps/wiimc`. En el primer inicio copia del WiiMC antiguo la lista de
-Medios online y la carpeta `lists`.
+en `apps/wiimc`. En el primer inicio copia del WiiMC antiguo la carpeta
+`lists`. La lista antigua de Medios online (`onlinemedia.xml`) no se copia:
+si la quieres, cópiala tú en `apps/wiimcplus`.
 
-**Canal para el menú Wii (opcional):**
-`WiiMCPlus-Channel-Installer-1.0.0.zip`, también en Releases, instala un
-canal WiiMC+. Copia su carpeta `apps` a la SD e inicia el instalador desde
-el Homebrew Channel. Un canal WiiMC antiguo puede quedarse: sigue abriendo
-el WiiMC antiguo.
+**Canal para el menú de Wii (opcional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`,
+también en Releases, instala un canal de WiiMC+. Copia su carpeta `apps` en
+la tarjeta SD e inicia el instalador desde el Homebrew Channel. El canal
+inicia WiiMC+ desde la tarjeta SD, así que sirve también para la 1.1.1. Un
+canal antiguo de WiiMC puede quedarse: sigue abriendo el WiiMC antiguo.
+
+Si después de una actualización WiiMC+ no arranca bien, mantén pulsado **B**
+mientras se inicia: vuelve al tema predeterminado y desactiva el 576p.
 
 ## Qué incluye
+
+**Aspecto**
+- Temas: negro, blanco, papel y el tema WiiMC Classic, para TV 16:9 y 4:3 /
+  de tubo.
+- Calibrar la TV: el tipo de TV, por dónde sale el sonido y los bordes de la
+  pantalla en pocos pasos.
+- Vídeos europeos a 576p (cable de componentes), con una prueba que vuelve
+  atrás sola si la TV no lo admite.
 
 **Música**
 - Un reproductor de música con la portada, la cola (lista de reproducción) y
@@ -48,12 +67,17 @@ el WiiMC antiguo.
 - Títulos de las canciones desde las etiquetas, orden de pistas, aleatorio
   sin repeticiones, salvapantallas con portada y reloj pensado para
   televisores de tubo.
+- Cola, aleatorio, repetir, música y radio sin cortes, radios favoritas.
 
 **Vídeo**
 - Episodio anterior/siguiente, puntos de reanudación, avance con las flechas.
 - Una barra con el fotograma, el título y el tiempo al volver a la lista con
   el vídeo en pausa.
 - Subtítulos y pistas de audio, corrección de formato, "16:9 en TV 4:3".
+- Subtítulos: una fuente para cada alfabeto, subtítulos forzados, WebVTT,
+  subtítulos de servidores DLNA.
+- RiiTube: los vídeos empiezan antes, con su duración y el avance en la parte
+  ya descargada.
 
 **Red**
 - Recursos compartidos SMB2/SMB3 (SMB1 como reserva), FTP y servidores
@@ -74,7 +98,7 @@ el WiiMC antiguo.
   muestran nombres en japonés, chino, coreano y cirílico (las fuentes se
   cargan solo cuando hacen falta).
 - Wii Remote, Classic Controller (también Pro) y mando de GameCube.
-- Ajustes por secciones, con modo normal y avanzado.
+- Opciones en 12 secciones, con modo normal y avanzado.
 
 Los controles, las radios y los canales de TV se explican en la
 [guía de uso](GUIA-USUARIO.md).
@@ -89,7 +113,7 @@ Los controles, las radios y los canales de TV se explican en la
   servicio.
 - Las traducciones al ruso, ucraniano y búlgaro son nuevas: las correcciones
   son bienvenidas.
-- ¿Problemas? Pon Opciones → Generales → Diagnóstico en "Registros", repite lo
+- ¿Problemas? Pon Opciones → General → Diagnóstico en "Registros", repite lo
   que falló y envía `apps/wiimcplus/wiimc_error_log.txt`.
 
 ## Apoyo
