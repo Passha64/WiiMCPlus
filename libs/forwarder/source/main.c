@@ -24,6 +24,10 @@
 #include <string.h>
 #include <ogc/machine/processor.h>
 #include <sys/iosupport.h>
+#include <unistd.h>
+#include <ogc/lwp_watchdog.h>
+#include <sdcard/wiisd_io.h>
+#include <ogc/usbstorage.h>
 
 #include "pngu.h"
 #include "dol.h"
@@ -40,9 +44,11 @@ void InitVideo();
 void StopGX();
 void Menu_Render();
 void ShowText(const char *text, int seconds);
+void ShowConsole(void);
 void Menu_DrawImg(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[], f32 degrees, f32 scaleX, f32 scaleY, u8 alphaF );
 
 #define WIIMC_IOS 58
+#define USB_WAIT_MS 10000 // how long the channel waits for a USB stick that does not answer yet
 
 static ssize_t __out_write(struct _reent *r, void *fd, const char *ptr, size_t len)
 {
@@ -53,6 +59,7 @@ static const devoptab_t phony_out =
 { "stdout",0,NULL,NULL,__out_write,
   NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL, NULL,0,NULL,NULL,NULL,NULL,NULL };
 
+#ifndef TEST_CHANNEL // the test channel shows its steps instead of the picture
 static u8 *bg = NULL;
 static int bgWidth, bgHeight;
 
@@ -64,13 +71,26 @@ static void Fade(int from, int to, int step)
 		Menu_Render();
 	}
 }
+#endif
 
 // what the channel did, shown on the screen if it cannot start WiiMC
 static char trace[2048];
 
+#ifdef TEST_CHANNEL
+// Test channel (make TEST=1, title 00010001-WMCT, fix302): every step goes
+// at once to the screen and to sd:/apps/wiimcplus/channel_log.txt, with the
+// milliseconds since the start, and the file is committed after each line:
+// if the channel hangs, the last line on the screen and in the file says
+// where. SD and USB are mounted one after the other (not fatInitDefault),
+// to see which one hangs and how long each takes.
+static FILE *tlog = NULL;
+static u64 tstart = 0;
+#endif
+
 static void Step(const char *fmt, ...)
 {
 	size_t used = strlen(trace);
+	size_t start = used;
 	va_list ap;
 	va_start(ap, fmt);
 	vsnprintf(trace + used, sizeof(trace) - used, fmt, ap);
@@ -78,6 +98,23 @@ static void Step(const char *fmt, ...)
 	used = strlen(trace);
 	if(used < sizeof(trace) - 1)
 		strcat(trace, "\n");
+#ifdef TEST_CHANNEL
+	{
+		unsigned ms = (unsigned)ticks_to_millisecs(diff_ticks(tstart, gettime()));
+		printf("%6u ms  %s", ms, trace + start);
+		fflush(stdout);
+		if(tlog)
+		{
+			fprintf(tlog, "%6u ms  %s", ms, trace + start);
+			fflush(tlog);
+			fsync(fileno(tlog)); // on the card now, in case the next step hangs
+		}
+	}
+	if(used > sizeof(trace) - 200)
+		trace[0] = 0; // the file has it all; keep room for the next lines
+#else
+	(void)start;
+#endif
 }
 
 // back to the Wii Menu (WiiMC not found, or not a valid program), after
@@ -89,31 +126,90 @@ static void GiveUp()
 	SYS_ResetSystem(SYS_RETURNTOMENU, 0, 0);
 }
 
-// finds apps/wiimcplus/boot.dol and opens it, with libogc2's own mounting
-// (libdvm: FAT and exFAT, sd:/ and usb:/). The partition code of the 2013
-// channel (also NTFS and ext) is gone: with libogc2 every file read gave
-// "I/O error" (fix237-239), and without it the program fits in the place of
-// the old one inside Tantric's installer (fix242).
+static bool usbStarted = false; // the USB drive was touched: USB_Deinitialize() before the jump
+
+// apps/wiimcplus/boot.dol, SD first. The USB drive is not touched at all
+// when WiiMC+ is on the SD (fix302): a hard disk that does not start (too
+// little current from the Wii with the network adapter on the other port)
+// kept the channel on "Loading, please wait" for ever inside
+// fatInitDefault(), which mounted SD and USB together. WiiMC+ looks for the
+// USB drive itself, without waiting for it. libogc2's own mounting
+// (libdvm: FAT and exFAT). The partition code of the 2013 channel (also
+// NTFS and ext) is gone: with libogc2 every file read gave "I/O error"
+// (fix237-239), and without it the program fits in the place of the old
+// one inside Tantric's installer (fix242).
 static FILE *FindWiiMC(char *path, size_t size)
 {
-	if(fatInitDefault())
+	FILE *fp;
+	bool sd = fatMountSimple("sd", &__io_wiisd);
+#ifdef TEST_CHANNEL
+	if(sd)
 	{
-		const char *paths[] = { "sd:/apps/wiimcplus/boot.dol", "usb:/apps/wiimcplus/boot.dol" };
-		for(int k = 0; k < 2; k++)
+		tlog = fopen("sd:/apps/wiimcplus/channel_log.txt", "ab");
+		if(tlog)
+			fprintf(tlog, "\r\n===== WiiMC+ test channel =====\r\n");
+	}
+	Step("SD: %s, log %s", sd ? "mounted" : "NOT mounted", tlog ? "open" : "not open");
+#else
+	Step("SD: %s", sd ? "mounted" : "NOT mounted");
+#endif
+	if(sd)
+	{
+		fp = fopen("sd:/apps/wiimcplus/boot.dol", "rb");
+		Step("sd:/apps/wiimcplus/boot.dol: %s", fp ? "found" : strerror(errno));
+		if(fp)
 		{
-			FILE *fp = fopen(paths[k], "rb");
-			Step("%s: %s", paths[k], fp ? "found" : strerror(errno));
+			snprintf(path, size, "sd:/apps/wiimcplus/boot.dol");
+			return fp;
+		}
+	}
+
+	// not on the SD: the USB drive, step by step. A USB stick can take a
+	// moment to answer after the Wii starts: asked again every half second,
+	// for up to USB_WAIT_MS, before giving up (only here: with WiiMC+ on the
+	// SD the USB drive is not touched at all)
+	usbStarted = true;
+	Step("USB: looking for WiiMC+ on the USB drive...");
+	bool up = false, in = false;
+	u64 usbFrom = gettime();
+	for(int tries = 1; ; tries++)
+	{
+		if(!up)
+			up = __io_usbstorage.startup(&__io_usbstorage);
+		in = up && __io_usbstorage.isInserted(&__io_usbstorage);
+		if(in || diff_usec(usbFrom, gettime()) >= USB_WAIT_MS * 1000)
+		{
+			Step("USB: startup %s, drive %s (%d tries, %u ms)", up ? "ok" : "failed",
+				in ? "present" : "not present", tries,
+				(unsigned)(diff_usec(usbFrom, gettime()) / 1000));
+			break;
+		}
+		usleep(500 * 1000);
+	}
+	if(in)
+	{
+		Step("USB: mounting (FAT / exFAT)...");
+		bool usb = fatMountSimple("usb", &__io_usbstorage);
+		Step("USB: %s", usb ? "mounted" : "not mounted (NTFS or other)");
+		if(usb)
+		{
+			fp = fopen("usb:/apps/wiimcplus/boot.dol", "rb");
+			Step("usb:/apps/wiimcplus/boot.dol: %s", fp ? "found" : strerror(errno));
 			if(fp)
 			{
-				snprintf(path, size, "%s", paths[k]);
+				snprintf(path, size, "usb:/apps/wiimcplus/boot.dol");
 				return fp;
 			}
 		}
-		fatDeinit();
 	}
-	else
-		Step("SD/USB (FAT, exFAT): nothing mounted");
-
+#ifdef TEST_CHANNEL
+	if(tlog)
+	{
+		fclose(tlog);
+		tlog = NULL;
+	}
+#endif
+	fatDeinit();
 	return NULL;
 }
 
@@ -133,12 +229,18 @@ int main(int argc, char **argv)
 
 	InitVideo();
 
+#ifdef TEST_CHANNEL
+	tstart = gettime();
+	ShowConsole();
+	Step("WiiMC+ TEST channel (writes apps/wiimcplus/channel_log.txt)");
+#else
 	if (CONF_GetAspectRatio() == CONF_ASPECT_16_9)
 		bg = DecodePNG(background_wide_png, &bgWidth, &bgHeight);
 	else
 		bg = DecodePNG(background_png, &bgWidth, &bgHeight);
 
 	Fade(0, 255, 15);
+#endif
 
 	// 1. the IOS for WiiMC. The Wii Menu starts the channel with a fresh
 	// IOS 58 (from the TMD) and, thanks to the TMD's access rights, with the
@@ -174,12 +276,24 @@ int main(int argc, char **argv)
 	bool safe = (got == len) && DolIsSafe(dol, len);
 	u32 sum = Checksum(dol, len);
 	// (fix274: the canale_log.txt written at every start for the tests is
-	// gone; the same line is on the screen when the channel cannot start)
-
-	fatDeinit();
-	USB_Deinitialize();
+	// gone; the same line is on the screen when the channel cannot start.
+	// The test channel writes channel_log.txt again, fix302)
 
 	Step("%s: %u bytes, read %u, %s", path, len, got, safe ? "valid" : "NOT VALID");
+#ifdef TEST_CHANNEL
+	Step("unmounting SD and USB...");
+	if(tlog)
+	{
+		if(safe)
+			Step("starting WiiMC+ (if it hangs from here on, it is WiiMC+, not the channel)");
+		fclose(tlog);
+		tlog = NULL;
+	}
+#endif
+	fatDeinit();
+	if(usbStarted)
+		USB_Deinitialize();
+
 	if(!safe)
 		GiveUp();
 
@@ -203,7 +317,9 @@ int main(int argc, char **argv)
 	args.endARGV = args.argv + 1;
 
 	// 3. finish everything else: picture, subsystems
+#ifndef TEST_CHANNEL
 	Fade(255, 0, -15);
+#endif
 	StopGX();
 	VIDEO_WaitVSync();
 	VIDEO_WaitVSync();

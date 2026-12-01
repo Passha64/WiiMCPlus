@@ -1,0 +1,8 @@
+descrizione [Classic] WiiMC+ parte e arriva al menu principale senza errori
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+durata 150
+aspetta 15000
+foto menu
+fine
+atteso menu running: start over

@@ -1,0 +1,15 @@
+descrizione Impostazioni di rete del banco senza la riga networkStart (vale il predefinito): la rete non parte all avvio (Avvio della rete: Solo quando serve, predefinito dal 19/11); aprendo la sorgente SMB parte e la cartella si apre
+durata 120
+file-sd dati/settings-rete-predefinita.xml settings.default.xml
+server smb
+aspetta 15000
+foto menu
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 open,
+aspetta 2000
+foto smb
+fine
+atteso net: not started (Start Network: when needed)
+atteso net: start (

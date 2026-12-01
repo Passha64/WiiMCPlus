@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chiaro fresco: bianco con verde acqua -->
+<theme name="Menta" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#e6f0ee" bar="#ffffff" barLine="#2fb39a"
+    row="#ffffff" rowAlt="#f3f8f7" selection="#bfe8de" selectionRing="#0f7a66"
+    text="#13221f" text2="#2f4440" accent="#0f7a66" panel="#d2e2de"
+    track="#bfd2cd" fill="#0f7a66" logo1="#d8283a" logo2="#c98a00"
+    bottomBar="#21a089" />
+</theme>

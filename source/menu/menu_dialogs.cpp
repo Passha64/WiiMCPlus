@@ -11,21 +11,32 @@
 #include <gccore.h>
 #include <ogcsys.h>
 #include <stdio.h>
+#include <ctype.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wiiuse/wpad.h>
 
 #include "libwiigui/gui.h"
+#include "messages.h" // MessageWaitBegin: the texts of the waits
 #include "menu.h"
+#include "look/look.h" // new look (docs/LOOK.md)
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "settings.h"
 #include "player.h"
 #include "input.h"
 #include "utils/http.h" // http_cancel (fix207)
+#include "devices/netcancel.h" // NetCancel_* (fix299)
+#include "devices/networkop.h" // CancelNetworkInit (fix311)
 #include "utils/gettext.h"
 #include "filelist.h"
+
+// action sessions (fix311): see ActionSessionBegin below
+static int actionSession = 0;
+static volatile bool progressMsgChanged = false;
+static void CloseActionWindow();
+static bool ActionWindowUp();
 
 /****************************************************************************
  * WindowPrompt
@@ -33,74 +44,134 @@
  * Displays a prompt window to user, with information, an error message, or
  * presenting a user with a choice
  ***************************************************************************/
+
+/****************************************************************************
+ * MessageIconFor: the icon on top of a message, after its kind (the user,
+ * 20/11: "coherent with the kind of error"): the network (wifi) when it is
+ * about a connection, a server or a share; a warning for the other errors;
+ * an "i" for the rest. Read from the title (as written in the code) and the
+ * text (translated: the Italian words too)
+ ***************************************************************************/
+static const u8 *MessageIconFor(const char *title, const wchar_t *msg)
+{
+	static const char *net[] = { "connection", "network", "server", "smb", "ftp", "dlna", "upnp",
+		"http", "wifi", "internet", "share", "connessione", "rete", "condivisione", NULL };
+	char low[512] = "";
+	int n = 0;
+	for(int i = 0; title && title[i] && n < 200; i++)
+		low[n++] = tolower((unsigned char)title[i]);
+	low[n++] = ' ';
+	for(int i = 0; msg && msg[i] && n < (int)sizeof(low) - 1; i++)
+		low[n++] = msg[i] < 128 ? tolower((int)msg[i]) : ' ';
+	low[n] = 0;
+	for(int i = 0; net[i]; i++)
+		if(strstr(low, net[i]))
+			return look_msg_wifi_png; // the wifi waves (the drafts: 46 px)
+	if(strstr(low, "error") || strstr(low, "errore") || strstr(low, "fail") || strstr(low, "cannot") ||
+		strstr(low, "not found") || strstr(low, "impossibile"))
+		return look_msg_warning_png;
+	return look_msg_info_png;
+}
+
+// the buttons of the message on screen (the bench: punta-pulsante)
+static GuiButton *promptBtn[2] = { NULL, NULL };
+
+// a message that answers itself (WindowPromptTimed): the seconds left, the
+// line of the countdown under the text ("%d" for the seconds)
+static int promptSecs = 0;
+static const char *promptBase = NULL, *promptCount = NULL;
+
+bool PromptButtonCentre(int n, int *x, int *y)
+{
+	GuiButton *b = (n == 0 || n == 1) ? promptBtn[n] : NULL;
+	if(!b || !b->IsVisible())
+		return false;
+	*x = b->GetLeft() + b->GetWidth() / 2;
+	*y = b->GetTop() + b->GetHeight() / 2;
+	return true;
+}
+
 int
 WindowPrompt(const char *title, wchar_t *msg, const char *btn1Label, const char *btn2Label)
 {
+	// every message the user sees is also in the log (docs/WAITS.md): the
+	// text as shown, in UTF-8, cut at 300 bytes
+	{
+		char line[300];
+		int n = 0;
+		for(int i = 0; msg && msg[i] && n < (int)sizeof(line) - 4; i++)
+		{
+			unsigned c = (unsigned)msg[i];
+			if(c == '\n') c = ' ';
+			if(c < 0x80) line[n++] = (char)c;
+			else if(c < 0x800) { line[n++] = 0xC0 | (c >> 6); line[n++] = 0x80 | (c & 0x3F); }
+			else { line[n++] = 0xE0 | ((c >> 12) & 0x0F); line[n++] = 0x80 | ((c >> 6) & 0x3F); line[n++] = 0x80 | (c & 0x3F); }
+		}
+		line[n] = 0;
+		printf("gui: message \"%s\": %s%s\n", title ? title : "", line, (!mainWindow || ExitRequested) ? " (not shown: closing)" : "");
+	}
 	if(!mainWindow || ExitRequested)
 		return 0;
 
+	// a session's "Please wait" window would stay over the prompt (fix311)
+	if(actionSession > 0 && ActionWindowUp())
+		CloseActionWindow();
+
 	int choice = -1;
 
-	GuiText msgTxt(NULL, 20, (GXColor){255, 255, 255, 255});
+	// the drafts (tema-Messaggio): a box 500 wide, padding 18 / 22; the
+	// icon (46), the title (24), the text (18, lighter, its lines centred),
+	// the button (19, 40 high, as wide as its word); 10 px between them
+	// (16 before the button). As tall as its text: in the middle, 8 px low
+	GuiText msgTxt(NULL, 18, look.text2);
 	msgTxt.SetWText(msg);
-	msgTxt.SetWrap(true, 430);
+	msgTxt.SetWrap(true, 456);
+	int lines = msgTxt.GetLineCount();
+	if(lines > 9)
+	{
+		msgTxt.SetFontSize(16); // a long text: smaller letters
+		lines = msgTxt.GetLineCount();
+	}
+	if(lines < 1) lines = 1;
+	int lineH = (lines > 9 ? 16 : 18) + 6;
+	int boxH = 18 + 46 + 10 + 30 + 10 + lines * lineH + 16 + 40 + 18;
+	if(boxH > 440) boxH = 440;
+	bool tall = boxH > 300; // (kept for the log: a long message)
+	(void)tall;
 
-	// a long message (fix204, photo: the 403 error, 5 lines) went over the
-	// title and the button: the box has room for about 3 lines. Then the
-	// taller box (as the language window), room for about 7. The estimate
-	// counts the text as one line cut every 400 px (words do not fill a
-	// line to the last pixel)
-	int lines = msgTxt.GetTextWidth() / 400 + 1;
-	bool tall = (lines > 3);
-	int boxH = tall ? 352 : 244;
-	if(lines > 7)
-		msgTxt.SetFontSize(16); // still too long: smaller letters (about 9 lines)
-
-	GuiWindow promptWindow(556, boxH);
+	GuiWindow promptWindow(500, boxH);
 	promptWindow.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	promptWindow.SetPosition(0, -10);
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
+	promptWindow.SetPosition(0, 8);
 
-	// the tall box is decoded here (rare); the normal one is shared (fix244)
-	GuiImageData *tallBox = tall ? new GuiImageData(dialogue_box_large_png) : NULL;
-	GuiImage dialogBoxImg(tall ? tallBox : dialogBoxData);
-	dialogBoxImg.SetAlpha(220);
-	// no room left for the picture (GUI area full, fix273: error window
-	// with no box, user's photo): a plain dark box keeps the text readable
-	// 4x4 pixels made as big as the box: a full-size plain picture would ask
-	// for the same ~800 KB that are missing
+	// the box is drawn (docs/LOOK.md)
+	GuiImageData *tallBox = NULL;
+	LookBox dialogBoxImg(500, boxH, look.popup, 14);
+	dialogBoxImg.SetRing(look.popupLine, 3);
+	dialogBoxImg.SetAlpha(245); // nearly opaque, the list behind does not show through the text
+	// no room left for the picture (GUI area full, fix273): a plain dark box
 	GuiImage plainBox(4, 4, (GXColor){16, 24, 64, 230});
 	plainBox.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	plainBox.SetScaleX(556 / 4.0f);
+	plainBox.SetScaleX(500 / 4.0f);
 	plainBox.SetScaleY(boxH / 4.0f);
-	bool boxMissing = !(tall ? (tallBox && tallBox->GetImage()) : (dialogBoxData && dialogBoxData->GetImage()));
+	bool boxMissing = false; // drawn: nothing to miss
 
-	GuiText titleTxt(title, 28, (GXColor){255, 255, 255, 255});
+	// the icon after the kind of message (MessageIconFor)
+	GuiImageData msgIconData(MessageIconFor(title, msg));
+	GuiImage msgIcon(&msgIconData);
+	msgIcon.SetTint(look.accent);
+	msgIcon.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+	msgIcon.SetPosition(0, 17);
+	GuiText titleTxt(title, 24, look.text);
 	titleTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	titleTxt.SetPosition(0,18);
-	// in the middle of the room between the title (ends ~56) and the
-	// buttons (44 px high, 40 from the bottom)
-	int roomTop = 56, roomBottom = boxH - 40 - 44 - 8;
-	msgTxt.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	msgTxt.SetPosition(0, (roomTop + roomBottom) / 2 - boxH / 2);
+	titleTxt.SetPosition(0, 18 + 46 + 10 - 1);
+	titleTxt.SetMaxWidth(456);
+	msgTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+	msgTxt.SetPosition(0, 18 + 46 + 10 + 30 + 9);
 
-	GuiText btn1Txt(btn1Label, 20, (GXColor){255, 255, 255, 255});
-	GuiImage btn1Img(&btnOutline);
-	GuiImage btn1ImgOver(&btnOutlineOver);
-	GuiButton btn1(btnOutline.GetWidth(), btnOutline.GetHeight());
-
-	if(btn2Label)
-	{
-		btn1.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-		btn1.SetPosition(20, -40);
-	}
-	else
-	{
-		btn1.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-		btn1.SetPosition(0, -40);
-	}
-
+	GuiText btn1Txt(btn1Label, 19, look.text);
+	LookBox btn1Img(LOOK_BTN_W, 40, look.button, 20); btn1Img.SetRing(look.buttonRing, 3); // the drafts: the colour of the chosen row, a light ring
+	LookBox btn1ImgOver(LOOK_BTN_W, 40, look.button, 20); btn1ImgOver.SetRing(look.text, 3); // pointed at: a white ring
+	GuiButton btn1(LOOK_BTN_W, 40);
 	btn1.SetLabel(&btn1Txt);
 	btn1.SetImage(&btn1Img);
 	btn1.SetImageOver(&btn1ImgOver);
@@ -108,12 +179,10 @@ WindowPrompt(const char *title, wchar_t *msg, const char *btn1Label, const char 
 	btn1.SetSelectable(false);
 	btn1.SetEffectGrow();
 
-	GuiText btn2Txt(btn2Label, 20, (GXColor){255, 255, 255, 255});
-	GuiImage btn2Img(&btnOutline);
-	GuiImage btn2ImgOver(&btnOutlineOver);
-	GuiButton btn2(btnOutline.GetWidth(), btnOutline.GetHeight());
-	btn2.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
-	btn2.SetPosition(-20, -40);
+	GuiText btn2Txt(btn2Label, 19, look.text);
+	LookBox btn2Img(LOOK_BTN_W, 40, look.roundButton, 20); btn2Img.SetRing(look.buttonRing, 3); // the second: the colour of the round buttons
+	LookBox btn2ImgOver(LOOK_BTN_W, 40, look.roundButton, 20); btn2ImgOver.SetRing(look.text, 3);
+	GuiButton btn2(LOOK_BTN_W, 40);
 	btn2.SetLabel(&btn2Txt);
 	btn2.SetImage(&btn2Img);
 	btn2.SetImageOver(&btn2ImgOver);
@@ -121,7 +190,27 @@ WindowPrompt(const char *title, wchar_t *msg, const char *btn1Label, const char 
 	btn2.SetSelectable(false);
 	btn2.SetEffectGrow();
 
+	// buttons as wide as their word (padding 26), side by side in the middle
+	{
+		int w1 = btn1Txt.GetTextWidth() + 52, w2 = btn2Label ? btn2Txt.GetTextWidth() + 52 : 0;
+		if(w1 < 100) w1 = 100;
+		if(btn2Label && w2 < 100) w2 = 100;
+		btn1.SetSize(w1, 40); btn1Img.SetSize(w1, 40); btn1ImgOver.SetSize(w1, 40);
+		btn1.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
+		btn2.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
+		if(btn2Label)
+		{
+			int total = w1 + 16 + w2;
+			btn2.SetSize(w2, 40); btn2Img.SetSize(w2, 40); btn2ImgOver.SetSize(w2, 40);
+			btn1.SetPosition(-total / 2 + w1 / 2, -18);
+			btn2.SetPosition(total / 2 - w2 / 2, -18);
+		}
+		else
+			btn1.SetPosition(0, -18);
+	}
+
 	promptWindow.Append(boxMissing ? &plainBox : &dialogBoxImg);
+	promptWindow.Append(&msgIcon);
 	promptWindow.Append(&titleTxt);
 	promptWindow.Append(&msgTxt);
 	promptWindow.Append(&btn1);
@@ -141,9 +230,35 @@ WindowPrompt(const char *title, wchar_t *msg, const char *btn1Label, const char 
 	mainWindow->Append(&promptWindow);
 	ResumeGui();
 
+	promptBtn[0] = &btn1;
+	promptBtn[1] = btn2Label ? &btn2 : NULL;
+	u64 promptFrom = gettime();
+	int secsShown = promptSecs;
 	while(choice == -1)
 	{
 		usleep(THREAD_SLEEP);
+		SIM_FRAME(); // the simulator draws the screen here (nothing on the Wii)
+
+		if(promptSecs > 0)
+		{
+			int left = promptSecs - (int)(diff_msec(promptFrom, gettime()) / 1000);
+			if(left <= 0)
+			{
+				printf("gui: message answered by itself after %d s\n", promptSecs);
+				choice = 0; // no answer: the second button (go back)
+				break;
+			}
+			if(left != secsShown)
+			{
+				secsShown = left;
+				char line[400], count[100];
+				snprintf(count, sizeof(count), promptCount, left);
+				snprintf(line, sizeof(line), "%s\n\n%s", promptBase, count);
+				wchar_t *w = charToWideChar(line);
+				msgTxt.SetWText(w);
+				delete[] w;
+			}
+		}
 
 		if(btn1.GetState() == STATE_CLICKED || userInput[0].pad.btns_d == PAD_BUTTON_A ||
 				userInput[0].cpad.data.down == CTR_BUTTON_A)
@@ -157,6 +272,7 @@ WindowPrompt(const char *title, wchar_t *msg, const char *btn1Label, const char 
 			choice = 0;
 	}
 
+	promptBtn[0] = promptBtn[1] = NULL;
 	promptWindow.SetEffect(EFFECT_FADE, -50);
 	while(promptWindow.GetEffect() > 0 && !guiShutdown) usleep(THREAD_SLEEP);
 	SuspendGui();
@@ -187,6 +303,27 @@ int WindowPrompt(const char *title, const char *msg, const char *btn1Label, cons
 	return res;
 }
 
+// a question that answers itself after secs seconds (the test of the 576p:
+// a TV that cannot show it leaves the screen black, no button can be seen).
+// countdown: the line under the text, "%d" for the seconds. 1: the first
+// button, 0: the second, or nobody answered
+int WindowPromptTimed(const char *title, const char *msg, const char *btn1Label,
+	const char *btn2Label, int secs, const char *countdown)
+{
+	char line[400], count[100];
+	snprintf(count, sizeof(count), countdown, secs);
+	snprintf(line, sizeof(line), "%s\n\n%s", msg, count);
+	promptSecs = secs;
+	promptBase = msg;
+	promptCount = countdown;
+	wchar_t *w = charToWideChar(line);
+	int res = WindowPrompt(title, w, btn1Label, btn2Label);
+	delete[] w;
+	promptSecs = 0;
+	promptBase = promptCount = NULL;
+	return res;
+}
+
 /****************************************************************************
  * ProgressWindow
  *
@@ -214,7 +351,9 @@ static volatile int loadingStage = 0; // 0 nothing yet, 1 connecting, 2 connecte
 static volatile u32 loadingBytes = 0;
 static u64 loadingSince = 0;
 // what B stops (fix207): 0 nothing, 1 our web requests (the check of a web
-// address, menu_browse.cpp), 2 the player opening a file (LoadNewFile).
+// address, menu_browse.cpp), 2 the player opening a file (LoadNewFile),
+// 3 the reading of a network folder (ShowNetWait, fix299), 4 the start of
+// the network (InitializeNetwork, fix311).
 // The progress thread reads B: the main thread is busy in both cases
 static volatile int loadingCancelPhase = 0;
 static volatile bool loadingCancelled = false;
@@ -241,7 +380,12 @@ static void LoadingStatusReset()
 	IRQ_Restore(level);
 }
 
-void SetLoadingCancelable(int phase) { loadingCancelPhase = phase; }
+void SetLoadingCancelable(int phase)
+{
+	if(phase != 0)
+		loadingCancelled = false; // a window kept on screen: a B pressed before does not count
+	loadingCancelPhase = phase;
+}
 bool LoadingCancelled() { return loadingCancelled; }
 
 // B pressed while the window is up: stop what can be stopped now
@@ -252,6 +396,10 @@ static void LoadingCancelNow()
 	loadingCancelled = true;
 	if(loadingCancelPhase == 1)
 		http_cancel = true; // tcp_connect / tcp_readln give up (utils/http.cpp)
+	else if(loadingCancelPhase == 3)
+		NetCancel_Request(); // the DLNA / FTP waits of that thread give up (devices/netcancel.c)
+	else if(loadingCancelPhase == 4)
+		CancelNetworkInit(); // InitializeNetwork stops waiting (fix311)
 	else
 		Player_CancelOpening(); // nothing if the player already handed back control
 	printf("gui: loading cancelled with B (phase %d)\n", loadingCancelPhase);
@@ -297,79 +445,106 @@ static void LoadingStatusTexts(char *status, int slen, char *hint, int hlen)
 static void
 ProgressWindow(char *title, char *msg)
 {
-	GuiWindow promptWindow(556,244);
+	// the drafts (tema-Messaggio, "Connection lost / Waiting for it to come
+	// back / Cancel"): as the messages, 500 wide; the icon, the title (24),
+	// the text (18, lighter); the throbber or the bar under it; the button
+	bool showStatus = (showProgress == 2 && !progressCancelCallback);
+	int boxH = showStatus ? 268 : 236;
+	GuiWindow promptWindow(500, boxH);
 	promptWindow.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	promptWindow.SetPosition(0, -10);
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
+	promptWindow.SetPosition(0, 8);
 
-	GuiImage dialogBoxImg(dialogBoxData); // shared, decoded once (fix244)
-	dialogBoxImg.SetAlpha(220);
-	
-	int baroffset = 556/2 - progressEmpty->GetWidth()/2;
+	LookBox dialogBoxImg(500, boxH, look.popup, 14); // drawn, new look (docs/LOOK.md)
+	dialogBoxImg.SetRing(look.popupLine, 3);
+	dialogBoxImg.SetAlpha(245); // nearly opaque, the list behind does not show through the text
+
+	// the icon after the kind of wait (MessageIconFor: the network...)
+	wchar_t wmsg[256];
+	{
+		char both[300];
+		snprintf(both, sizeof(both), "%s %s", msg ? msg : "", progressMsg);
+		int n = mbstowcs(wmsg, both, 255);
+		wmsg[n > 0 ? n : 0] = 0;
+	}
+	GuiImageData msgIconData(MessageIconFor(title, wmsg));
+	GuiImage msgIcon(&msgIconData);
+	msgIcon.SetTint(look.accent);
+	msgIcon.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+	msgIcon.SetPosition(0, 17);
+
+	int bar = 160; // the middle of the throbber or of the bar
+	int baroffset = 500/2 - progressEmpty->GetWidth()/2;
 
 	GuiImage progressEmptyImg(progressEmpty);
 	progressEmptyImg.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-	progressEmptyImg.SetPosition(baroffset, 40);
-	
+	progressEmptyImg.SetPosition(baroffset, bar - boxH / 2);
+
 	GuiImage progressLeftImg(progressLeft);
 	progressLeftImg.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-	progressLeftImg.SetPosition(baroffset, 40);
+	progressLeftImg.SetPosition(baroffset, bar - boxH / 2);
 	progressLeftImg.SetVisible(false);
-	
+
 	GuiImage progressMidImg(progressMid);
 	progressMidImg.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-	progressMidImg.SetPosition(baroffset+8, 40);
+	progressMidImg.SetPosition(baroffset+8, bar - boxH / 2);
 	progressMidImg.SetTile(0);
 
 	GuiImage progressLineImg(progressLine);
 	progressLineImg.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-	progressLineImg.SetPosition(baroffset+8, 40);
+	progressLineImg.SetPosition(baroffset+8, bar - boxH / 2);
 	progressLineImg.SetVisible(false);
 
 	GuiImage progressRightImg(progressRight);
 	progressRightImg.SetAlignment(ALIGN_RIGHT, ALIGN_MIDDLE);
-	progressRightImg.SetPosition(-baroffset, 40);
+	progressRightImg.SetPosition(-baroffset, bar - boxH / 2);
 	progressRightImg.SetVisible(false);
 
+	// a quarter in the accent colour turning on a ring of the track's colour
+	GuiImage throbberRingImg(throbberRing);
+	throbberRingImg.SetTint(look.track);
+	throbberRingImg.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
 	GuiImage throbberImg(throbber);
+	throbberImg.SetTint(look.accent);
 	throbberImg.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	throbberImg.SetPosition(0, 40);
+	throbberImg.SetPosition(0, bar - boxH / 2);
 
-	GuiText titleTxt(title, 28, (GXColor){255, 255, 255, 255});
+	GuiText titleTxt(title, 24, look.text);
 	titleTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	titleTxt.SetPosition(0,18);
-	GuiText msgTxt(msg, 20, (GXColor){255, 255, 255, 255});
+	titleTxt.SetPosition(0, 18 + 46 + 10 - 1);
+	titleTxt.SetMaxWidth(456);
+	GuiText msgTxt(msg, 18, look.text2);
 	msgTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	msgTxt.SetPosition(0, 80);
+	msgTxt.SetPosition(0, 18 + 46 + 10 + 30 + 9);
+	msgTxt.SetMaxWidth(456);
 
-	// the loading status (fix206), only with the throbber and no Cancel button
-	// (fix207, photo: the status line was squeezed under the throbber with
-	// a big gap above it, and the list showed through the box): message,
-	// throbber, status and hint evenly spaced; box nearly opaque
-	GuiText statusTxt(NULL, 18, (GXColor){210, 210, 210, 255});
+	// the loading status (fix206), only with the throbber and no Cancel
+	// button: under the throbber, then the hint
+	GuiText statusTxt(NULL, 17, look.text2);
 	statusTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	statusTxt.SetPosition(0, 164);
-	statusTxt.SetMaxWidth(500);
-	GuiText hintTxt(NULL, 18, (GXColor){255, 255, 255, 255});
+	statusTxt.SetPosition(0, bar + 26);
+	statusTxt.SetMaxWidth(456);
+	GuiText hintTxt(NULL, 17, look.text);
 	hintTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	hintTxt.SetPosition(0, 196);
-	bool showStatus = (showProgress == 2 && !progressCancelCallback);
+	hintTxt.SetPosition(0, bar + 52);
 	if(showStatus)
+		bar = 168;
+	throbberImg.SetPosition(0, bar - boxH / 2);
+	throbberRingImg.SetPosition(0, bar - boxH / 2);
+	statusTxt.SetPosition(0, bar + 26);
+	hintTxt.SetPosition(0, bar + 52);
+
+	GuiText cancelBtnTxt("Cancel", 19, look.text);
+	LookBox cancelBtnImg(LOOK_BTN_W, 40, look.button, 20); cancelBtnImg.SetRing(look.buttonRing, 3); // the drafts: the colour of the chosen row, a light ring
+	LookBox cancelBtnImgOver(LOOK_BTN_W, 40, look.button, 20); cancelBtnImgOver.SetRing(look.text, 3); // pointed at: a white ring
+	GuiButton cancelBtn(LOOK_BTN_W, 40);
 	{
-		dialogBoxImg.SetAlpha(245);
-		msgTxt.SetPosition(0, 64);
-		throbberImg.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-		throbberImg.SetPosition(0, 104); // 104-152
+		int cw = cancelBtnTxt.GetTextWidth() + 52;
+		if(cw < 100) cw = 100;
+		cancelBtn.SetSize(cw, 40); cancelBtnImg.SetSize(cw, 40); cancelBtnImgOver.SetSize(cw, 40);
 	}
 
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-
 	cancelBtn.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-	cancelBtn.SetPosition(0, -20);
+	cancelBtn.SetPosition(0, -18);
 	cancelBtn.SetLabel(&cancelBtnTxt);
 	cancelBtn.SetImage(&cancelBtnImg);
 	cancelBtn.SetImageOver(&cancelBtnImgOver);
@@ -377,15 +552,18 @@ ProgressWindow(char *title, char *msg)
 	cancelBtn.SetSelectable(false);
 	cancelBtn.SetEffectGrow();
 	cancelBtn.SetUpdateCallback(progressCancelCallback);
-	
+
 	promptWindow.Append(&dialogBoxImg);
+	promptWindow.Append(&msgIcon);
 	promptWindow.Append(&titleTxt);
 	promptWindow.Append(&msgTxt);
-	
+
+	bool showThrobber = true;
 	if(progressCancelCallback)
 	{
-		msgTxt.SetPosition(0, 60);
-		throbberImg.SetPosition(0, 10);
+		// the drafts: the text and the button (no throbber: the button
+		// takes its place)
+		showThrobber = false;
 		promptWindow.Append(&cancelBtn);
 	}
 
@@ -397,8 +575,9 @@ ProgressWindow(char *title, char *msg)
 		promptWindow.Append(&progressLineImg);
 		promptWindow.Append(&progressRightImg);
 	}
-	else
+	else if(showThrobber)
 	{
+		promptWindow.Append(&throbberRingImg);
 		promptWindow.Append(&throbberImg);
 	}
 
@@ -407,7 +586,7 @@ ProgressWindow(char *title, char *msg)
 		promptWindow.Append(&statusTxt);
 		promptWindow.Append(&hintTxt);
 	}
-	
+
 	// wait to see if progress flag changes soon
 	progsleep = 400000;
 
@@ -430,6 +609,7 @@ ProgressWindow(char *title, char *msg)
 	msgTxt.ResetText();
 	cancelBtnTxt.ResetText();
 
+	printf("gui: wait window shown (%s)\n", progressMsg); // the tests count them (fix311)
 	SuspendGui();
 	int oldState = mainWindow->GetState();
 	bool isDisabled = mainWindow->Find(disabled);
@@ -449,6 +629,7 @@ ProgressWindow(char *title, char *msg)
 	while(showProgress && progressThreadHalt == 0)
 	{
 		progsleep = 20000;
+		SIM_FRAME(); // the simulator draws the screen here (nothing on the Wii)
 
 		while(progsleep > 0)
 		{
@@ -474,7 +655,7 @@ ProgressWindow(char *title, char *msg)
 				tile = (maxtile+2)*(done-0.02);
 				if(tile > maxtile) tile = maxtile;
 				progressMidImg.SetTile(tile);
-				progressLineImg.SetPosition(baroffset+8 + tile*4, 40);
+				progressLineImg.SetPosition(baroffset+8 + tile*4, bar - boxH / 2);
 				progressLineImg.SetVisible(true);
 			}
 			
@@ -501,6 +682,11 @@ ProgressWindow(char *title, char *msg)
 					LoadingCancelNow();
 				bWasDown = bDown;
 			}
+			if(progressMsgChanged)
+			{
+				progressMsgChanged = false;
+				msgTxt.SetText(progressMsg); // already translated by ShowAction
+			}
 			if(showStatus && count % 10 == 0)
 			{
 				char status[200], hint[100];
@@ -519,6 +705,11 @@ ProgressWindow(char *title, char *msg)
 	mainWindow->SetState(oldState);
 	ResumeGui();
 }
+
+#ifdef WIIMC_SIM
+// the simulator draws the wait window (tools/sim, bozza-attesa)
+void SimProgressWindow(char *title, char *msg) { ProgressWindow(title, msg); }
+#endif
 
 void *ProgressThread (void *arg)
 {
@@ -542,8 +733,47 @@ void *ProgressThread (void *arg)
  * finish. Prevents multiple progress window events from interfering /
  * overriding each other.
  ***************************************************************************/
+/****************************************************************************
+ * Action sessions (fix311)
+ *
+ * Opening a network folder used to show a window for every step: "Initializing
+ * network...", "Connecting to network share...", "Loading...", each closed
+ * and the next opened, with the list enabled again for a moment in between
+ * (a row the pointer was on could then be taken: fix308). Inside a session
+ * (ActionSessionBegin/End, around BrowserChangeFolder) there is one window:
+ * a new step only changes its text, CancelAction() leaves it up, and it
+ * closes when the session ends. A prompt (an error, Retry) closes it first.
+ * Main thread only.
+ ***************************************************************************/
+void ActionSessionBegin()
+{
+	actionSession++;
+}
+
+void ActionSessionEnd()
+{
+	if(actionSession > 0 && --actionSession == 0)
+		CloseActionWindow();
+}
+
+// the window of ShowAction is up (or about to be)
+static bool ActionWindowUp()
+{
+	return showProgress == 2 && progressThreadHalt == 0;
+}
+
 void
 CancelAction()
+{
+	if(actionSession > 0 && ActionWindowUp() && !progressCancelCallback)
+	{
+		SetLoadingCancelable(0); // the step is over: B stops nothing now
+		return; // stays up for the next step; closed by ActionSessionEnd
+	}
+	CloseActionWindow();
+}
+
+static void CloseActionWindow()
 {
 	progressThreadHalt = 1;
 	showProgress = 0;
@@ -607,8 +837,18 @@ ShowAction (const char *msg, UpdateCallback cancelCallback)
 	if(progressthread == LWP_THREAD_NULL || guiShutdown)
 		return;
 
+	// a session with its window up: the new step only changes the text
+	if(actionSession > 0 && ActionWindowUp() && !cancelCallback && !progressCancelCallback)
+	{
+		snprintf(progressMsg, 200, "%s", gettext(msg));
+		LoadingStatusReset();
+		progressMsgChanged = true;
+		printf("gui: wait window now says %s\n", msg);
+		return;
+	}
+
 	if(showProgress != 2)
-		CancelAction(); // wait for previous progress window to finish
+		CloseActionWindow(); // wait for previous progress window to finish
 
 	// Reduce the loop times for ADX/BRSTM/etc to 0 so that other files load freely
 	Player_SetSpecialLoops(0);
@@ -630,6 +870,85 @@ void
 ShowAction (const char *msg)
 {
 	ShowAction (msg, NULL);
+}
+
+/****************************************************************************
+ * WaitWindowPush / WaitWindowPop: the one way a wait uses the "Please wait"
+ * window (18/11 "pezza" 8: before, ShowNetWait and ActionTextPush were two
+ * look-alike mechanisms). Used by the messages manager (MessageWaitBegin,
+ * docs/ERRORS.md), which owns the texts.
+ *
+ * WAIT_SAY  (a wait inside another: the network starting while "Saving..."
+ *           is up): the window up says msg for a while, then its own text
+ *           again; with no window up, one opens and closes afterwards.
+ * WAIT_KEEP (the reading of a network folder, fix299): a window already up
+ *           keeps its text ("Searching for media servers..." stays); with no
+ *           window up - or in a session whose window has no Cancel of its
+ *           own, which then says msg (fix311) - msg is shown.
+ ***************************************************************************/
+
+void WaitWindowPush(WaitWindow *w, const char *msg, WaitWindowMode mode)
+{
+	w->how = WAIT_DID_NOTHING;
+	if(mode == WAIT_KEEP)
+	{
+		if(showProgress != 2 || (actionSession > 0 && !progressCancelCallback))
+		{
+			ShowAction(msg);
+			w->how = WAIT_DID_OPEN;
+		}
+		return;
+	}
+	if(showProgress == 2 && progressThreadHalt == 0)
+	{
+		snprintf(w->saved, sizeof(w->saved), "%s", progressMsg);
+		snprintf(progressMsg, 200, "%s", gettext(msg));
+		progressMsgChanged = true;
+		printf("gui: wait window now says %s\n", msg);
+		w->how = WAIT_DID_SAY;
+	}
+	else
+	{
+		ShowAction(msg);
+		w->how = WAIT_DID_OPEN;
+	}
+}
+
+void WaitWindowPop(WaitWindow *w)
+{
+	if(w->how == WAIT_DID_SAY && showProgress == 2)
+	{
+		snprintf(progressMsg, 200, "%s", w->saved);
+		progressMsgChanged = true;
+	}
+	else if(w->how == WAIT_DID_OPEN)
+		CancelAction();
+	w->how = WAIT_DID_NOTHING;
+}
+
+/****************************************************************************
+ * ShowNetWait / EndNetWait (fix299)
+ *
+ * Around a read of a network folder (opendir on dlna:, ftp, smb), in the
+ * thread that reads it. B sets a request that only that thread's DLNA and
+ * FTP waits see (devices/netcancel.c); SMB stops at its own 10 s timeout.
+ * The window appears only if the read lasts more than 0.4 s (ProgressWindow).
+ * Its text: the messages manager's (MSG_WAIT_NET_FOLDER, "Loading...")
+ ***************************************************************************/
+void ShowNetWait()
+{
+	MessageWaitBegin(MSG_WAIT_NET_FOLDER);
+	SetLoadingCancelable(3);
+	NetCancel_Begin();
+}
+
+bool EndNetWait()
+{
+	SetLoadingCancelable(0);
+	bool cancelled = LoadingCancelled();
+	NetCancel_End();
+	MessageWaitEnd(MSG_WAIT_NET_FOLDER);
+	return cancelled;
 }
 
 /****************************************************************************
@@ -666,7 +985,7 @@ void ShowNotice(const char *msg)
 {
 	HideNotice(); // one at a time: the newest wins
 
-	noticeTxt = new GuiText(msg, 20, (GXColor){255, 255, 255, 255}); // translated by GuiText
+	noticeTxt = new GuiText(msg, 20, look.text); // translated by GuiText
 	noticeTxt->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
 	int w = noticeTxt->GetTextWidth() + 40;
 	if(w > screenwidth - 80)
@@ -768,20 +1087,19 @@ SettingWindow(const char *title, GuiWindow *w)
 
 	GuiWindow promptWindow(556,244);
 	promptWindow.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
 
-	GuiImage dialogBoxImg(dialogBoxData); // shared, decoded once (fix244)
-	dialogBoxImg.SetAlpha(220);
+	LookBox dialogBoxImg(556, 244, look.popup, 16); // drawn, new look (docs/LOOK.md)
+	dialogBoxImg.SetRing(look.popupLine, LOOK_RING);
+	dialogBoxImg.SetAlpha(245); // new look: nearly opaque, the list behind does not show through the text
 
-	GuiText titleTxt(title, 28, (GXColor){255, 255, 255, 255});
+	GuiText titleTxt(title, 28, look.text);
 	titleTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
 	titleTxt.SetPosition(0,18);
 
-	GuiText okBtnTxt("OK", 20, (GXColor){255, 255, 255, 255});
-	GuiImage okBtnImg(&btnOutline);
-	GuiImage okBtnImgOver(&btnOutlineOver);
-	GuiButton okBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText okBtnTxt("OK", 20, look.text);
+	LookBox okBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); okBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox okBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); okBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton okBtn(LOOK_BTN_W, LOOK_BTN_H);
 
 	okBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
 	okBtn.SetPosition(20, -25);
@@ -793,10 +1111,10 @@ SettingWindow(const char *title, GuiWindow *w)
 	okBtn.SetSelectable(false);
 	okBtn.SetEffectGrow();
 
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText cancelBtnTxt("Cancel", 20, look.text);
+	LookBox cancelBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); cancelBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox cancelBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); cancelBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton cancelBtn(LOOK_BTN_W, LOOK_BTN_H);
 	cancelBtn.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
 	cancelBtn.SetPosition(-20, -25);
 	cancelBtn.SetLabel(&cancelBtnTxt);
@@ -821,6 +1139,7 @@ SettingWindow(const char *title, GuiWindow *w)
 	while(save == -1)
 	{
 		usleep(THREAD_SLEEP);
+		SIM_FRAME(); // the simulator: the window drawn (win-zoom, win-pos)
 
 		if(okBtn.GetState() == STATE_CLICKED)
 			save = 1;

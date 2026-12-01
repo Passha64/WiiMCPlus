@@ -1,0 +1,17 @@
+descrizione DLNA: trova il server di prova, ne apre le cartelle e fa partire un brano
+durata 240
+server dlna
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 40000 dlna: server "Prove WiiMC"
+aspetta 4000
+puntatore-via
+foto server
+premi A
+aspetta 5000
+foto cartelle
+fine
+atteso dlna: server "Prove WiiMC"

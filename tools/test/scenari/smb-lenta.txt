@@ -1,0 +1,21 @@
+descrizione Rete persa e server SMB lento (ogni risposta 1,5 s): una sola finestra di attesa dall'A alla lista, che cambia testo (rete, collegamento, caricamento) (fix311)
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+host lenta smb 1500
+rete-persa
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 3000
+foto attesa
+aspetta-log 90000 browser: smb1:/
+aspetta 3000
+foto cartelle
+host lenta smb 0
+fine
+atteso network: the Wii has no IP any more
+atteso gui: wait window now says Loading...
+massimo 1 gui: wait window shown

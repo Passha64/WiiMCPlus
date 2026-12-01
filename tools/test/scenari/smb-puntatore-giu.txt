@@ -1,0 +1,17 @@
+descrizione A su Samba e il puntatore scende subito sulla riga FTP sotto: deve aprirsi solo Samba (fix308)
+durata 180
+server smb ftp
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# sorgenti: 1 SD, 2 SMB, 3 FTP, 4 DLNA (righe a y = 136, 168, 200, 232; sopra, la riga del percorso)
+punta-riga 1
+aspetta 500
+premi A
+# mentre si collega il puntatore scivola sulla riga FTP
+punta-riga 2
+aspetta-log 60000 connected to
+aspetta 8000
+foto cartelle
+fine
+atteso connected to \\
+vietato ftp: connecting

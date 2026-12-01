@@ -13,7 +13,7 @@
 #include "player_events.h" // what MPlayer calls in WiiMC
 
 #define APPNAME			"WiiMC+"
-#define APPVERSION		"1.0.0"
+#define APPVERSION		"1.1.2"
 #define APPFOLDER		"wiimcplus"
 
 // HTTP User-Agent ("WiiMC/3.1.0 (IOSxx)"). It is kept as the one of WiiMC 3.1.0
@@ -63,6 +63,7 @@ extern "C" {
 int mplayer_main(); // in mplayer.c
 
 void wiiLoadFile(char *filename, char *partitionlabel);
+void wiiSetExtraSub(const char *url, const char *name); // fix501: DLNA subtitles
 void wiiGotoGui();
 void wiiDash();
 void wiiElse();
@@ -79,10 +80,18 @@ void wiiRewind();
 void wiiSync();
 void wiiSkipFile(); // end the current file as if finished (next/previous video)
 double wiiGetTimeLength();
+double wiiGetDownloadedEnd(); // seconds a file the server cannot seek can reach, -1: all (mplayer.c)
+int wiiStreamHasEnd();        // a web file in a container with an end, its length known or not (mplayer.c)
 double wiiGetTimePos();
 void wiiGetTimeDisplay(char *buf);
 void wiiGetDroppedFrames(char *buf);
 void wiiGetMemory(char *buf);
+int wiiGetAudioTrack(int *count, char *lang, int len); // the track's place (0..), -1: none
+void wiiGetSubText(char *buf, int len);
+// the tracks of a kind (0 audio, 1 subtitles), their names (a language code
+// or a file name) and the one in use; a track chosen (player_tracks.cpp)
+int wiiListTracks(int kind, char names[][48], int *isLang, int max, int *cur);
+void wiiSelectTrack(int kind, int index);
 void wiiGetCacheDebug(char *buf, int len);
 void wiiGetNetDebug(char *buf, int len);
 void wiiGetFPS(char *buf);
@@ -97,6 +106,7 @@ void wiiUpdatePointer(int x, int y);
 bool wiiPlayingDVD();
 bool wiiInDVDMenu();
 void wiiSetCacheFill(int fill);
+void wiiSetReserves(int video, int online, int radio); // seconds (docs/NETWORK.md)
 void wiiSetVolNorm();
 void wiiSetVolNorm0();
 void wiiSetVolNorm1();
@@ -110,6 +120,7 @@ void SetDfOff();
 void wiiSet576p();
 void Set576p();
 void Set576pOff();
+void Video576pApply(bool on); // During Videos Only (force576p 2): playback.cpp
 void wiiSetVIscale();
 void SetVIscale();
 void SetVIscaleback();
@@ -160,4 +171,7 @@ void HeapLogBadFrees(void); // diagnostics: refused free() calls and static memo
 }
 
 void PlayVideoNext(const char *file, const char *display); // next/previous video button (playback.cpp)
+// files the player went on to by itself (next/previous button, auto-play):
+// the video bar compares it to prepare itself for the new one (playback.cpp)
+unsigned PlayerFilesLoaded();
 #endif

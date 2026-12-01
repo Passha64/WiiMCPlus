@@ -1,0 +1,72 @@
+descrizione Schermo > Deflicker cambiato tre volte, Double Strike due volte, Area visibile aperta e annullata (utente 01/12: dopo la calibrazione, premendo Deflicker lo schermo si congela); poi il menu deve rispondere ancora
+durata 150
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+impostazione videoDf 1
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 3
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 600
+foto prima
+premi A
+aspetta 1500
+foto spento
+premi A
+aspetta 1500
+foto acceso
+premi A
+aspetta 1500
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 600
+premi A
+aspetta 2000
+foto double-strike
+premi A
+aspetta 2000
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 600
+foto riga-area
+premi A
+aspetta 2500
+foto area-visibile
+premi DESTRA 1200
+aspetta 800
+foto area-allargata
+premi B
+aspetta 2500
+foto dopo-area
+premi B
+aspetta 2500
+foto dopo
+segna fine-prova
+fine
+atteso screen area: Visible Area cancelled

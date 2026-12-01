@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chiaro caldo: carta color crema, terracotta -->
+<theme name="Carta" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#f2ede4" bar="#ffffff" barLine="#e0794f"
+    row="#ffffff" rowAlt="#f8f5ef" selection="#f6d5c2" selectionRing="#a34724"
+    text="#241c16" text2="#4a3d33" accent="#a34724" panel="#e3dbcf"
+    track="#d3c8b9" fill="#a34724" logo1="#d8283a" logo2="#c98a00"
+    bottomBar="#c2603a" />
+</theme>

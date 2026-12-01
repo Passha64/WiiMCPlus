@@ -849,7 +849,7 @@ static int mov_read_moov(MOVContext *c, AVIOContext *pb, MOVAtom atom)
 
 static int mov_read_moof(MOVContext *c, AVIOContext *pb, MOVAtom atom)
 {
-    c->fragment.moof_offset = avio_tell(pb) - 8;
+    c->fragment.moof_offset = c->fragment.implicit_offset = avio_tell(pb) - 8;
     av_dlog(c->fc, "moof offset %"PRIx64"\n", c->fragment.moof_offset);
     return mov_read_default(c, pb, atom);
 }
@@ -2414,8 +2414,18 @@ static int mov_read_tfhd(MOVContext *c, AVIOContext *pb, MOVAtom atom)
         return AVERROR_INVALIDDATA;
     }
 
-    frag->base_data_offset = flags & MOV_TFHD_BASE_DATA_OFFSET ?
-                             avio_rb64(pb) : frag->moof_offset;
+    /* WiiMC+ (as later FFmpeg): "default-base-is-moof" (ISO BMFF iso5,
+     * fragmented MP4 made by today's ffmpeg: a RiiTube video, user 28/11)
+     * counts every track fragment from its moof; without it the second
+     * one starts where the first one's data end. Before, the second was
+     * always counted from there: the audio read inside the video data
+     * ("52 channels", the memory gone in a second) */
+    if (flags & MOV_TFHD_BASE_DATA_OFFSET)
+        frag->base_data_offset = avio_rb64(pb);
+    else if (flags & MOV_TFHD_DEFAULT_BASE_IS_MOOF)
+        frag->base_data_offset = frag->moof_offset;
+    else
+        frag->base_data_offset = frag->implicit_offset;
     frag->stsd_id  = flags & MOV_TFHD_STSD_ID ? avio_rb32(pb) : trex->stsd_id;
 
     frag->duration = flags & MOV_TFHD_DEFAULT_DURATION ?
@@ -2549,8 +2559,26 @@ static int mov_read_trun(MOVContext *c, AVIOContext *pb, MOVAtom atom)
         offset += sample_size;
         sc->data_size += sample_size;
     }
-    frag->moof_offset = offset;
-    st->duration = sc->track_end = dts + sc->time_offset;
+    frag->implicit_offset = offset;
+    sc->track_end = dts + sc->time_offset;
+    /* WiiMC+: the length of a fragmented file. Seekable (a file, SMB,
+     * DLNA, HTTP with ranges): the header reads every fragment, the end of
+     * the last one is the length. Read as it comes (RiiTube: no length, no
+     * ranges) only the fragments read so far are known: the length stays
+     * the one told by mehd, or unknown, never the end of the first
+     * fragment (user 28/11: a film "5 seconds long", the bar out of the
+     * screen; his choice: unknown, shown as a live channel) */
+    if (pb->seekable)
+        st->duration = sc->track_end;
+    return 0;
+}
+
+/* WiiMC+: mehd, the length of the whole fragmented movie (movie time scale) */
+static int mov_read_mehd(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+{
+    int version = avio_r8(pb);
+    avio_rb24(pb); /* flags */
+    c->fragment_duration = version == 1 ? avio_rb64(pb) : avio_rb32(pb);
     return 0;
 }
 
@@ -2724,6 +2752,7 @@ static const MOVParseTableEntry mov_default_parse_table[] = {
 { MKTAG('t','r','e','f'), mov_read_default },
 { MKTAG('c','h','a','p'), mov_read_chap },
 { MKTAG('t','r','e','x'), mov_read_trex },
+{ MKTAG('m','e','h','d'), mov_read_mehd }, /* WiiMC+: length of a fragmented movie */
 { MKTAG('t','r','u','n'), mov_read_trun },
 { MKTAG('u','d','t','a'), mov_read_default },
 { MKTAG('w','a','v','e'), mov_read_wave },
@@ -2976,9 +3005,19 @@ static int mov_read_header(AVFormatContext *s)
         for (i = 0; i < s->nb_streams; i++) {
             AVStream *st = s->streams[i];
             MOVStreamContext *sc = st->priv_data;
-            if (st->duration)
+            /* WiiMC+: read as it comes, the length is mehd's or unknown
+             * (see mov_read_trun) */
+            if (!pb->seekable)
+                st->duration = mov->fragment_duration > 0 && mov->time_scale > 0 ?
+                    av_rescale(mov->fragment_duration, sc->time_scale, mov->time_scale) :
+                    AV_NOPTS_VALUE; /* not 0: with 0 the length came out as the gap
+                                       between the first audio and video times */
+            if (st->duration > 0)
                 st->codec->bit_rate = sc->data_size * 8 * sc->time_scale / st->duration;
         }
+        if (!pb->seekable)
+            av_log(s, AV_LOG_INFO, "mov: fragmented, read as it comes: length %s\n",
+                   mov->fragment_duration > 0 ? "told by mehd" : "unknown");
     }
 
     return 0;

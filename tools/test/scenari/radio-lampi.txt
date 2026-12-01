@@ -1,0 +1,30 @@
+descrizione Schermata radio di Media online ferma per due minuti, telecomando spento, titoli e copertina che cambiano: ogni fotogramma registrato per cercare lampi di un fotogramma (icone che spariscono, righe); nessun avviso "gx:" nel log
+durata 240
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+impostazione screensaverDelay 3600
+aspetta 20000
+punta-area online
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 5000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+telecomando-spento
+aspetta 3000
+registra 120 radio-ferma
+aspetta 121000
+foto fine
+vietato gx:
+fine

@@ -1,0 +1,53 @@
+descrizione Impostazioni > Rete con una condivisione SMB e un sito FTP: scorrendo giù e su, la riga senza icona ("Ricorda le cartelle DLNA") non deve tenere l'icona della riga che prima stava lì (utente 28/11, video IMG_7596; tutti i temi)
+durata 120
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 10
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 1000
+foto rete
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 800
+foto giu
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 800
+foto su
+fine
+vietato must be

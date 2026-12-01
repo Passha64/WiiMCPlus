@@ -1,0 +1,32 @@
+descrizione Aprendo una cartella col puntatore (utente 25/11) la selezione e' subito la riga sotto il puntatore, senza passare dalla prima; con le frecce resta la prima
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-doppie.m3u lists/Doppie.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# Mie liste: .., Anime and game radio, Doppie: aperta col puntatore sulla terza riga
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 5000 browser: the row under the pointer chosen: 2
+aspetta 1500
+foto aperta-col-puntatore
+premi B
+aspetta 2500
+premi SU
+aspetta 400
+premi GIU
+aspetta 400
+premi A
+aspetta 2500
+foto aperta-con-le-frecce
+fine
+atteso browser: the row under the pointer chosen: 2

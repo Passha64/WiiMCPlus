@@ -16,6 +16,10 @@
  * Paths are names, the server works with object IDs: every listed folder is
  * kept in a tree (name -> ID) so a path can be found again.
  ***************************************************************************/
+extern bool WaitForNetwork(int maxSec); // networkop.cpp (fix313)
+extern void NetConnectResult(int result); // networkop.cpp (fix315)
+extern bool NetRestartIfStuck(void);
+extern int DLNAFolderMemoryOn(void); // networkop.cpp (fix322)
 #include <gccore.h>
 #include <ogc/machine/processor.h>
 #include <network.h>
@@ -35,6 +39,10 @@
 #include <mxml.h>
 
 #include "dlna.h"
+#include "testmode.h"
+#include "netcancel.h" // B while a folder is being read (fix299)
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "../main/appfiles.h" // AppFilePath
 
 #ifndef NAME_MAX
 #define NAME_MAX 255
@@ -49,6 +57,7 @@
 #define DLNA_SEARCH_MS     3000         // how long to wait for SSDP answers
 #define DLNA_CONNECT_MS    4000
 #define DLNA_IDLE_MS       8000         // no data from the server for this long: give up
+#define DLNA_RECHECK_MS    120000       // Folder Memory: the folder shown is read again this often
 
 typedef struct dlna_server
 {
@@ -62,6 +71,8 @@ typedef struct dlna_node
 	char *name;                    // unique in its folder; files with extension
 	char *id;                      // object ID
 	char *url;                     // files: http address
+	char *sub_url;                 // videos: subtitles the server gives with it (http), or NULL
+	char sub_ext[6];               // their kind: srt, vtt, ass, ssa, smi
 	bool dir;
 	bool listed;                   // children are known
 	bool owns_srv;                 // server node: frees srv
@@ -99,8 +110,9 @@ typedef struct
 	bool open;
 } dlna_file;
 
-static dlna_node root = { (char *)"", (char *)"", NULL, true, false, false, 0, 0, 0, NULL, NULL, NULL };
+static dlna_node root = { .name = (char *)"", .id = (char *)"", .dir = true };
 static mutex_t dlna_lock = LWP_MUTEX_NULL;
+static mutex_t browse_lock = LWP_MUTEX_NULL; // one Browse at a time: menu and background (fix322)
 static bool mounted = false;
 static devoptab_t dlna_devoptab;
 
@@ -108,7 +120,6 @@ static devoptab_t dlna_devoptab;
  * diagnostics: with the debug setting on, every listing the server sends is
  * written to dlna_log.txt in the app folder (what came, what was kept)
  ***************************************************************************/
-extern char appPath[];
 extern int WiiDebugLevel(void);
 extern int HeapCheck(const char *phase);
 static FILE *dlog = NULL;
@@ -117,9 +128,8 @@ static void dlog_open(const char *what)
 {
 	char path[1100];
 	struct stat st;
-	if(WiiDebugLevel() < 1 || !appPath[0])
+	if(WiiDebugLevel() < 1 || !AppFilePath(APPFILE_DLNA_LOG, path, sizeof(path)))
 		return;
-	snprintf(path, sizeof(path), "%s/dlna_log.txt", appPath);
 	dlog = fopen(path, (stat(path, &st) != 0 || st.st_size > 512*1024) ? "wb" : "ab");
 	if(dlog)
 		fprintf(dlog, "\r\n===== %s =====\r\n", what);
@@ -158,6 +168,12 @@ static void trim(char *s)
 	if(p != s) memmove(s, p, strlen(p) + 1);
 	n = strlen(s);
 	while(n > 0 && isspace((unsigned char)s[n-1])) s[--n] = 0;
+}
+
+static const char *skip_ws(const char *s)
+{
+	while(*s && isspace((unsigned char)*s)) s++;
+	return s;
 }
 
 // local part of an XML name ("dc:title" -> "title")
@@ -348,7 +364,41 @@ static u32 resolve_host(const char *host)
 	return 0;
 }
 
+static s32 tcp_connect_once(const char *host, int port);
+
+// a request to the server: when the connection fails because the Wii lost
+// its network (it happens after seeking in a video over SMB), wait for the
+// network to start again and try once more, as the SMB and FTP devices do
+// (fix314: "the server did not answer" while the network was down)
 static s32 tcp_connect(const char *host, int port)
+{
+	// test build: "rete-persa-dispositivo" / "rete-bloccata" make this
+	// connection fail as with no network / with a stuck network
+	s32 s;
+	if(TestModeDeviceNetworkDown())
+		s = -1;
+	else if(TestModeDeviceStuck())
+	{
+		NetConnectResult(-1);
+		s = -1;
+	}
+	else
+		s = tcp_connect_once(host, port);
+	if(s >= 0 || NetCancel_Now())
+		return s;
+	if(net_gethostip() == 0 || TestModeNoIP())
+	{
+		printf("dlna: connect failed, the Wii has no network: waiting for it\n");
+		if(!WaitForNetwork(15))
+			return -1;
+	}
+	else if(!NetRestartIfStuck()) // nothing answers any more: network again (fix315)
+		return s;
+	printf("dlna: connect failed, trying once more\n");
+	return tcp_connect_once(host, port);
+}
+
+static s32 tcp_connect_once(const char *host, int port)
 {
 	struct sockaddr_in sa;
 	s32 s, ret, flags;
@@ -369,6 +419,7 @@ static s32 tcp_connect(const char *host, int port)
 	if(flags >= 0) net_fcntl(s, F_SETFL, flags | 4); // IOS non-blocking
 
 	memset(&sa, 0, sizeof(sa));
+	sa.sin_len = sizeof(sa);
 	sa.sin_family = AF_INET;
 	sa.sin_port = htons(port);
 	sa.sin_addr.s_addr = ip;
@@ -378,10 +429,15 @@ static s32 tcp_connect(const char *host, int port)
 	{
 		ret = net_connect(s, (struct sockaddr *)&sa, sizeof(sa));
 		if(ret == -EISCONN || ret == 0)
+		{
+			NetConnectResult(1);
 			return s;
+		}
 		usleep(1000);
-	} while(now_ms() - t0 < DLNA_CONNECT_MS && (ret == -EINPROGRESS || ret == -EALREADY || ret == -EAGAIN));
+	} while(now_ms() - t0 < DLNA_CONNECT_MS && !NetCancel_Now() && (ret == -EINPROGRESS || ret == -EALREADY || ret == -EAGAIN));
 
+	if(!NetCancel_Now())
+		NetConnectResult(ret == -ECONNREFUSED ? 0 : -1); // fix315
 	net_close(s);
 	return -1;
 }
@@ -400,7 +456,7 @@ static bool send_all(s32 s, const char *buf, int len)
 			t0 = now_ms();
 			continue;
 		}
-		if(r == -EAGAIN && now_ms() - t0 < DLNA_IDLE_MS)
+		if(r == -EAGAIN && now_ms() - t0 < DLNA_IDLE_MS && !NetCancel_Now())
 		{
 			usleep(1000);
 			continue;
@@ -507,7 +563,7 @@ static char *http_do(const char *url, const char *method, const char *headers,
 		}
 		if(r == 0)
 			break; // server closed: done
-		if(r == -EAGAIN && now_ms() - last < DLNA_IDLE_MS)
+		if(r == -EAGAIN && now_ms() - last < DLNA_IDLE_MS && !NetCancel_Now())
 		{
 			usleep(2000);
 			continue;
@@ -566,11 +622,22 @@ static int ssdp_search(char locs[][DLNA_URL_MAX], int max)
 	u32 one = 1;
 	u32 myip = net_gethostip();
 
-	s = net_socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	// protocol 0 (IPPROTO_IP), as every other socket of WiiMC+: Dolphin refuses
+	// IPPROTO_UDP (-123) and the search was never sent there (fix307)
+	s = net_socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
 	if(s < 0)
+	{
+		printf("dlna: no UDP socket for the search (%d)\n", s);
 		return 0;
+	}
 
+	// IOS wants the address 8 bytes long (sin_len 8, and 8 as its length):
+	// libogc's net_bind and net_connect force it, net_sendto passes on the
+	// length it is given, and sizeof(struct sockaddr_in) is 16 there: every
+	// M-SEARCH failed with -22 (EINVAL) on the Wii, only the try of x.y.z.1
+	// found the server. Dolphin does not check it (fix314, fix316)
 	memset(&src, 0, sizeof(src));
+	src.sin_len = sizeof(src);
 	src.sin_family = AF_INET;
 	src.sin_port = 0;
 	src.sin_addr.s_addr = INADDR_ANY;
@@ -600,11 +667,12 @@ static int ssdp_search(char locs[][DLNA_URL_MAX], int max)
 					"\r\n", targets[t]);
 				if(n >= (int)sizeof(msg)) n = sizeof(msg) - 1;
 				memset(&dst, 0, sizeof(dst));
+				dst.sin_len = 8;
 				dst.sin_family = AF_INET;
 				dst.sin_port = htons(1900);
 				dst.sin_addr.s_addr = dests[i];
 				{
-					s32 sr = net_sendto(s, msg, n, 0, (struct sockaddr *)&dst, sizeof(dst));
+					s32 sr = net_sendto(s, msg, n, 0, (struct sockaddr *)&dst, 8);
 					if(round == 0 && t == 0)
 						printf("dlna: M-SEARCH to %s: %d\n", inet_ntoa(dst.sin_addr), sr);
 				}
@@ -612,7 +680,7 @@ static int ssdp_search(char locs[][DLNA_URL_MAX], int max)
 		}
 
 		// answers (unicast to our port)
-		while(now_ms() - t0 < (u32)(round == 0 ? DLNA_SEARCH_MS / 3 : DLNA_SEARCH_MS))
+		while(now_ms() - t0 < (u32)(round == 0 ? DLNA_SEARCH_MS / 3 : DLNA_SEARCH_MS) && !NetCancel_Now())
 		{
 			s32 r = net_recvfrom(s, buf, sizeof(buf) - 1, 0, NULL, NULL);
 			char *loc;
@@ -655,7 +723,7 @@ static int ssdp_search(char locs[][DLNA_URL_MAX], int max)
 	// nobody answered: multicast/broadcast may not get through (some WiFi
 	// access points drop them). UPnP servers also answer an M-SEARCH sent
 	// straight to them, so ask every address of our network (x.y.z.1-254)
-	if(count == 0 && myip != 0)
+	if(count == 0 && myip != 0 && !NetCancel_Now())
 	{
 		u32 net = myip & htonl(0xFFFFFF00);
 		int h;
@@ -676,15 +744,16 @@ static int ssdp_search(char locs[][DLNA_URL_MAX], int max)
 				"\r\n", inet_ntoa(*(struct in_addr *)&ip), targets[0]);
 			if(n >= (int)sizeof(msg)) n = sizeof(msg) - 1;
 			memset(&dst, 0, sizeof(dst));
+			dst.sin_len = 8; // as above (fix316)
 			dst.sin_family = AF_INET;
 			dst.sin_port = htons(1900);
 			dst.sin_addr.s_addr = ip;
-			net_sendto(s, msg, n, 0, (struct sockaddr *)&dst, sizeof(dst));
+			net_sendto(s, msg, n, 0, (struct sockaddr *)&dst, 8);
 			if((h & 15) == 0)
 				usleep(5000); // don't flood the WiFi
 		}
 		t0 = now_ms();
-		while(now_ms() - t0 < 2500)
+		while(now_ms() - t0 < 2500 && !NetCancel_Now())
 		{
 			s32 r = net_recvfrom(s, buf, sizeof(buf) - 1, 0, NULL, NULL);
 			char *loc;
@@ -747,6 +816,7 @@ static void node_free(dlna_node *n)
 	free(n->name);
 	free(n->id);
 	free(n->url);
+	free(n->sub_url);
 	if(n->owns_srv)
 		free(n->srv);
 	free(n);
@@ -917,7 +987,7 @@ static void discover(void)
 	static char locs[16][DLNA_URL_MAX];
 	int n = ssdp_search(locs, 16), i;
 
-	for(i = 0; i < n; i++)
+	for(i = 0; i < n && !NetCancel_Now(); i++)
 	{
 		dlna_node *c;
 		for(c = root.children; c; c = c->next)
@@ -932,7 +1002,7 @@ static void discover(void)
 
 	// no answer (multicast blocked by the WiFi or the server only answers
 	// on the LAN side): ask the router's own DLNA server (minidlna) directly
-	if(!root.children)
+	if(!root.children && !NetCancel_Now())
 	{
 		u32 gw = (net_gethostip() & htonl(0xFFFFFF00)) | htonl(1);
 		char loc[64];
@@ -982,6 +1052,35 @@ static const char *mime_ext(const char *mime)
 		if(strncasecmp(mime, map[i].mime, strlen(map[i].mime)) == 0)
 			return map[i].ext;
 	return "";
+}
+
+// subtitles given with a video (fix501): a <res> of a subtitle type
+// (minidlna: "http-get:*:text/srt:*") or <sec:CaptionInfoEx sec:type="srt">
+// (Samsung's way, used by many servers). The kind, or NULL if not subtitles
+static const char *sub_kind(const char *type)
+{
+	static const struct { const char *t; const char *ext; } map[] = {
+		{ "text/srt", "srt" }, { "application/x-subrip", "srt" }, { "text/x-subrip", "srt" },
+		{ "text/vtt", "vtt" }, { "text/x-ssa", "ssa" }, { "text/ssa", "ssa" },
+		{ "text/x-ass", "ass" }, { "text/ass", "ass" }, { "application/x-ass", "ass" },
+		{ "smi/caption", "smi" }, { "text/smi", "smi" }, { "application/smil", "smi" },
+		{ "srt", "srt" }, { "vtt", "vtt" }, { "ass", "ass" }, { "ssa", "ssa" }, { "smi", "smi" },
+		{ NULL, NULL }
+	};
+	int i;
+	for(i = 0; map[i].t; i++)
+		if(strncasecmp(type, map[i].t, strlen(map[i].t)) == 0 &&
+		   (type[strlen(map[i].t)] == 0 || type[strlen(map[i].t)] == ':' || type[strlen(map[i].t)] == ';'))
+			return map[i].ext;
+	return NULL;
+}
+
+// the mime type of a protocolInfo ("http-get:*:text/srt:*" -> "text/srt:*")
+static const char *pi_mime(const char *pi)
+{
+	const char *m = pi ? strchr(pi, ':') : NULL;
+	if(m) m = strchr(m + 1, ':');
+	return m ? m + 1 : "";
 }
 
 // extension for an item: from the file address, else from the mime type
@@ -1082,16 +1181,42 @@ static int add_didl(dlna_node *parent, const char *didlorig)
 			mxml_node_t *res, *pick = NULL;
 			char ext[8], url[DLNA_URL_MAX];
 
+			const char *subUrl = NULL, *subExt = NULL;
 			for(res = mxmlGetFirstChild(n); res; res = mxmlGetNextSibling(res))
 			{
-				const char *pi;
-				if(mxmlGetType(res) != MXML_ELEMENT || strcmp(local_name(mxmlGetElement(res)), "res") != 0)
+				const char *pi, *rn, *k;
+				if(mxmlGetType(res) != MXML_ELEMENT)
+					continue;
+				rn = local_name(mxmlGetElement(res));
+				if(strcmp(rn, "CaptionInfoEx") == 0 || strcmp(rn, "CaptionInfo") == 0)
+				{
+					const char *t = mxmlElementGetAttr(res, "sec:type");
+					if(!t) t = mxmlElementGetAttr(res, "type");
+					k = sub_kind(t ? t : "srt");
+					if(k && !subUrl && strncasecmp(skip_ws(node_text(res)), "http://", 7) == 0)
+					{
+						subUrl = skip_ws(node_text(res));
+						subExt = k;
+					}
+					continue;
+				}
+				if(strcmp(rn, "res") != 0)
 					continue;
 				pi = mxmlElementGetAttr(res, "protocolInfo");
 				if(pi && strncasecmp(pi, "http-get", 8) != 0)
 					continue;
-				pick = res;
-				break; // the first one is the original file
+				k = pi ? sub_kind(pi_mime(pi)) : NULL;
+				if(k)
+				{
+					if(!subUrl && strncasecmp(skip_ws(node_text(res)), "http://", 7) == 0)
+					{
+						subUrl = skip_ws(node_text(res));
+						subExt = k;
+					}
+					continue;
+				}
+				if(!pick)
+					pick = res; // the first one is the original file
 			}
 			if(!pick)
 			{
@@ -1115,6 +1240,14 @@ static int add_didl(dlna_node *parent, const char *didlorig)
 			{
 				const char *sz = mxmlElementGetAttr(pick, "size");
 				c->url = str_dup(url);
+				if(subUrl)
+				{
+					char su[DLNA_URL_MAX];
+					snprintf(su, sizeof(su), "%s", subUrl);
+					trim(su);
+					c->sub_url = str_dup(su);
+					snprintf(c->sub_ext, sizeof(c->sub_ext), "%s", subExt);
+				}
 				c->size = sz ? strtoull(sz, NULL, 10) : 0;
 				c->mtime = parse_date(node_text(child_local(n, "date")));
 				c->track = atoi(node_text(child_local(n, "originalTrackNumber")));
@@ -1130,9 +1263,10 @@ static int add_didl(dlna_node *parent, const char *didlorig)
 
 		if(!c)
 			break;
-		DLOG("%s %-12s \"%s\" -> \"%s\"%s%s%s", c->dir ? "[D]" : "   ", id, title, c->name,
+		DLOG("%s %-12s \"%s\" -> \"%s\"%s%s%s%s%s", c->dir ? "[D]" : "   ", id, title, c->name,
 			c->url ? " " : "", c->url ? c->url : "",
-			c->track ? (snprintf(trackinfo, sizeof(trackinfo), " track %d", c->track), trackinfo) : "");
+			c->track ? (snprintf(trackinfo, sizeof(trackinfo), " track %d", c->track), trackinfo) : "",
+			c->sub_url ? " subtitles " : "", c->sub_url ? c->sub_url : "");
 		c->srv = parent->srv;
 		append_child(parent, c);
 		added++;
@@ -1148,10 +1282,12 @@ static bool browse(dlna_node *dir)
 	dlna_server *srv = dir->srv;
 	char *body, id[512], hdr[256];
 	int start = 0, total = -1, got = 0;
+	bool answered = false; // fix299: no answer at all = error, not an empty folder
 
 	if(!srv)
 		return false;
 
+	LWP_MutexLock(browse_lock);
 	node_free_children(dir);
 	xml_escape(dir->id, id, sizeof(id));
 	snprintf(hdr, sizeof(hdr),
@@ -1160,7 +1296,10 @@ static bool browse(dlna_node *dir)
 
 	body = (char *)malloc(2048);
 	if(!body)
+	{
+		LWP_MutexUnlock(browse_lock);
 		return false;
+	}
 
 	{
 		char what[600];
@@ -1168,7 +1307,7 @@ static bool browse(dlna_node *dir)
 		dlog_open(what);
 	}
 
-	while(got < DLNA_MAX_ENTRIES)
+	while(got < DLNA_MAX_ENTRIES && !NetCancel_Now())
 	{
 		int status, len, returned = 0;
 		char *resp;
@@ -1197,6 +1336,7 @@ static bool browse(dlna_node *dir)
 			break;
 		}
 
+		answered = true;
 		xml_sanitize(resp);
 		xml_strip_ctrl_refs(resp);
 		xml = mxmlLoadString(NULL, resp, MXML_OPAQUE_CALLBACK);
@@ -1226,7 +1366,7 @@ static bool browse(dlna_node *dir)
 			break;
 	}
 	free(body);
-	dir->listed = true;
+	dir->listed = !NetCancel_Now(); // stopped with B: a part only, list it again next time
 	{
 		int k = 0;
 		dlna_node *c;
@@ -1235,7 +1375,8 @@ static bool browse(dlna_node *dir)
 	}
 	dlog_close();
 	HeapCheck("dlna browse");
-	return true;
+	LWP_MutexUnlock(browse_lock);
+	return answered;
 }
 
 /****************************************************************************
@@ -1276,6 +1417,162 @@ static dlna_node *resolve(const char *path)
 
 static inline void lock(void)   { LWP_MutexLock(dlna_lock); }
 static inline void unlock(void) { LWP_MutexUnlock(dlna_lock); }
+
+/****************************************************************************
+ * Folder Memory (fix322): background reading of folders
+ ***************************************************************************/
+
+static lwp_t refresh_thread = LWP_THREAD_NULL;
+static u8 refresh_stack[64*1024] ATTRIBUTE_ALIGN(32);
+static char refresh_req[DLNA_PATH_MAX];   // a folder just opened from memory
+static char shown_path[DLNA_PATH_MAX];    // the folder the menu shows
+static u32 shown_at = 0, last_check = 0;  // ms
+static volatile int list_changes = 0;
+
+// "dlna:/server/folder" -> node, without reading anything (lock held)
+static dlna_node *lookup(const char *path)
+{
+	char p[DLNA_PATH_MAX], *part, *save;
+	dlna_node *n = &root;
+	const char *colon = strchr(path, ':');
+
+	snprintf(p, sizeof(p), "%s", colon ? colon + 1 : path);
+	for(part = strtok_r(p, "/", &save); part && n; part = strtok_r(NULL, "/", &save))
+		n = n->dir ? child_named(n, part) : NULL;
+	return n;
+}
+
+static void ask_refresh(const char *path) // lock held
+{
+	snprintf(refresh_req, sizeof(refresh_req), "%s", path);
+}
+
+static bool same_children(dlna_node *a, dlna_node *b)
+{
+	dlna_node *x = a->children, *y = b->children;
+	for(; x && y; x = x->next, y = y->next)
+		if(x->dir != y->dir || x->size != y->size || strcmp(x->name, y->name) != 0)
+			return false;
+	return !x && !y;
+}
+
+// reads the folder again into a copy, then, if it changed, puts the new
+// list in place (the subfolders already listed keep their lists)
+static void refresh_folder(const char *path)
+{
+	dlna_node tmp, *n;
+	bool ok, changed = false;
+
+	memset(&tmp, 0, sizeof(tmp));
+	lock();
+	n = lookup(path);
+	if(!n || !n->dir || n == &root || !n->srv || !n->listed)
+	{
+		unlock();
+		return;
+	}
+	tmp.dir = true;
+	tmp.srv = n->srv; // servers are never freed
+	tmp.id = str_dup(n->id);
+	tmp.name = str_dup(n->name);
+	unlock();
+
+	ok = browse(&tmp) && tmp.listed;
+
+	lock();
+	n = lookup(path);
+	if(ok && n && n->dir && n->srv == tmp.srv && strcmp(n->id, tmp.id) == 0 && !same_children(n, &tmp))
+	{
+		dlna_node *c, *old;
+		for(c = tmp.children; c; c = c->next)
+		{
+			old = child_named(n, c->name);
+			if(old && old->dir && c->dir && strcmp(old->id, c->id) == 0)
+			{
+				c->children = old->children;
+				c->listed = old->listed;
+				old->children = NULL;
+			}
+		}
+		node_free_children(n);
+		n->children = tmp.children;
+		n->listed = true;
+		tmp.children = NULL;
+		changed = true;
+		list_changes++;
+	}
+	unlock();
+	printf("dlna: %s read again in the background: %s\n", path,
+		!ok ? "no answer, the list in memory stays" : changed ? "changed" : "unchanged");
+	node_free_children(&tmp);
+	free(tmp.id);
+	free(tmp.name);
+}
+
+static void *refresh_loop(void *arg)
+{
+	char p[DLNA_PATH_MAX];
+	while(1)
+	{
+		usleep(200000);
+		if(!DLNAFolderMemoryOn())
+			continue;
+		p[0] = 0;
+		lock();
+		u32 now = now_ms();
+		if(refresh_req[0])
+		{
+			snprintf(p, sizeof(p), "%s", refresh_req);
+			refresh_req[0] = 0;
+		}
+		else if(shown_path[0] && now - shown_at < 2000 && now - last_check >= DLNA_RECHECK_MS)
+			snprintf(p, sizeof(p), "%s", shown_path);
+		if(p[0])
+			last_check = now;
+		unlock();
+		if(p[0])
+			refresh_folder(p);
+	}
+	return NULL;
+}
+
+// called by the menu thread at every turn of its loop: it must never wait.
+// The lock can be held for a long time by a thread listing a folder on the
+// server (diropen and stat list under the lock, and wait for a background
+// read of a big folder): the menu stopped taking A while the list and the
+// arrows went on (user 25/11, DLNA > Musica and an album). Busy: next turn
+void DLNAKeepFresh(const char *path)
+{
+	static u32 busySince = 0;
+	if(!mounted || !path)
+		return;
+	if(LWP_MutexTryLock(dlna_lock) != 0)
+	{
+		if(busySince == 0)
+		{
+			busySince = now_ms() | 1;
+			printf("dlna: busy with a request to the server, the menu does not wait for it\n");
+		}
+		return;
+	}
+	if(busySince)
+	{
+		printf("dlna: free again after %u ms\n", (unsigned)(now_ms() - busySince));
+		busySince = 0;
+	}
+	if(strcmp(shown_path, path) != 0)
+	{
+		snprintf(shown_path, sizeof(shown_path), "%s", path);
+		last_check = now_ms(); // just opened: read in the background already
+	}
+	shown_at = now_ms();
+	unlock();
+}
+
+int DLNAListChanges(void)
+{
+	return list_changes;
+}
 
 static void node_stat(dlna_node *n, struct stat *st)
 {
@@ -1319,9 +1616,27 @@ static DIR_ITER *__dlna_diropen(struct _reent *r, DIR_ITER *dirState, const char
 		r->_errno = n ? ENOTDIR : ENOENT;
 		return NULL;
 	}
-	// opening a folder lists it again (the server may have new files)
-	if(n == &root) discover();
-	else browse(n);
+	// opening a folder lists it again (the server may have new files).
+	// Folder Memory (fix322): a folder already listed is shown as it is, and
+	// read again in the background; the server list is kept
+	if(DLNAFolderMemoryOn() && n->listed && (n != &root || root.children))
+	{
+		printf("dlna: %s from memory\n", path);
+		if(n != &root)
+			ask_refresh(path);
+	}
+	else if(n == &root) discover();
+	else if(!browse(n))
+	{
+		// the server did not answer (off, cable out, stopped with B): an
+		// error, so the menu says so instead of showing an empty folder (fix299)
+		extern void SaveDebugLog(const char *reason, const char *file);
+		unlock();
+		if(!NetCancel_Now())
+			SaveDebugLog("DLNA: the server did not answer", path);
+		r->_errno = ETIMEDOUT;
+		return NULL;
+	}
 
 	for(c = n->children; c; c = c->next)
 		count++;
@@ -1553,6 +1868,8 @@ bool DLNAMount(void)
 	_CPU_ISR_Disable(level);
 	if(dlna_lock == LWP_MUTEX_NULL)
 		LWP_MutexInit(&dlna_lock, false);
+	if(browse_lock == LWP_MUTEX_NULL)
+		LWP_MutexInit(&browse_lock, false);
 	_CPU_ISR_Restore(level);
 
 	if(mounted)
@@ -1578,6 +1895,8 @@ bool DLNAMount(void)
 	if(AddDevice(&dlna_devoptab) < 0)
 		return false;
 	mounted = true;
+	if(refresh_thread == LWP_THREAD_NULL)
+		ThreadStart(&refresh_thread, "refresh_loop", refresh_loop, NULL, refresh_stack, sizeof(refresh_stack), 40);
 	return true;
 }
 
@@ -1597,6 +1916,25 @@ bool DLNAGetUrl(const char *path, char *url, int len)
 	snprintf(url, len, "%s", n->url);
 	unlock();
 	return true;
+}
+
+bool DLNAGetSubUrl(const char *path, char *url, int len, char *ext, int extlen)
+{
+	dlna_node *n;
+	bool ok = false;
+
+	if(!mounted || strncmp(path, "dlna:", 5) != 0)
+		return false;
+	lock();
+	n = resolve(path);
+	if(n && !n->dir && n->sub_url)
+	{
+		snprintf(url, len, "%s", n->sub_url);
+		snprintf(ext, extlen, "%s", n->sub_ext);
+		ok = true;
+	}
+	unlock();
+	return ok;
 }
 
 int DLNAGetTrack(const char *path)

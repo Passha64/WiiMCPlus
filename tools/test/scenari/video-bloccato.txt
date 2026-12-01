@@ -1,0 +1,36 @@
+descrizione Supervisore della riproduzione: un video SMB smette di disegnare (MPlayer bloccato come in una lettura che non torna); dopo 10 s il registro, dopo 20 s il video viene chiuso col messaggio e si torna alla lista, senza far partire il video dopo
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+video-bloccato
+# i passi si leggono dai telecomandi, che legge MPlayer: fermi anche loro finché è bloccato
+aspetta-log 40000 the file closed after the supervisor's stop
+aspetta 3000
+foto messaggio
+punta-pulsante 1
+aspetta 500
+premi A
+aspetta 2000
+foto lista
+fine
+atteso video stopped drawing for 10 s
+atteso no picture for 20 s
+atteso player: supervisor:
+vietato Starting playback of the next

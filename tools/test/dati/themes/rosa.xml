@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rosa (giro 60): piu' rosa, lontano dal rosso -->
+<theme name="Rosa" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#321631"
+    bar="#3e1c3c"
+    barLine="#b3619b"
+    row="#462245"
+    rowAlt="#3e1c3d"
+    selection="#80386d"
+    selectionRing="#f3c5de"
+    text="#ffffff"
+    text2="#f2dcee"
+    accent="#e3add2"
+    panel="#1f0d1e"
+    track="#673e64"
+    fill="#e3add2"
+    logo1="#ff5a6a"
+    logo2="#ffc845"
+    bottomBar="#69337a" />
+</theme>

@@ -1,0 +1,76 @@
+descrizione Riproduttore radio (utente 25/11): DESTRA e il tasto Successivo passano alla stazione dopo nella lista, SINISTRA a quella prima (prima non facevano nulla o ripartiva l'album); rinominata la stazione che suona, il riproduttore mostra subito il nome nuovo
+durata 220
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-doppie.m3u lists/Doppie.m3u
+aspetta 15000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# Doppie: .., Uno, Due, Tre
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 15000 browser: a radio started: the player opens
+aspetta 4000
+puntatore-via
+aspetta 500
+premi DESTRA
+aspetta-log 15000 radio: the station after: Due
+aspetta 5000
+foto due
+punta 358 350
+aspetta 500
+premi A
+aspetta-log 15000 radio: the station after: Tre
+aspetta 4000
+puntatore-via
+foto tre
+premi SINISTRA
+aspetta-log 15000 radio: the station before: Due
+aspetta 4000
+premi B
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+aspetta 300
+premi GIU
+aspetta 300
+premi A
+aspetta 2000
+punta 578 126
+aspetta 300
+premi A
+aspetta 300
+punta 142 277
+aspetta 300
+premi A
+aspetta 300
+punta 512 431
+aspetta 300
+premi A
+aspetta 3000
+punta 200 420
+aspetta 500
+premi A
+aspetta 3000
+puntatore-via
+aspetta 1000
+foto rinominata
+fine
+atteso radio: the station after: Due
+atteso radio: the station after: Tre
+atteso radio: the station before: Due
+atteso radio: the station playing is now called "Duz"

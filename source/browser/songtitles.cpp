@@ -42,6 +42,7 @@
 #include "settings.h"
 #include "menu.h"   // UpdateBrowser
 #include "utils/mem2_manager.h"
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
 
 #define TITLE_STACK (32*1024)
 static u8 titlestack[TITLE_STACK] ATTRIBUTE_ALIGN (32);
@@ -457,7 +458,7 @@ void StartSongTitles()
 	if(titlethread != LWP_THREAD_NULL)
 		return;
 	titleHalt = false;
-	LWP_CreateThread(&titlethread, TitleThread, NULL, titlestack, TITLE_STACK, 40);
+	ThreadStart(&titlethread, "TitleThread", TitleThread, NULL, titlestack, TITLE_STACK, 40);
 }
 
 void StopSongTitles()
@@ -465,6 +466,5 @@ void StopSongTitles()
 	if(titlethread == LWP_THREAD_NULL)
 		return;
 	titleHalt = true;
-	LWP_JoinThread(titlethread, NULL);
-	titlethread = LWP_THREAD_NULL;
+	ThreadJoin(&titlethread);
 }

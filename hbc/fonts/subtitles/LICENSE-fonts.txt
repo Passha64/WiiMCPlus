@@ -1,0 +1,11 @@
+Subtitle fonts of WiiMC+ (fonts/subtitles/)
+============================================
+
+latin.ttf, cyr.ttf, greek.ttf: Noto Sans Bold; mono.ttf: Noto Sans Mono Bold
+(Copyright 2022 The Noto Project Authors, https://github.com/notofonts/latin-greek-cyrillic).
+jp.ttf, sc.ttf, tc.ttf, ko.ttf: Noto Sans CJK JP/SC/TC/KR Bold (Copyright 2014-2021
+Adobe (http://www.adobe.com/), with Reserved Font Name 'Source').
+
+Each file keeps only the letters of its language (tools/make_sub_fonts.py) and has
+TrueType outlines: they are Modified Versions of the fonts above, under the SIL Open
+Font License 1.1 (the full text is in ../LICENSE-fonts.txt).

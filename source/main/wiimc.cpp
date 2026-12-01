@@ -22,6 +22,7 @@
 #include "external/FreeTypeGX.h"
 #include "utils/mem2_manager.h"
 #include "video.h"
+#include "look/look.h"
 #include "networkop.h"
 #include "menu.h"
 #include "libwiigui/gui.h"
@@ -30,11 +31,16 @@
 #include "fileop.h"
 #include "player_internal.h"
 #include "filebrowser.h"
+#include "bootlog.h"
+#include "testmode.h"
 #include "wiimc.h"
 #include "settings.h"
 #include "playback.h"
+#include "player_state.h"
 
 #include "mplayer/osdep/gx_supp.h" // GX_AllocTextureMemory
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 bool want3DS = false;
 bool isReload = false;
@@ -110,12 +116,12 @@ extern "C" void ExitLog(const char *step)
 #ifndef WIIMC_EXIT_LOG
 	return;
 #endif
-	if(exitLogUnmounted || appPath[0] == 0)
+	if(exitLogUnmounted || !AppFolderKnown())
 		return;
 	if(exitLogStart == 0)
 		exitLogStart = gettime();
 
-	snprintf(path, sizeof(path), "%s/exit_log.txt", appPath);
+	AppFilePath(APPFILE_EXIT_LOG, path, sizeof(path));
 	f = fopen(path, "a");
 	if(!f)
 		return;
@@ -147,7 +153,7 @@ void ActivateExitThread()
 {
 	if(ethread == LWP_THREAD_NULL)
 		// high priority: at 40 it could be starved by the player/cache threads
-		LWP_CreateThread (&ethread, exitthread, NULL, exitstack, EXIT_STACKSIZE, 100);
+		ThreadStart(&ethread, "exitthread", exitthread, NULL, exitstack, EXIT_STACKSIZE, 100);
 }
 
 static void ShutdownCB()
@@ -191,6 +197,7 @@ static mutex_t gecko_mutex = 0;
 static char *gecko_buf[2] = { NULL, NULL };
 static char *gecko_buf_ptr = NULL;
 static int gecko_buf_size = 0;
+static bool logLineStart = true; // the next character starts a line: the time goes before it
 
 /****************************************************************************
  * SaveDebugLog
@@ -210,15 +217,32 @@ extern "C" void SaveDebugLog(const char *reason, const char *file)
 
 	HeapLogBadFrees(); // refused free() calls: also into this log (fix148)
 
-	if(WiiSettings.debug < 1 || appPath[0] == 0 || !gecko_buf_ptr)
+	if(WiiSettings.debug < 1 || !AppFolderKnown() || !gecko_buf_ptr)
 		return;
 
-	snprintf(path, sizeof(path), "%s/wiimc_error_log.txt", appPath);
-	// append (one error after the other), start again when it gets big
+	AppErrorLogPath(0, path, sizeof(path));
+	// append (one error after the other); when it gets big it is not
+	// overwritten any more but kept with another name (fix298): the last 3
+	// full logs stay as wiimc_error_log_1.txt (the newest) to _3.txt
 	{
 		struct stat st;
-		bool fresh = (stat(path, &st) != 0 || st.st_size > 512*1024);
-		fp = fopen(path, fresh ? "wb" : "ab");
+		if(stat(path, &st) == 0 && st.st_size > 512*1024)
+		{
+			char from[1100], to[1100];
+			int i;
+			AppErrorLogPath(3, to, sizeof(to));
+			remove(to);
+			for(i = 2; i >= 1; i--)
+			{
+				AppErrorLogPath(i, from, sizeof(from));
+				AppErrorLogPath(i + 1, to, sizeof(to));
+				rename(from, to); // fails quietly if there is none
+			}
+			AppErrorLogPath(1, to, sizeof(to));
+			if(rename(path, to) != 0)
+				remove(path); // could not keep it: start again, as before
+		}
+		fp = fopen(path, "ab");
 	}
 	if(!fp)
 		return;
@@ -281,6 +305,9 @@ static ssize_t __out_write(struct _reent *r, void* fd, const char *ptr, size_t l
 	if(!ptr)
 		return -1;
 
+	TestModeSawOutput(ptr, len); // test build only: the scenario may wait for this line
+	BootTailLine(ptr, (int)len); // diagnostic build only: the minute after the start
+
 	// without a USB Gecko the messages were thrown away: with the debug
 	// setting on, keep the last ones in memory (saved to the SD when a video
 	// fails to open, see SaveDebugLog)
@@ -298,17 +325,40 @@ static ssize_t __out_write(struct _reent *r, void* fd, const char *ptr, size_t l
 
 	if(WiiSettings.debug >= 1 && gecko_buf_ptr)
 	{
-		if(len >= GECKO_BUFFER_SIZE) len = GECKO_BUFFER_SIZE - 1;
-		
-		if(gecko_buf_size + len >= GECKO_BUFFER_SIZE)
+		// every line starts with the time of the Wii's clock, "21:53:07 ":
+		// a glitch seen on screen can be found in the log by its time (17/11)
+		char stamp[12] = "";
 		{
-			if(gecko_buf_ptr == gecko_buf[0]) gecko_buf_ptr = gecko_buf[1];
-			else gecko_buf_ptr = gecko_buf[0];
-			gecko_buf_size = 0;
-			memset(gecko_buf_ptr, 0, GECKO_BUFFER_SIZE);
+			time_t tt = time(NULL);
+			struct tm tmv;
+			localtime_r(&tt, &tmv);
+			snprintf(stamp, sizeof(stamp), "%02d:%02d:%02d ", tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
 		}
-		memcpy(gecko_buf_ptr+gecko_buf_size, ptr, len); // was gecko_buf (the pointer array): wrote over other memory
-		gecko_buf_size+=len;
+		size_t done = 0;
+		while(done < len)
+		{
+			// the piece up to the end of the line (or of what was written)
+			const char *nl = (const char *)memchr(ptr + done, '\n', len - done);
+			size_t piece = nl ? (size_t)(nl - (ptr + done)) + 1 : len - done;
+			if(piece >= GECKO_BUFFER_SIZE - 16) piece = GECKO_BUFFER_SIZE - 16;
+			size_t need = piece + (logLineStart ? 9 : 0);
+			if(gecko_buf_size + need >= GECKO_BUFFER_SIZE)
+			{
+				if(gecko_buf_ptr == gecko_buf[0]) gecko_buf_ptr = gecko_buf[1];
+				else gecko_buf_ptr = gecko_buf[0];
+				gecko_buf_size = 0;
+				memset(gecko_buf_ptr, 0, GECKO_BUFFER_SIZE);
+			}
+			if(logLineStart)
+			{
+				memcpy(gecko_buf_ptr + gecko_buf_size, stamp, 9);
+				gecko_buf_size += 9;
+			}
+			memcpy(gecko_buf_ptr + gecko_buf_size, ptr + done, piece); // was gecko_buf (the pointer array): wrote over other memory
+			gecko_buf_size += piece;
+			logLineStart = (ptr[done + piece - 1] == '\n');
+			done += piece;
+		}
 	}
 	
 	LWP_MutexUnlock(gecko_mutex);
@@ -565,10 +615,12 @@ int main(int argc, char *argv[])
 {
 	L2Enhance();
 	USBGeckoOutput(); // don't disable - we need the stdout/stderr devoptab!
+	BootStep("program started"); // start-up diary (bootlog.h, fix318)
 	AUDIO_Init(NULL);
 	DSP_Init();
 	AUDIO_StopDMA();
 	InitVideo();
+	LookInit(); // the look manager: theme colours, the drawn corner (docs/LOOK.md)
 
 	// Wii Power/Reset buttons.
 	// Started from a channel of the Wii Menu (the WiiMC+ channel too, log of
@@ -631,15 +683,34 @@ int main(int argc, char *argv[])
 		leftRequest ? ", power/reset request left by the Wii Menu answered (bytes put back)" : "");
 
 	// My usb drive fails to mount if I use 202, only on Wii boot
+	BootStep(isReload ? "reloading IOS" : "no IOS reload");
 	handleIOSreload();
+	BootStep("IOS ready");
+
+	// WiiMC+'s folder on the SD card first: the diary opens there now, before
+	// the DVD drive, the Wii Remotes and the USB storage start (a hang in
+	// those steps left no trace before, docs/DEVICES.md)
+	SetStartPath(argc > 0 ? argv[0] : NULL);
+	FindAppPathSD();
+	BootLogOpen(appPath);
 
 	DI_Init();
+	BootStep("DVD drive ready");
 	WPAD_Init();
+	BootStep("Wii Remotes ready");
 	USBStorage_Initialize(); // to set aside MEM2 area
+	BootStep("USB storage ready");
 
-	FindAppPath(); // Initialize SD and USB devices and look for apps/wiimcplus
+	FindAppPath(); // the USB drive if needed (started from it, or no folder on the SD)
+	BootLogOpen(appPath); // if not open yet: the steps so far, and the next ones
+	{
+		char t[96];
+		snprintf(t, sizeof(t), "app folder: %s", appPath[0] ? appPath : "(none found)");
+		BootStep(t);
+	}
 	
-	StartNetworkThread(); //to set net heap aside MEM2 area
+	NetStartupBegin(); // the network manager: its thread (net heap aside MEM2), started after the start-up
+	BootStep("network thread made (the network starts after the start-up)");
 	usleep(100); //force network thread execution
 	
 	AllocMPlayerBuffer();
@@ -662,7 +733,9 @@ int main(int argc, char *argv[])
 	BrowserInit(&browserOnlineMedia);
 
 	InitVideo2();
+	BootStep("video ready");
 	SetupPads();
+	BootStep("remote input ready");
 	WPAD_SetPowerButtonCallback(RemotePowerCB);
 
 	DefaultSettings(); // set defaults
@@ -670,8 +743,10 @@ int main(int argc, char *argv[])
 
 	if(!InitFreeType((u8*)font_ttf, font_ttf_size)) // Initialize font system
 		return 0;
+	BootStep("fonts ready");
 
 	StartCacheThread();
+	BootStep("cache thread started, opening the menu");
 
 	usleep(200);
 
@@ -689,8 +764,10 @@ int main(int argc, char *argv[])
  	
  	// application exiting
 	ExitLog("main: menu closed");
-	SuspendDeviceThread();
-	SuspendParseThread();
+	// the last messages into wiimc_error_log.txt also on a normal exit (debug
+	// on): a glitch seen on screen is found by its time (17/11)
+	SaveDebugLog("exit (diagnostics): the last messages", "");
+	PlayerHelpersPause(HELPER_ALL, "exit");
 	ExitLog("main: device/parse threads suspended");
 	StopGX();
 	CloseNetworkForExit(); // close connections cleanly, nothing left pending in IOS

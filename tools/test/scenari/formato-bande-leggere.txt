@@ -1,0 +1,47 @@
+descrizione Formato con bande leggere (utente 25/11): un video poco piu' stretto del 4:3 (bande di ~3 punti ai lati) ha anche "Senza bande ai lati" e "Deforma" (prima, con la soglia del 2%, solo "Originale")
+durata 180
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+# zz-lingue: .., due-lingue, otto-lingue, zz-bande
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 Playing smb1:/zz-lingue/zz-bande.mkv
+aspetta 3000
+punta 320 300
+aspetta 300
+punta 574 414
+aspetta 500
+foto originale
+premi A
+aspetta 800
+foto senza-bande-ai-lati
+premi A
+aspetta 800
+premi A
+aspetta 800
+puntatore-via
+premi B
+aspetta 2000
+fine
+atteso player: format No side bands
+atteso player: format Stretch
+atteso player: format Original
+vietato player: format No top and bottom bands

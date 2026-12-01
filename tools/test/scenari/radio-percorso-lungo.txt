@@ -1,0 +1,28 @@
+descrizione Riproduttore radio con un percorso lungo (utente 25/11: "Radio preferite › On" e il nome tagliato): si accorciano le cartelle in mezzo, il nome della stazione si legge intero
+durata 120
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-nome-lungo.m3u lists/Una lista dal nome piuttosto lungo.m3u
+aspetta 15000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# Mie liste: .., Anime and game radio, Una lista dal nome piuttosto lungo
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 15000 browser: a radio started: the player opens
+aspetta 4000
+puntatore-via
+foto riproduttore
+fine
+atteso browser: a radio started: the player opens

@@ -411,7 +411,12 @@ static EbmlSyntax matroska_attachment[] = {
     { MATROSKA_ID_FILEUID,            EBML_UINT, 0, offsetof(MatroskaAttachement,uid) },
     { MATROSKA_ID_FILENAME,           EBML_UTF8, 0, offsetof(MatroskaAttachement,filename) },
     { MATROSKA_ID_FILEMIMETYPE,       EBML_STR,  0, offsetof(MatroskaAttachement,mime) },
-    { MATROSKA_ID_FILEDATA,           EBML_BIN,  0, offsetof(MatroskaAttachement,bin) },
+    // WiiMC+ (27/11): the data of the attached files (the fonts of the anime,
+    // often 10-20 MB) is skipped, never read: it was kept three times in
+    // memory (here, the stream's extradata, MPlayer's attachment) and never
+    // used (embedded fonts are off, libass/ass_font.c), and a 720p video with
+    // a 20 MB font found no memory left for its pictures
+    { MATROSKA_ID_FILEDATA,           EBML_NONE },
     { MATROSKA_ID_FILEDESC,           EBML_NONE },
     { 0 }
 };
@@ -1766,8 +1771,7 @@ static int matroska_read_header(AVFormatContext *s)
 
     attachements = attachements_list->elem;
     for (j=0; j<attachements_list->nb_elem; j++) {
-        if (!(attachements[j].filename && attachements[j].mime &&
-              attachements[j].bin.data && attachements[j].bin.size > 0)) {
+        if (!(attachements[j].filename && attachements[j].mime)) { // no data, see matroska_attachment
             av_log(matroska->ctx, AV_LOG_ERROR, "incomplete attachment\n");
         } else {
             AVStream *st = avformat_new_stream(s, NULL);
@@ -1777,11 +1781,7 @@ static int matroska_read_header(AVFormatContext *s)
             av_dict_set(&st->metadata, "mimetype", attachements[j].mime, 0);
             st->codec->codec_id = CODEC_ID_NONE;
             st->codec->codec_type = AVMEDIA_TYPE_ATTACHMENT;
-            st->codec->extradata  = av_malloc(attachements[j].bin.size + FF_INPUT_BUFFER_PADDING_SIZE);
-            if(st->codec->extradata == NULL)
-                break;
-            st->codec->extradata_size = attachements[j].bin.size;
-            memcpy(st->codec->extradata, attachements[j].bin.data, attachements[j].bin.size);
+            // only the name and the type: the data is not read (matroska_attachment)
 
             for (i=0; ff_mkv_mime_tags[i].id != CODEC_ID_NONE; i++) {
                 if (!strncmp(ff_mkv_mime_tags[i].str, attachements[j].mime,

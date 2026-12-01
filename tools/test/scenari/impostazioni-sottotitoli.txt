@@ -1,0 +1,43 @@
+descrizione Sottotitoli (utente 27/11): Grandezza a parole (Normale -> Grande); Lingua del testo apre il pannello delle lingue e mette Cirillico
+durata 140
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 6
+aspetta 500
+premi A
+aspetta 2500
+foto pagina
+# COME SI VEDONO: Grandezza (terza riga)
+punta-riga 2
+aspetta 500
+premi A
+aspetta 1000
+foto grande
+puntatore-via
+aspetta 300
+# Colore, Ritardo, Lingua del testo
+premi GIU
+aspetta 600
+premi GIU
+aspetta 600
+premi GIU
+aspetta 800
+premi A
+aspetta 1500
+foto pannello-lingue
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta 1500
+foto cirillico
+fine
+atteso settings: subtitle text Cyrillic (Windows-1251)

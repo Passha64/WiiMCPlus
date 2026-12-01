@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Viola scuro: fondo quasi neutro appena tinto di viola; il viola pieno solo
+     dove serve (selezione, linea, anello, avanzamento), indaco per la barra in
+     basso (la tinta vicina, come nel Blu). Testo bianco -->
+<theme name="ViolaScuro" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#16141c" bar="#1e1b26" barLine="#8f6ff0"
+    row="#26222f" rowAlt="#211e29" selection="#4b3a7a" selectionRing="#cbb8ff"
+    text="#ffffff" text2="#e7e3ef" accent="#c4b0ff" panel="#0d0c11"
+    track="#474152" fill="#a68bff" logo1="#ff5a6a" logo2="#ffc845"
+    bottomBar="#3a3f8c" />
+</theme>

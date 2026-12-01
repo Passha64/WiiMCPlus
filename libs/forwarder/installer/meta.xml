@@ -2,7 +2,7 @@
 <app version="1">
   <name>WiiMC+ Channel Installer</name>
   <coder>Tantric, Passha64</coder>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <short_description>Installs the WiiMC+ channel</short_description>
   <long_description>Installs (or removes) the WiiMC+ channel on the Wii Menu. The channel starts apps/wiimcplus/boot.dol from SD or USB. Based on the 2013 WiiMC Channel Installer by Tantric. Made with the help of AI.</long_description>
   <no_ios_reload/>

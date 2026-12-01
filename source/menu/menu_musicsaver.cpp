@@ -38,13 +38,13 @@
 #include "player.h"
 #include "fileop.h"     // StripExt
 #include "filelist.h"   // nav_music_png
+#include "menu_screenarea.h" // ScreenAreaSaverEdges
 
 #define ALBUM_SECS   90        // the album is shown...
 #define CLOCK_SECS   30        // ...then the time
 #define SHOW_ALPHA   255       // full: the dimming is the Wii's own (screen burn-in
                                // reduction in the Wii settings, HW_VIDIM): ours on top
                                // of it left almost nothing to see (fix192/193)
-#define EDGE         40        // from the screen edges (CRT overscan)
 #define COVER_SIZE   240       // multiple of 4 (blocks of the texture)
 #define ALBUM_W      300       // the album view: cover, album, artist
 #define ALBUM_H      (COVER_SIZE + 76)
@@ -70,15 +70,19 @@ static void TagText(char *tag, char *out, int outlen)
 	free(tag);
 }
 
-// a place for a view of w x h, far enough from the last one
+// a place for a view of w x h, far enough from the last one, inside the
+// edges of every screensaver (ScreenAreaSaverEdges, user 26/11)
 static void NewPlace(int w, int h, int *x, int *y)
 {
-	int maxX = screenwidth - w - EDGE, maxY = screenheight - h - EDGE;
-	int nx = EDGE, ny = EDGE;
+	float l, t, r, b;
+	ScreenAreaSaverEdges(&l, &t, &r, &b);
+	int minX = (int)l, minY = (int)t;
+	int maxX = (int)r - w, maxY = (int)b - h;
+	int nx = minX, ny = minY;
 	for(int tries = 0; tries < 10; tries++)
 	{
-		nx = EDGE + (maxX > EDGE ? rand() % (maxX - EDGE + 1) : 0);
-		ny = EDGE + (maxY > EDGE ? rand() % (maxY - EDGE + 1) : 0);
+		nx = minX + (maxX > minX ? rand() % (maxX - minX + 1) : 0);
+		ny = minY + (maxY > minY ? rand() % (maxY - minY + 1) : 0);
 		if(abs(nx - *x) + abs(ny - *y) >= 120)
 			break;
 	}
@@ -173,7 +177,27 @@ void RunMusicSaver()
 				break;
 
 			char a[1024], b[256], hm[8]; // a file name in UTF-8 can pass 255 bytes
-			if(next == &albumView)
+			// a radio (no length): as the player shows it, the station (the
+			// name in the user's list) and the song on air under it. It has
+			// no tags: the end of its address came out ("80sexitos", user 25/11)
+			bool radio = next == &albumView && IsWebAddress(loadedFile) && Player_GetDuration() <= 0;
+			if(radio)
+			{
+				// nowPlayingLine (menu.cpp): 1 song, 2 artist, 3 station; with
+				// no title 1 is the station itself
+				const char *station = loadedFileDisplay[0] && !IsWebAddress(loadedFileDisplay) ?
+					loadedFileDisplay : nowPlayingLine[3][0] ? nowPlayingLine[3] : nowPlayingLine[1];
+				snprintf(a, sizeof(a), "%s", station);
+				b[0] = 0;
+				// no title on air: line 1 is the server's name, line 2 "Internet Stream"
+				bool hasSong = nowPlayingLine[1][0] && strcmp(nowPlayingLine[1], station) != 0 &&
+					strcmp(nowPlayingLine[2], "Internet Stream") != 0;
+				if(hasSong && nowPlayingLine[3][0] && nowPlayingLine[2][0])
+					snprintf(b, sizeof(b), "%s \xc2\xb7 %s", nowPlayingLine[2], nowPlayingLine[1]);
+				else if(hasSong)
+					snprintf(b, sizeof(b), "%s", nowPlayingLine[1]);
+			}
+			else if(next == &albumView)
 			{
 				TagText(Player_GetAlbum(), a, sizeof(a));
 				if(!a[0])

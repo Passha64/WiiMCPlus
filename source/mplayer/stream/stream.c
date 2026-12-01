@@ -50,6 +50,9 @@
 #include "m_struct.h"
 
 #include "cache2.h"
+#ifdef GEKKO
+#include "../../devices/netmanager.h" // a lost connection: the rule of netretry.cpp
+#endif
 
 static int (*stream_check_interrupt_cb)(int time) = NULL;
 
@@ -321,6 +324,60 @@ volatile int stream_net_reconnect = 0;
 // its end is where the server closes (fix270)
 stream_t *wii_hls_text_stream = NULL;
 volatile int stream_net_active_fd = -1;
+extern int controlledbygui;
+extern int wii_hls_active;
+volatile int wii_radio_reconnecting = 0; // the cache thread is connecting a radio again
+volatile int wii_radio_try_fd = -1;      // its new connection, while it waits for the answer (http.c)
+volatile unsigned wii_radio_try_ms = 0;  // since when
+volatile int wii_radio_gave_up = 0;      // ... and gave up after 30 s (mplayer.c: the message)
+static volatile unsigned wii_net_data_ms = 0; // the last data from the network
+
+// the supervisor (main/player.cpp): MPlayer is stuck; a read waiting on the
+// network gets an error at once (the socket is closed), so the file can end
+void wii_stream_kick(void)
+{
+  extern int net_shutdown(int s, unsigned int how);
+  extern volatile int wii_test_hang; // mplayer.c: the test's "stuck read" ends too
+  int fd = stream_net_active_fd;
+  wii_test_hang = 0;
+  printf("player: supervisor: %s\n", fd >= 0 ? "the network read is stopped (socket closed)" : "no network read to stop");
+  if(fd >= 0)
+    net_shutdown(fd, 2);
+}
+
+// a live radio whose server keeps the connection open and sends nothing: the
+// read waits (the receive timeout is not always kept). After 8 s without data
+// the connection is closed, the read fails and the radio reconnects. Called
+// by whoever waits for its data (cache_read, the player's buffering loop)
+void wii_radio_kick(stream_t *s)
+{
+  extern int net_shutdown(int s, unsigned int how);
+  unsigned now;
+  int fd = stream_net_active_fd;
+  // reconnecting: the new connection waits for the server's answer with no
+  // limit of its own; closed after 8 s of silence, the next try follows
+  if(wii_radio_reconnecting)
+  {
+    int tfd = wii_radio_try_fd;
+    now = (unsigned)GetTimerMS();
+    if(tfd >= 0 && now - wii_radio_try_ms >= 8000)
+    {
+      printf("radio: no answer to the reconnection for 8 s, closing it\n");
+      wii_radio_try_ms = now;
+      net_shutdown(tfd, 2);
+    }
+    return;
+  }
+  if(!s || s->type != STREAMTYPE_STREAM || s->end_pos > 0 || s->seek || wii_hls_active ||
+     wii_radio_gave_up || fd < 0 || !wii_net_data_ms)
+    return;
+  now = (unsigned)GetTimerMS();
+  if(now - wii_net_data_ms < 8000)
+    return;
+  printf("radio: nothing for 8 s, closing the connection\n");
+  wii_net_data_ms = now; // once every 8 s
+  net_shutdown(fd, 2);
+}
 // set by the cache thread while it reads: reconnecting only makes sense while
 // playing. Playlist parsing (online media folders) seeks around in pages from
 // servers that cannot seek, and retrying there stalled the menu for minutes.
@@ -328,6 +385,135 @@ volatile int stream_net_in_cache = 0;
 extern int stop_cache_thread; // cache2.c: set when the cache (file) is being closed
 volatile int wii_stream_closing = 0; // set by the player when the file has ended (mplayer.c)
 int wii_net_read_errors = 0; // failed network reads of the current file (reset per file in mplayer.c)
+
+// A connection lost while playing (web video, DLNA video, radio): the network
+// manager's rule decides how long to wait and what for (netretry.cpp,
+// docs/NETWORK.md "Lost while playing"); here only the tries are made.
+volatile int wii_net_gave_up = 0;            // NET_RETRY_NO_NETWORK / NO_SERVER: the file ends with a message, never the next one (mplayer.c)
+volatile int wii_stream_reconnecting = 0;    // the cache thread is waiting for / connecting a video again
+static NetRetry wii_video_retry;             // the lost connection of the video, until data comes again
+static int wii_video_retrying = 0;
+static unsigned wii_retry_data_since = 0;   // a radio: sound again since (ms), 0: not yet
+// a web file sent with no length and no seek (RiiTube: yt-dlp's output as it
+// comes) whose first bytes are a container that ends (MP4, Matroska, AVI,
+// FLV): when the server closes the connection cleanly the file is all here.
+// Before, it was taken for a radio that lost its connection: asked for again
+// and again for a minute (each time converted again by RiiTube), then "the
+// server does not answer" (user's log 28/11). Read by mplayer.c (seek)
+int wii_stream_finite = 0;
+// its length once the server closed cleanly (0: still coming). The cache
+// thread reads its own copy of the stream: the player's copy does not see
+// the end_pos set here, so it is told this way
+volatile long long wii_stream_complete = 0;
+// the last answer of a web server: "application/octet-stream" (or no type)
+// and no length, a file sent as it is made (http.c). RiiTube's Dailymotion
+// and some Vimeo videos come as MPEG-TS, whose start does not say it ends
+int wii_http_octet = 0;
+
+// a new file: nothing left of the last one's lost connection (mplayer.c)
+void wii_stream_new_file(void)
+{
+  if(wii_video_retrying)
+    NetRetryEnd(&wii_video_retry);
+  wii_video_retrying = 0;
+  wii_retry_data_since = 0;
+  wii_stream_reconnecting = 0;
+  wii_net_gave_up = 0;
+  wii_stream_finite = 0;
+  wii_stream_complete = 0;
+}
+
+// the first bytes of a web stream: a container with an end (see above)
+static int wii_finite_container(const unsigned char *b, int n)
+{
+  if(n >= 8 && (!memcmp(b + 4, "ftyp", 4) || !memcmp(b + 4, "moov", 4) || !memcmp(b + 4, "mdat", 4) ||
+                !memcmp(b + 4, "free", 4) || !memcmp(b + 4, "wide", 4)))
+    return 1; // MP4, MOV
+  if(n >= 4 && b[0] == 0x1a && b[1] == 0x45 && b[2] == 0xdf && b[3] == 0xa3)
+    return 1; // Matroska, WebM
+  if(n >= 4 && (!memcmp(b, "RIFF", 4) || !memcmp(b, "FLV", 3)))
+    return 1;
+  return 0;
+}
+
+// the player is closing the file (B, Home, next file): every wait gives up
+static bool wii_player_stops(void)
+{
+  return stop_cache_thread || wii_stream_closing || controlledbygui == 2;
+}
+
+static const char *wii_stream_host(stream_t *s)
+{
+  static char dev[16];
+  int n = 0;
+  if(s->streaming_ctrl && s->streaming_ctrl->url && s->streaming_ctrl->url->hostname)
+    return s->streaming_ctrl->url->hostname;
+  // a file on a network device ("smb1:/...", "ftp1:/..."): the device's
+  // name, a server in the home network for the rule (no dot)
+  while(s->url && s->url[n] && s->url[n] != ':' && n < (int)sizeof(dev) - 1)
+  {
+    dev[n] = s->url[n];
+    n++;
+  }
+  dev[n] = 0;
+  return dev;
+}
+
+// a file on a network share (SMB, FTP): MPlayer reads it as a file, the
+// device (smb2_devoptab.c, ftp_devoptab.c) talks to the server
+static int wii_device_file(stream_t *s)
+{
+  return s->type == STREAMTYPE_FILE && s->url &&
+    (!strncmp(s->url, "smb", 3) || !strncmp(s->url, "ftp", 3));
+}
+
+// a video over http (seekable, with a length) or a file on a share (SMB,
+// FTP: the device reconnects at the next read; 19/11, the user: "as Online
+// Media and DLNA") lost its connection before the end: connect again at the
+// same position, as long as the rule says. True:
+// connected again (the next read goes on from there). False: given up (the
+// reason in wii_net_gave_up) or the file is closing. Before (up to 389): 8
+// tries in about 8 s, then the end of the file - and the next episode
+static int wii_video_reconnect(stream_t *s)
+{
+  off_t pos = s->pos;
+  NetRetryResult res;
+  if(wii_net_gave_up)
+    return 0; // given up once: the file ends with the message, no new wait
+  if(!wii_video_retrying)
+  {
+    NetRetryBegin(&wii_video_retry, wii_stream_host(s));
+    wii_video_retrying = 1;
+    printf("stream: connection lost at %lld/%lld (%s)\n", (long long)pos, (long long)s->end_pos, wii_video_retry.host);
+  }
+  wii_stream_reconnecting = 1;
+  for(;;)
+  {
+    res = NetRetryWait(&wii_video_retry, wii_player_stops);
+    if(res != NET_RETRY_AGAIN)
+      break;
+    printf("stream: reconnecting at %lld\n", (long long)pos);
+    if(s->seek(s, pos) > 0 && s->fd >= 0)
+    {
+      wii_stream_reconnecting = 0;
+      return 1; // the rule ends at the first data (stream_read_internal)
+    }
+  }
+  wii_stream_reconnecting = 0;
+  if(res == NET_RETRY_STOPPED && !wii_stream_closing && controlledbygui != 2)
+  {
+    // only the cache thread stopped: the video went to the menu (Home). Not
+    // the end of the file: the wait goes on when the video does (the next
+    // read fails again and comes back here, the same wait and its times)
+    printf("stream: the video went to the menu, the wait goes on with it\n");
+    return 1;
+  }
+  NetRetryEnd(&wii_video_retry);
+  wii_video_retrying = 0;
+  if(res == NET_RETRY_NO_NETWORK || res == NET_RETRY_NO_SERVER)
+    wii_net_gave_up = res;
+  return 0;
+}
 #endif
 
 int stream_read_internal(stream_t *s, void *buf, int len)
@@ -360,6 +546,14 @@ int stream_read_internal(stream_t *s, void *buf, int len)
       stream_net_active_fd = s->fd;
 #endif
       len=s->streaming_ctrl->streaming_read(s->fd, buf, len, s->streaming_ctrl);
+      // no length, no seek: what kind of file it is, from its start
+      if(s->pos == 0 && len >= 8 && s->end_pos <= 0 && !s->seek && !wii_hls_active)
+      {
+        wii_stream_finite = wii_finite_container((unsigned char *)buf, len) || wii_http_octet;
+        if(wii_stream_finite)
+          printf("stream: a file with no length and no seek (%s)\n",
+            wii_finite_container((unsigned char *)buf, len) ? "a container with an end" : "sent as octet-stream");
+      }
       if (s->streaming_ctrl->status == streaming_stopped_e &&
           (!s->end_pos || s->pos == s->end_pos))
         s->eof = 1;
@@ -376,6 +570,17 @@ int stream_read_internal(stream_t *s, void *buf, int len)
 
 
   default:
+#ifdef GEKKO
+    // a file on a share read while playing: the device gives up at once,
+    // the network manager's rule waits (netretry.cpp)
+    if(stream_net_in_cache && wii_device_file(s))
+    {
+      NetPlaybackReadBegin();
+      len= s->fill_buffer ? s->fill_buffer(s, buf, len) : 0;
+      NetPlaybackReadEnd();
+      break;
+    }
+#endif
     len= s->fill_buffer ? s->fill_buffer(s, buf, len) : 0;
   }
 #ifdef GEKKO
@@ -388,6 +593,89 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     s->eof=1;
     s->buf_pos=s->buf_len=0;
     return 0;
+  }
+  // a live radio (no length, no seek): the server closed the connection or
+  // sent nothing for 10 s (the receive timeout). Connect again to the same
+  // address every 2 s for 30 s; the player shows "Reconnecting..." and waits
+  // (docs/NETWORK.md). Before: the end of the stream, the radio stopped
+  if(len==0 && s->type==STREAMTYPE_STREAM && s->end_pos<=0 && !s->seek && wii_stream_finite && s->pos > 0 &&
+     s->streaming_ctrl && s->streaming_ctrl->status == streaming_stopped_e)
+  {
+    // its length is known now: later reads stop here (stream_read_internal's
+    // first check), the cache and the seeks know where the file ends
+    printf("stream: the server sent the whole file (%lld bytes) and closed: the download is over\n", (long long)s->pos);
+    s->end_pos = s->pos;
+    wii_stream_complete = s->pos;
+    s->eof=1;
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
+  if(len<=0 && s->type==STREAMTYPE_STREAM && s->end_pos<=0 && !s->seek && stream_net_in_cache && wii_radio_gave_up)
+  {
+    s->eof=1; // given up once: it stays so (the file ends with the message)
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
+  if(len<=0 && s->type==STREAMTYPE_STREAM && s->end_pos<=0 && !s->seek && stream_net_in_cache &&
+     !wii_hls_active && !stop_cache_thread && !wii_stream_closing && controlledbygui != 2)
+  {
+    extern int http_live_reconnect(stream_t *s);
+    NetRetryResult res = NET_RETRY_AGAIN;
+    unsigned start = (unsigned)GetTimerMS(); // u64 on the Wii: kept to 32 bits on both sides
+    int r = 0, n = 0;
+    wii_radio_reconnecting = 1;
+    printf("radio: connection lost (%s), reconnecting\n",
+      len == 0 && s->streaming_ctrl && s->streaming_ctrl->status == streaming_stopped_e ? "closed by the server" : "closed or no data");
+    // how long and what for: the network manager's rule (netretry.cpp). The
+    // same wait goes on until sound comes again: a server that answers and
+    // closes at once (user's log 19/11: every second for 20 s, "Reconnecting"
+    // and "Buffering" swapping) gets its tries spaced out and its minute,
+    // instead of a new wait at each answer
+    wii_retry_data_since = 0; // lost again: the 5 s of sound start over
+    if(!wii_video_retrying)
+    {
+      NetRetryBegin(&wii_video_retry, wii_stream_host(s));
+      wii_video_retrying = 1;
+    }
+    for(;;)
+    {
+      res = NetRetryWait(&wii_video_retry, wii_player_stops);
+      if(res != NET_RETRY_AGAIN)
+        break;
+      n++;
+      printf("radio: try %d: connecting\n", n);
+      r = http_live_reconnect(s);
+      printf("radio: try %d: %s\n", n, r > 0 ? "answered" : (r == 0 ? "no answer" : "not an http radio"));
+      if(r != 0)
+        break;
+    }
+    wii_radio_reconnecting = 0;
+    if(r <= 0)
+    {
+      NetRetryEnd(&wii_video_retry); // given up or stopped
+      wii_video_retrying = 0;
+    }
+    s->buf_pos=s->buf_len=0;
+    if(r > 0)
+    {
+      // answered: the wait ends with the first sound (below, as a video)
+      wii_net_data_ms = (unsigned)GetTimerMS();
+      printf("radio: reconnected after %u.%u s (%d tries)\n", ((unsigned)GetTimerMS() - start) / 1000, ((unsigned)GetTimerMS() - start) % 1000 / 100, n);
+      s->eof=0;
+      return 0; // the cache thread reads again
+    }
+    if(res == NET_RETRY_NO_NETWORK || res == NET_RETRY_NO_SERVER)
+    {
+      printf("radio: given up (%s), stopped\n", res == NET_RETRY_NO_NETWORK ? "no network" : "no answer from the server");
+      wii_radio_gave_up = 1;
+      wii_net_gave_up = res;
+    }
+    if(r == 0)
+    {
+      s->eof=1;
+      return 0;
+    }
+    // r < 0: not an http radio (mms...): as before
   }
   // http stream ended before the end of the file: the server closed the
   // connection (long pause, timeout, network hiccup). Reconnect at the current
@@ -405,6 +693,17 @@ int stream_read_internal(stream_t *s, void *buf, int len)
   if(len<=0 && s->type==STREAMTYPE_STREAM && !(s->end_pos>0 && s->pos>=s->end_pos) &&
      !wii_stream_closing && !stop_cache_thread)
     wii_net_read_errors++;
+  // a file on a share whose read failed before its end: the same rule as a
+  // web video (before: the device waited 15 s at a time inside the read, a
+  // seek meanwhile froze the picture and the supervisor closed the video,
+  // user's log 19/11)
+  if(len<=0 && stream_net_in_cache && wii_device_file(s) && s->end_pos>0 && s->pos<s->end_pos &&
+     !stop_cache_thread && !wii_stream_closing)
+  {
+    s->buf_pos=s->buf_len=0;
+    s->eof = wii_video_reconnect(s) ? 0 : 1;
+    return 0;
+  }
   if(len<=0 && s->type==STREAMTYPE_STREAM && s->end_pos>0 && s->pos>=s->end_pos)
   {
     s->eof=1;
@@ -412,19 +711,11 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     return 0;
   }
   if(len<=0 && stream_net_in_cache && s->type==STREAMTYPE_STREAM && s->seek && s->end_pos>0 && s->pos<s->end_pos &&
+     !wii_hls_active && // a piece of a TV channel: the channel decides (stream_hls.c, hls_wait_connection)
      !stop_cache_thread && !wii_stream_closing) // the file is being closed: don't reconnect
   {
     s->buf_pos=s->buf_len=0;
-    if(_try < 8)
-    {
-      if(_try > 0) usleep(_try < 3 ? 300000 : 1000000);
-      printf("stream: connection lost at %lld/%lld, reconnect %i\n", (long long)s->pos, (long long)s->end_pos, _try);
-      _try++;
-      s->eof=0;
-      s->seek(s, s->pos);
-      return 0;
-    }
-    s->eof=1;
+    s->eof = wii_video_reconnect(s) ? 0 : 1;
     return 0;
   }
   // the file is being closed (end of film, next/previous, stop): a failed
@@ -502,6 +793,25 @@ eof_out:
   s->eof=0;
   s->pos+=len;
 #ifdef GEKKO
+  if(s->type == STREAMTYPE_STREAM)
+    wii_net_data_ms = (unsigned)GetTimerMS();
+  if(wii_video_retrying)
+  {
+    // a video: the first data ends the wait. A radio: 5 s of sound (a
+    // server that answers, sends a little and closes keeps the same wait
+    // and its spaced tries, user's log 19/11)
+    unsigned now = (unsigned)GetTimerMS();
+    int radio = s->type == STREAMTYPE_STREAM && s->end_pos <= 0;
+    if(radio && !wii_retry_data_since)
+      wii_retry_data_since = now ? now : 1;
+    if(!radio || now - wii_retry_data_since >= 5000)
+    {
+      printf("stream: reconnected, data again at %lld\n", (long long)s->pos);
+      NetRetryEnd(&wii_video_retry);
+      wii_video_retrying = 0;
+      wii_retry_data_since = 0;
+    }
+  }
   _try=0;
 #endif  
   return len;

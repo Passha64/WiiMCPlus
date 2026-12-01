@@ -21,7 +21,7 @@ MPLAYER		:=	$(CURDIR)/source/mplayer
 TARGET		:=	wiimc
 TARGETDIR	:=	executables
 BUILD		:=	build
-SOURCES		:=	source source/main source/menu source/browser source/settings \
+SOURCES		:=	source source/main source/menu source/browser source/settings source/look \
 			source/devices source/libwiigui source/utils source/external \
 			source/external/unzip
 DATA		:=	source/images source/lang source/fonts
@@ -43,6 +43,22 @@ CFLAGS		=	-g -O3 -Wall $(MACHDEP) $(INCLUDE) $(FREETYPE_CFLAGS) \
 # Mbed TLS (https, utils/tls.c): our settings on top of the library's,
 # the same ones source/mbedtls/Makefile.wii builds it with
 CFLAGS		+=	-DMBEDTLS_USER_CONFIG_FILE=\"wiimc_tls_config.h\"
+# test build for tools/test (make TEST=1): plays the scenario of the SD card
+# (source/main/testmode.cpp). Its own objects and executables/wiimc-test.*,
+# so it never mixes with the normal build.
+ifeq ($(TEST),1)
+TARGET		:=	wiimc-test
+BUILD		:=	build-test
+CFLAGS		+=	-DWIIMC_TEST
+endif
+# diagnostic build (make DIAG=1): the start-up diary goes on for a minute
+# after the start with every line printed (bootlog.cpp). Its own objects
+# and executables/wiimc-diag.*
+ifeq ($(DIAG),1)
+TARGET		:=	wiimc-diag
+BUILD		:=	build-diag
+CFLAGS		+=	-DWIIMC_BOOT_TAIL
+endif
 CXXFLAGS	=	$(CFLAGS)
 LDFLAGS		=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 LDFLAGS		+=	-L../buildtools
@@ -54,6 +70,10 @@ LDFLAGS		+=	-Wl,--wrap,free -Wl,--wrap,realloc -Wl,--wrap,malloc -Wl,--wrap,call
 # the crash screen is made visible even when the picture was blanked
 # (source/utils/crashscreen.c, fix219)
 LDFLAGS		+=	-Wl,--wrap,c_default_exceptionhandler
+# net_gethostbyname one call at a time, a copy of the answer for each thread
+# (source/utils/net_resolve.c, fix436: two threads at once broke the
+# network's heap)
+LDFLAGS		+=	-Wl,--wrap,net_gethostbyname
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
@@ -188,12 +208,21 @@ reload:
 else
 
 DEPENDS	:=	$(OFILES:.o=.d)
+# MPlayer's library, seen from the build folder
+LIBMPLAYER	:=	$(CURDIR)/../source/mplayer/libmplayerwii.a
 
 #---------------------------------------------------------------------------------
 # main targets
 #---------------------------------------------------------------------------------
 $(OUTPUT).dol: $(OUTPUT).elf
-$(OUTPUT).elf: $(OFILES)
+# libogc2's interrupt disable can leave a thread with another's float
+# registers: fixed in the linked program (tools/build/msr_fp_fix.py, 21/11)
+	@python3 $(CURDIR)/../tools/build/msr_fp_fix.py $<
+	@echo output ... $(notdir $@)
+	@elf2dol $< $@
+# relink when MPlayer's library changed too (a change in source/mplayer only
+# rebuilt the library: the old player stayed in the program, fix317)
+$(OUTPUT).elf: $(OFILES) $(LIBMPLAYER)
 
 #---------------------------------------------------------------------------------
 # This rule links in binary data with .ttf, .lang, .png, and .jpg extensions
@@ -205,7 +234,7 @@ $(OUTPUT).elf: $(OFILES)
 network_wii_aligned.o: $(LIBOGC_LIB)/libogc.a
 	@echo network_wii.o: aligned net heap buffers
 	@$(AR) p $< network_wii.o > network_wii_orig.o
-	@$(OBJCOPY) --redefine-sym mspace_malloc=wiimc_net_mspace_malloc network_wii_orig.o $@
+	@$(OBJCOPY) --redefine-sym mspace_malloc=wiimc_net_mspace_malloc --redefine-sym mspace_free=wiimc_net_mspace_free network_wii_orig.o $@
 
 %.ttf.o %_ttf.h : %.ttf
 	@echo $(notdir $<)

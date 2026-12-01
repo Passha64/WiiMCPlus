@@ -624,3 +624,9 @@ msgstr "Nincs adat"
 
 msgid "Server not responding"
 msgstr "A szerver nem válaszol"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "A Wii nem tudott csatlakozni a hálózathoz. Ellenőrizd a kapcsolatot a Wii beállításokban (és, ha USB hálózati adaptert használsz, hogy be van-e dugva)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "Az USB-meghajtó nem válaszol. Lehet, hogy nem kap elég áramot a Wii-től: próbálj meg egy saját tápegységes USB-elosztót, vagy húzd ki a többi USB-eszközt."

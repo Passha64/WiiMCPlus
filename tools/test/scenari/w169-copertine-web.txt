@@ -1,0 +1,19 @@
+descrizione [16:9] Media online: la copertina di una voce web (a destra) e il logo della radio nella striscia arrivano dal server web
+schermo 16:9
+durata 120
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-copertine.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 3
+aspetta 5000
+foto copertina-a-destra
+premi A
+aspetta-log 40000 radio: playing on with
+aspetta 5000
+foto logo-nella-striscia
+fine

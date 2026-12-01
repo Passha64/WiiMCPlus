@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="1.1.1">
+<link name="Vimeo" addr="http://@HOST@:8095/wiimc/vimeo/?q=prova" />
+<link name="Dailymotion" addr="http://@HOST@:8095/wiimc/dailymotion/?q=prova" />
+<link name="TV" addr="http://@HOST@:8095/wiimc/iptv/?q=prova" />
+</file>

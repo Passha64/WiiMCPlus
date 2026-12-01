@@ -1,0 +1,30 @@
+descrizione Tema Night dalla SD (consegnato in themes/): elenco, impostazioni, Rete e tastiera leggibili
+durata 120
+file-sd dati/themes/night.xml themes/Night/theme.xml
+impostazione themeSd Night
+impostazione language 5
+aspetta 12000
+foto sorgenti
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+foto impostazioni
+punta-sezione 10
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 1000
+foto rete
+punta 190 368
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2000
+foto tastiera
+fine
+atteso theme:

@@ -47,6 +47,8 @@
 #include "libmpdemux/demuxer.h"
 #include "osdep/timer.h"
 #include "../../utils/tls.h" // AES-128 (fix268)
+#include "../../main/errors.h" // WII_ERROR_LOST (docs/ERRORS.md)
+#include "../../devices/netmanager.h" // a lost connection: the rule of netretry.cpp
 
 #define HLS_MAX_TEXT      (512*1024)   // biggest list read
 #define HLS_LIVE_START    3            // a live list starts this many pieces from its end
@@ -116,6 +118,49 @@ static int hls_stop(void)
 {
     return controlledbygui == 2 || wii_stream_closing ||
            (stream_net_in_cache && stop_cache_thread);
+}
+
+static bool hls_stop_wait(void)
+{
+    return hls_stop() != 0;
+}
+
+// a piece or the list could not be read: if the Wii's network or the
+// internet is missing, wait for them as the network manager's rule says
+// (up to 10 minutes, "Connection lost" on the screen) and count no failure:
+// 1, try again now. 0: the way is there (the server's failure: counted as
+// before) or the wait was given up / stopped (wii_net_gave_up says which).
+// Before (user, 19/11): "Buffering" all along, the failures counted while
+// the cable was out
+static int hls_wait_connection(hls_priv_t *h)
+{
+    extern volatile int wii_stream_reconnecting; // stream.c: the player keeps drawing the wait
+    extern volatile int wii_net_gave_up;         // stream.c: the message at the end (mplayer.c)
+    char host[128];
+    const char *p = h->media_url ? strstr(h->media_url, "://") : NULL;
+    int n = 0;
+    NetRetry r;
+    NetRetryResult res;
+
+    if(!p)
+        return 0;
+    p += 3;
+    while(p[n] && p[n] != ':' && p[n] != '/' && n < (int)sizeof(host) - 1) {
+        host[n] = p[n];
+        n++;
+    }
+    host[n] = 0;
+    if(NetCheckPath(host) == NET_PATH_OK)
+        return 0;
+    mp_msg(MSGT_NETWORK, MSGL_WARN, "hls: the connection is missing, waiting for it\n");
+    NetRetryBegin(&r, host);
+    wii_stream_reconnecting = 1;
+    res = NetRetryWait(&r, hls_stop_wait); // back: NET_RETRY_AGAIN
+    wii_stream_reconnecting = 0;
+    NetRetryEnd(&r);
+    if(res == NET_RETRY_NO_NETWORK)
+        wii_net_gave_up = res;
+    return res == NET_RETRY_AGAIN;
 }
 
 // an http stream of MPlayer, freed completely (free_stream leaves the
@@ -569,6 +614,10 @@ static int hls_open_next(hls_priv_t *h)
                 h->failures = 0;
                 return 1;
             }
+            if(hls_wait_connection(h)) {
+                h->next_seq--; // the same piece again, the network is back
+                continue;
+            }
             mp_msg(MSGT_NETWORK, MSGL_WARN, "hls: piece %s could not be opened, next\n", url);
             if(++h->failures >= HLS_MAX_FAILURES)
                 return 0;
@@ -590,6 +639,8 @@ static int hls_open_next(hls_priv_t *h)
         }
         int r = hls_load_media(h);
         wii_hls_waiting = 0;
+        if(r <= 0 && hls_wait_connection(h))
+            continue; // the list again, the network is back
         if(r < 0)
             return 0;
         if(r == 0 && ++h->failures >= HLS_MAX_FAILURES)
@@ -630,10 +681,11 @@ static int hls_fill_buffer(stream_t *s, char *buffer, int max_len)
             // a live channel never ends by itself: if it was not stopped by
             // the user, the server stopped giving pieces or lists. Said to
             // the user (fix217: Boing Plus closed without a word)
-            if(!h->endlist && !hls_stop()) {
+            extern volatile int wii_net_gave_up;
+            if(!h->endlist && !hls_stop() && !wii_net_gave_up) { // given up for the network: its own message
                 extern int wii_error;
                 mp_msg(MSGT_NETWORK, MSGL_ERR, "hls: the channel stopped sending\n");
-                wii_error = 8; // WII_ERROR_LOST (mplayer.c)
+                wii_error = WII_ERROR_LOST; // main/errors.h
             }
             break;
         }

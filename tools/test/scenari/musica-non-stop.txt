@@ -1,0 +1,46 @@
+descrizione Musica non stop (utente 25/11): con Ripeti spento, finita la coda (una canzone di 30 s) parte la radio scelta; prima, sotto l'ultima canzone della coda si vede quale radio partira'. La radio e' tra le preferite: si passa a Media online in quella lista, la radio selezionata, e B dal riproduttore torna li'
+durata 200
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/preferite-non-stop.m3u lists/Favourites.m3u
+impostazione nonStop 1
+impostazione nonStopUrl http://@HOST@:8090/live
+impostazione nonStopName Radio di prova non stop
+impostazione musicOrderV 1
+impostazione musicRepeat 0
+impostazione musicShuffle 0
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: a song started: the player opens
+aspetta 3000
+puntatore-via
+foto coda-con-radio-dopo
+aspetta-log 60000 non-stop: Radio di prova non stop starts from its list
+aspetta-log 30000 player: a radio (no queue, Live)
+aspetta 5000
+foto radio-partita
+premi B
+aspetta 3000
+foto lista-preferite
+premi DESTRA
+aspetta 300
+fine
+atteso non-stop: Radio di prova non stop selected in the list
+atteso non-stop: the queue is over, the radio next
+atteso radio: the station playing is now called "Radio di prova non stop"

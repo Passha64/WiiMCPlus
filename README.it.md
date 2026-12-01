@@ -3,7 +3,7 @@
 **Un lettore multimediale per Nintendo Wii: video, musica, radio e canali TV
 via internet da SD, USB, dal tuo PC (SMB, FTP, DLNA) e dal web.**
 
-WiiMC+ 1.1.1 è basato su WiiMC 3.1.0, che a sua volta è basato su
+WiiMC+ 1.1.2 è basato su WiiMC 3.1.0, che a sua volta è basato su
 [WiiMC](https://github.com/dborth/wiimc) di Tantric e rodries e su WiiMC-SS
 di Diego A. Di Passha64, realizzato con l'aiuto dell'IA.
 
@@ -30,7 +30,7 @@ Album: Meiko Nakahara, Coconuts House (1982); copertina © dei rispettivi propri
 
 ## Scaricare e installare
 
-1. Scarica `WiiMCPlus-1.1.1.zip` dalla pagina [Releases](../../releases).
+1. Scarica `WiiMCPlus-1.1.2.zip` dalla pagina [Releases](../../releases).
 2. Copia la cartella `apps` nella radice della scheda SD o della chiavetta
    USB. Se stai aggiornando, uniscila a quella che c'è già: impostazioni e
    liste restano.
@@ -44,7 +44,7 @@ la vuoi, copiala tu in `apps/wiimcplus`.
 **Canale per il menu Wii (facoltativo):** `WiiMCPlus-Channel-Installer-1.1.0.zip`,
 sempre nella pagina Releases, installa un canale WiiMC+. Copia la sua cartella
 `apps` sulla scheda SD e avvia l'installer dall'Homebrew Channel. Il canale
-avvia WiiMC+ dalla scheda SD, quindi va bene anche con la 1.1.1. Un vecchio
+avvia WiiMC+ dalla scheda SD, quindi va bene anche con la 1.1.2. Un vecchio
 canale WiiMC può restare: continua ad aprire il vecchio WiiMC.
 
 Se dopo un aggiornamento WiiMC+ non parte bene, tieni premuto **B** mentre

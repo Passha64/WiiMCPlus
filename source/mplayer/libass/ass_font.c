@@ -39,7 +39,7 @@
 #ifdef GEKKO
 //#include "../../utils/mem2_manager.h"
 //int once_fnt = 0;
-extern const int font_ttf[];
+extern const unsigned char font_ttf[], font_ttf_end[]; // the menu's font, built in (bin2o)
 extern int font_mem;
 extern int mono_mem;
 extern unsigned font_mem_size;
@@ -122,88 +122,118 @@ static void buggy_font_workaround(FT_Face face)
     }
 }
 
+/* WiiMC+ (fix495, docs/SUBTITLES.md): the subtitle fonts, one per language,
+   in the app folder (fonts/subtitles/, made by tools/make_sub_fonts.py).
+   They are NOT loaded into memory: FreeType reads from the file only what a
+   letter needs, libass keeps the letters already drawn. The first face of a
+   font is latin.ttf (or the user's subfont.ttf, or the menu's built-in font);
+   a letter it does not have adds the file of its script. */
+char wii_subfonts_dir[256] = "";   // ".../fonts/subtitles/", set by playback.cpp ("" = no folder)
+char wii_sub_lang[16] = "";        // language of the subtitle track ("jpn", "chi"...), "" unknown
+
+static int is_han(uint32_t ch)
+{
+    return (ch >= 0x3400 && ch <= 0x9FFF) || (ch >= 0xF900 && ch <= 0xFAFF) || (ch >= 0x20000 && ch <= 0x2FFFF);
+}
+
+// the subtitle font for a letter, NULL: the Latin one (first face)
+static const char *wii_font_for(uint32_t ch)
+{
+    if ((ch >= 0x370 && ch <= 0x3FF) || (ch >= 0x1F00 && ch <= 0x1FFF))
+        return "greek";
+    if ((ch >= 0x400 && ch <= 0x52F) || (ch >= 0x1C80 && ch <= 0x1C8F) || (ch >= 0x2DE0 && ch <= 0x2DFF) || (ch >= 0xA640 && ch <= 0xA69F))
+        return "cyr";
+    if ((ch >= 0x3040 && ch <= 0x30FF) || (ch >= 0x31F0 && ch <= 0x31FF) || (ch >= 0xFF66 && ch <= 0xFF9F))
+        return "jp";
+    if ((ch >= 0xAC00 && ch <= 0xD7A3) || (ch >= 0x1100 && ch <= 0x11FF) || (ch >= 0x3130 && ch <= 0x318F))
+        return "ko";
+    if (is_han(ch) || (ch >= 0x3000 && ch <= 0x303F) || (ch >= 0xFF00 && ch <= 0xFFEF)) {
+        // ideograms: the language of the track says which; else simplified Chinese
+        // (a Japanese line has kana too, and the kana bring jp.ttf, tried first then)
+        const char *l = wii_sub_lang;
+        if (!strncasecmp(l, "ja", 2) || !strncasecmp(l, "jp", 2)) return "jp";
+        if (!strncasecmp(l, "ko", 2)) return "ko";
+        if (strcasestr(l, "tw") || strcasestr(l, "hk") || strcasestr(l, "hant") || !strcasecmp(l, "cht")) return "tc";
+        return "sc";
+    }
+    return NULL;
+}
+
+static int has_face_file(ASS_Font *font, const char *name)
+{
+    int i;
+    for (i = 0; i < font->n_faces; i++)
+        if (font->face_file[i] && !strcmp(font->face_file[i], name))
+            return 1;
+    return 0;
+}
+
+// open a subtitle font from the SD (FreeType reads it as it needs, nothing loaded)
+static int open_file_face(ASS_Font *font, const char *name, FT_Face *face)
+{
+    char path[320];
+    if (!wii_subfonts_dir[0])
+        return -1;
+    snprintf(path, sizeof(path), "%s%s.ttf", wii_subfonts_dir, name);
+    if (FT_New_Face(font->ftlibrary, path, 0, face)) {
+        ass_msg(font->library, MSGL_WARN, "subtitle font %s not found", path);
+        return -1;
+    }
+    printf("subs: font %s.ttf (%ld letters, read from the file)\n", name, (long)(*face)->num_glyphs);
+    return 0;
+}
+
 /**
  * \brief Select a face with the given charcode and add it to ASS_Font
  * \return index of the new face in font->faces, -1 if failed
  */
 static int add_face(void *fc_priv, ASS_Font *font, uint32_t ch)
 {
-    char *path;
-    int index;
     FT_Face face;
-    int error;
-    //int mem_idx;
+    const char *name = NULL;
+    int error = -1;
 
     if (font->n_faces == ASS_FONT_MAX_FACES)
         return -1;
 
-    path =
-        fontconfig_select(font->library, fc_priv, font->desc.family,
-                          font->desc.treat_family_as_pattern,
-                          font->desc.bold, font->desc.italic, &index, ch);
-    if (!path)
+    if (ch == 0) {
+        // the first face: the user's own font first (monospace.ttf / subfont.ttf)
+        if (have_mono && monospaced)
+            error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)mono_mem, mono_mem_size, 0, &face);
+        else if (subtitleFontFound)
+            error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)font_mem, font_mem_size, 0, &face);
+        else if (!open_file_face(font, monospaced ? "mono" : "latin", &face)) {
+            error = 0;
+            name = monospaced ? "mono" : "latin";
+        } else // no folder of the subtitle fonts: the menu's font, built in (its real size: 0x8450 was the old font's)
+            error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)font_ttf, font_ttf_end - font_ttf, 0, &face);
+    } else {
+        // a letter the faces so far do not have: the file of its script, then
+        // the other ideogram files (Chinese and Japanese share the ideograms)
+        static const char *han_order[] = { "sc", "tc", "jp", "ko", NULL };
+        int i;
+        name = wii_font_for(ch);
+        if (!name)
+            name = "latin";
+        if (has_face_file(font, name)) {
+            name = NULL;
+            if (is_han(ch))
+                for (i = 0; han_order[i]; i++)
+                    if (!has_face_file(font, han_order[i])) { name = han_order[i]; break; }
+        }
+        if (!name || open_file_face(font, name, &face))
+            return -1;
+        error = 0;
+    }
+
+    if (error) {
+        ass_msg(font->library, MSGL_WARN, "Error opening the subtitle font");
         return -1;
+    }
 
-  /*  mem_idx = find_font(font->library, path);
-    if (mem_idx >= 0) {
-        error =
-            FT_New_Memory_Face(font->ftlibrary,
-                               (unsigned char *) font->library->
-                               fontdata[mem_idx].data,
-                               font->library->fontdata[mem_idx].size, index,
-                               &face);
-        if (error) {
-            ass_msg(font->library, MSGL_WARN,
-                    "Error opening memory font: '%s'", path);
-            free(path);
-            return -1;
-        }
-    } else { */
-        //error = FT_New_Face(font->ftlibrary, path, index, &face);
-		/* MEM FONT START */
-	/*	unsigned *fnt_buf = (unsigned *) malloc(1*1024*1024);
-		//unsigned *fnt_buffer = (unsigned *) mem2_malloc(1*1024*1024, MEM2_OTHER);
-		
-		FILE *ft = fopen("sd1:/apps/wiimc/monospace.ttf", "rb");
-		if (ft == NULL)
-			return -1;
-		fseeko(ft, 0, SEEK_END);
-		FT_Long fsize = ftello(ft);
-		//rewind(ft);
-		fseeko(ft, 0, SEEK_SET);  // The same as rewind(ft)
-		
-		//unsigned *fnt_buffer = (unsigned *) mem2_malloc(fsize, MEM2_OTHER);
-		//unsigned *fnt_buffer = (unsigned *) malloc(fsize);
-
-		fread (&fnt_buf, 1, fsize, ft);
-		fclose(ft); */
-		
-		/*int *name = (int *) 0x8076A310;
-	if(*name != 0x44696567)
-		ExitRequested = true;*/
-		
-		if (have_mono && monospaced)
-			error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)mono_mem, mono_mem_size, index, &face);
-		else if(!subtitleFontFound)
-			error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)font_ttf, 0x8450, 0, &face);
-		else
-			error = FT_New_Memory_Face(font->ftlibrary, (FT_Byte *)font_mem, font_mem_size, index, &face);
-
-	//	once_fnt = 1;
-		/* MEM FONT END */
-        if (error) {
-            ass_msg(font->library, MSGL_WARN,
-                    "Error opening font: '%s', %d", path, index);
-            free(path);
-            return -1;
-        }
-   // }
-    //charmap_magic(font->library, face);
-   // buggy_font_workaround(face);
-
+    font->face_file[font->n_faces] = name;
     font->faces[font->n_faces++] = face;
     ass_face_set_size(face, font->size);
-    free(path);
     return font->n_faces - 1;
 }
 
@@ -217,6 +247,14 @@ ASS_Font *ass_font_new(Cache *font_cache, ASS_Library *library,
     int error;
     ASS_Font *fontp;
     ASS_Font font;
+
+    // WiiMC+ (fix495): the family of the style is not used (the subtitle fonts
+    // are ours, add_face): every style shares one font per bold/italic, so a
+    // file with many styles opens each font file once, not once per style
+    ASS_FontDesc wii_desc = *desc;
+    wii_desc.family = "wiimc";
+    wii_desc.treat_family_as_pattern = 0;
+    desc = &wii_desc;
 
     fontp = ass_cache_get(font_cache, desc);
     if (fontp)
@@ -502,7 +540,7 @@ int ass_font_get_index(void *fcpriv, ASS_Font *font, uint32_t symbol,
             *face_index = i;
     }
 
-#ifdef CONFIG_FONTCONFIG
+#if 1 // WiiMC+ (fix495): no fontconfig, but a missing letter brings the subtitle font of its script (add_face)
     if (index == 0) {
         int face_idx;
         ass_msg(font->library, MSGL_INFO,

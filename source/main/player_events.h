@@ -71,6 +71,7 @@ void LoadingStatusBytes(unsigned int bytes);
 #define PLAYER_NET_RECONNECTING  1 // reopening the connection after a pause
 #define PLAYER_NET_BUFFERING     2 // waiting for data, percent of the target
 #define PLAYER_NET_NO_DATA       3 // waiting, but nothing arrives for 10 s
+#define PLAYER_NET_WAITING_NETWORK 4 // connection lost: waiting for the network or the internet (netretry.cpp)
 void PlayerNetState(int state, int percent);
 
 // Popup over the video (title NULL hides it; the throbber spins on each

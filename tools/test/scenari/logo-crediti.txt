@@ -1,0 +1,13 @@
+descrizione Il logo e' un'immagine (utente 25/11): nella barra in alto con il tema predefinito, e nei crediti (A sul logo) piu' grande
+durata 60
+aspetta 12000
+foto barra
+punta 565 40
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 500
+foto crediti
+fine
+vietato logo: sd

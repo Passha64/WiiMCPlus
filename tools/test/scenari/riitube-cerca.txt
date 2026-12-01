@@ -1,0 +1,28 @@
+descrizione RiiTube, una ricerca (PLX con type=video, come il vero): il video parte con una sola richiesta, senza controlli prima
+durata 150
+server riitube
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: My Lists, YouTube - Più popolari, YouTube - Ricerca prova, YouTube - Tendenze
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 4000
+foto elenco
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 90000 Starting playback
+aspetta 10000
+foto video
+fine
+vietato octet-stream', its headers alone
+vietato its first bytes
+vietato radio: connection lost

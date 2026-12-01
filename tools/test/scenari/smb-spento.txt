@@ -1,0 +1,31 @@
+descrizione Il server SMB si spegne mentre la cartella e' aperta: WiiMC+ deve dare un messaggio, non bloccarsi
+durata 300
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+foto cartelle
+host spegni smb
+aspetta 3000
+# apre Video con il server spento
+punta-riga 2
+aspetta 500
+premi A
+aspetta 20000
+foto dopo-20s
+aspetta 40000
+foto dopo-60s
+premi A
+aspetta 3000
+foto dopo-A
+# il menu deve ancora rispondere
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 4000
+foto impostazioni
+fine

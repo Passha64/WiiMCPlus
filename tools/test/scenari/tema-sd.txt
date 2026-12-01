@@ -1,0 +1,12 @@
+descrizione Tema dalla SD: themes/orange-crt/theme.xml scelto con l'impostazione themeSd; i colori del file sopra Default (un colore sbagliato resta quello di Default, <sizes margin> scritto nel log come non usato: si usa solo radius)
+durata 80
+file-sd dati/themes/orange-crt.xml themes/orange-crt/theme.xml
+impostazione themeSd orange-crt
+aspetta 9000
+punta 300 200
+aspetta 800
+foto tema-sd
+fine
+atteso theme: "Orange CRT" from
+atteso is not #rrggbb
+atteso theme: <sizes> only radius is used for now

@@ -6,6 +6,10 @@
  * Implemented by hax
  ****************************************************************************/
 
+extern bool WaitForNetwork(int maxSec); // networkop.cpp (fix313)
+extern void NetConnectResult(int result); // networkop.cpp (fix315)
+extern bool NetRestartIfStuck(void);
+extern bool NetPlaybackRead(void); // netretry.cpp: a read of the playing file: give up at once, the rule waits
 #include <malloc.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -20,6 +24,7 @@
 #include <network.h>
 
 #include "ftp_devoptab.h"
+#include "netcancel.h" // B while a folder is being read (fix299)
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -274,7 +279,7 @@ static bool SocketSend(SOCKET theSocket, const char* buf, size_t count)
 		if(ret==-EAGAIN)
 		{
 			t2=ticks_to_millisecs(gettime());
-			if( (t2 - t1) > NET_TIMEOUT)
+			if( (t2 - t1) > NET_TIMEOUT || NetCancel_Now())
 			{
 				return false;	/* timeout */
 			}
@@ -316,7 +321,7 @@ static int SocketRecv(SOCKET theSocket, char* buf, size_t count, bool exitonempt
 		if(ret==-EAGAIN)
 		{
 			t2=ticks_to_millisecs(gettime());
-			if( (t2 - t1) > NET_TIMEOUT)
+			if( (t2 - t1) > NET_TIMEOUT || NetCancel_Now())
 			{
 				return -1;	/* timeout */
 			}
@@ -565,14 +570,17 @@ static bool ftp_doconnect( ftp_env* env )
 		ret = net_connect( env->ctrl_socket, (struct sockaddr*)&server_addr, sizeof(server_addr) );
 		t2=ticks_to_millisecs(gettime());
 		usleep(1000);
-		if(t2-t1 > NET_TIMEOUT) break; // 10 secs to try to connect to handle->server_addr
+		if(t2-t1 > NET_TIMEOUT || NetCancel_Now()) break; // 10 secs to try to connect to handle->server_addr
 	} while(ret!=-EISCONN);
 
 	if( ret!=-EISCONN )
 	{
 		NET_PRINTF( "ftp_doconnect() - cant connect to '%s'\n", env->hostname );
+		if(!NetCancel_Now())
+			NetConnectResult(ret == -ECONNREFUSED ? 0 : -1); // fix315
 		return false;
 	}
+	NetConnectResult(1);
 
 
 	if( ftp_get_response(env) != 220 )
@@ -653,7 +661,13 @@ static int ftp_reconnect(ftp_env* env)
 	// ftp_doconnect() returns bool: the old check (res >= 0) was always true,
 	// so a failed reconnect was reported as success.
 	ftp_stat_reconn++;
-	if(ftp_doconnect(env))
+	// the Wii may have lost its own network: wait for it to start again,
+	// then the login (fix313)
+	// a read of the playing file: one try, no waiting here: the network
+	// manager's rule waits for the network (netretry.cpp, 19/11)
+	if(ftp_doconnect(env) ||
+		(!NetPlaybackRead() && net_gethostip() == 0 && WaitForNetwork(15) && ftp_doconnect(env)) ||
+		(!NetPlaybackRead() && net_gethostip() != 0 && NetRestartIfStuck() && ftp_doconnect(env))) // fix315
 	{
 		NET_PRINTF( "ftp_reconnect() - ok\n", 0 );
 		return 0;
@@ -872,7 +886,7 @@ execute_open_actv_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -896,7 +910,7 @@ execute_open_actv_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -927,7 +941,7 @@ execute_open_actv_retry:
 				{
 					t2 = ticks_to_millisecs(gettime());
 
-					if ( t2 - t1 > NET_TIMEOUT)
+					if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 					{
 						return -1;
 					}
@@ -949,7 +963,7 @@ execute_open_actv_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -972,7 +986,7 @@ execute_open_actv_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -1050,7 +1064,7 @@ execute_open_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -1068,7 +1082,7 @@ execute_open_retry:
 			//No response!
 			t2 = ticks_to_millisecs(gettime());
 
-			if ( t2 - t1 > NET_TIMEOUT)
+			if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 			{
 				return -1;
 			}
@@ -1122,7 +1136,7 @@ execute_open_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -1150,7 +1164,7 @@ execute_open_retry:
 				{
 					t2 = ticks_to_millisecs(gettime());
 
-					if ( t2 - t1 > NET_TIMEOUT)
+					if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 					{
 						return -1;
 					}
@@ -1171,7 +1185,7 @@ execute_open_retry:
 			{
 				t2 = ticks_to_millisecs(gettime());
 
-				if ( t2 - t1 > NET_TIMEOUT)
+				if ( t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 				{
 					return -1;
 				}
@@ -1210,7 +1224,7 @@ execute_open_retry:
 			ret = net_connect(*data_sock,(struct sockaddr*)&server_addr,sizeof(server_addr));
 			t2=ticks_to_millisecs(gettime());
 			usleep(1000);
-			if(t2-t1 > NET_TIMEOUT ) break; // 3 secs to try to connect to handle->server_addr
+			if(t2-t1 > NET_TIMEOUT || NetCancel_Now() ) break; // 3 secs to try to connect to handle->server_addr
 		} while(ret!=-EISCONN);
 
 		if(ret!=-EISCONN)
@@ -1515,7 +1529,7 @@ loaddir_retry:
 		if(res == -EAGAIN)
 		{
 			t2=ticks_to_millisecs(gettime());
-			if (t2 - t1 > NET_TIMEOUT)
+			if (t2 - t1 > NET_TIMEOUT || NetCancel_Now())
 			{
 				return false;
 			}
@@ -1767,8 +1781,9 @@ read_retry:
 	{
 		//Couldn't open data connection. The control connection may have been
 		//closed by the server (idle timeout during a long pause): start over
-		//with a fresh login and resume from 'offset' with REST.
-		if(++attempts < FTP_READ_RETRIES)
+		//with a fresh login and resume from 'offset' with REST. While playing
+		//only once: then the network manager's rule (19/11)
+		if(++attempts < (NetPlaybackRead() ? 2 : FTP_READ_RETRIES))
 		{
 			ftp_hard_reset(env);
 			usleep(200000);
@@ -1782,7 +1797,7 @@ read_retry:
 	{
 		//Data connection died or stalled. The old code retried on the same
 		//dead socket forever (freeze after resuming a long pause).
-		if(++attempts < FTP_READ_RETRIES)
+		if(++attempts < (NetPlaybackRead() ? 2 : FTP_READ_RETRIES))
 		{
 			ftp_hard_reset(env);
 			usleep(200000);
@@ -2830,7 +2845,11 @@ void ftpClose(const char* name)
 	env=FindFTPEnv(name);
 	if(env==NULL) return;
 
-	RemoveDevice(env->name);
+	{
+		char rm[20]; // "ftp1:": without the colon the default device was removed instead (fix301)
+		snprintf(rm, sizeof(rm), "%s:", env->name);
+		RemoveDevice(rm);
+	}
 
 	_FTP_lock();
 	FTP_Close(env);
@@ -2943,7 +2962,7 @@ static bool net_printf( const char *fmt, ... )
 			ret = net_connect(debug_sock,(struct sockaddr*)&server_addr,sizeof(server_addr));
 			t2=ticks_to_millisecs(gettime());
 			usleep(1000);
-			if(t2-t1 > NET_TIMEOUT) break; // 10 secs to try to connect to handle->server_addr
+			if(t2-t1 > NET_TIMEOUT || NetCancel_Now()) break; // 10 secs to try to connect to handle->server_addr
 		} while(ret!=-EISCONN);
 
 		if(ret!=-EISCONN)
@@ -2962,7 +2981,7 @@ static bool net_printf( const char *fmt, ... )
 		if(ret==-EAGAIN)
 		{
 			t2=ticks_to_millisecs(gettime());
-			if( (t2 - t1) > NET_TIMEOUT)
+			if( (t2 - t1) > NET_TIMEOUT || NetCancel_Now())
 			{
 				net_close_blocking(debug_sock);
 				debug_sock = INVALID_SOCKET;

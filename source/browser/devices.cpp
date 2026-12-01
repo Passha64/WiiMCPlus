@@ -10,6 +10,7 @@
 #include <gccore.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <malloc.h> // memalign (DiscRead)
 #include <string.h>
 #include <ogcsys.h>
 #include <dirent.h>
@@ -33,6 +34,7 @@
 #include <ogc/lwp_watchdog.h>      // gettime, diff_sec
 
 extern "C" {
+#include "bootlog.h"
 #include "mplayer/libdvdcss/libdvdcss.h"
 }
 
@@ -40,10 +42,15 @@ extern "C" {
 #include "fileop.h"
 #include "networkop.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "filebrowser.h"
 #include "settings.h"
 #include "player.h"
+#include "player_state.h" // PlayerDropFile
 #include "devices/dlna.h"
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "utils/safedir.h" // SafeMkdir: mkdir crashes on a device not mounted
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 #define THREAD_SLEEP 100 // us; the same value as in fileop.cpp
 #define DEVICESTACK (32*1024)
@@ -73,8 +80,30 @@ static int deviceHalt = 0;
  * This checks our devices for changes (SD/USB/DVD)
  ***************************************************************************/
 static int devsleep;
+// a USB drive present but with no partition mounted is tried again every
+// 2 s this many times (a hard disk still starting up, fix303); then it
+// waits until the drive is unplugged
+#define USB_MOUNT_TRIES 15
+static int usbMountTries = 0;
+static bool usbWaitedForNet = false; // fix304: first USB look after the network start
+static bool usbReadFailed = false;   // fix305: the last FindPartitions() could not read the USB drive
+volatile bool usbNotAnswering = false; // fix305: shown by MenuBrowse(), see fileop.h
 static bool MountPartitions(int device, int silent);
 static void UnmountPartitions(int device);
+
+// WiiMC+'s own folder (appPath) and its device (docs/DEVICES.md)
+volatile bool appDeviceGone = false;     // its device was taken out: nothing can be saved
+volatile bool appDeviceGoneTell = false; // the menu says so, once
+static bool AppOnDevice(int device);
+static void AppDeviceBack(int device);
+
+// a device was taken out: the player and the navigation are told, each
+// decides for itself (the file on it is dropped, the DVD menu goes back)
+static void TellDeviceGone(int device, const char *why)
+{
+	bool dropped = PlayerDeviceGone(device, why);
+	MenuDeviceGone(device, dropped);
+}
 
 static void * devicecallback (void *arg)
 {
@@ -95,15 +124,15 @@ static void * devicecallback (void *arg)
 		{
 			if(!sd->isInserted(sd)) // device was removed
 			{
+				if(AppOnDevice(DEVICE_SD))
+				{
+					printf("devices: the SD card with WiiMC+'s folder was taken out: nothing can be saved until it is back\n");
+					appDeviceGone = appDeviceGoneTell = true;
+				}
 				UnmountPartitions(DEVICE_SD);
 				sd->shutdown(sd);
 
-				if(strlen(loadedFile) > 2 && strncmp(loadedFile, "sd", 2) == 0)
-				{
-					loadedFile[0] = 0;
-					Player_Stop();
-					DisableVideoImg();
-				}
+				TellDeviceGone(DEVICE_SD, "SD card taken out");
 				isInserted[DEVICE_SD] = false;
 				devicesChanged = true;
 			}
@@ -112,6 +141,7 @@ static void * devicecallback (void *arg)
 		{
 			MountPartitions(DEVICE_SD, SILENT);
 			isInserted[DEVICE_SD] = true;
+			AppDeviceBack(DEVICE_SD);
 			devicesChanged = true;
 		}
 
@@ -119,27 +149,78 @@ static void * devicecallback (void *arg)
 		{
 			if(!usb->isInserted(usb)) // device was removed
 			{
+				if(AppOnDevice(DEVICE_USB))
+				{
+					printf("devices: the USB drive with WiiMC+'s folder was taken out: nothing can be saved until it is back\n");
+					appDeviceGone = appDeviceGoneTell = true;
+				}
 				UnmountPartitions(DEVICE_USB);
 				usb->shutdown(usb);
 
-				if(strlen(loadedFile) > 3 && (strncmp(loadedFile, "usb", 3) == 0 ||
-				    (strncmp(loadedFile, "dvd", 3) == 0 && strcmp(loadedDevice, "/dev/usb") == 0)))
-				{
-					loadedFile[0] = 0;
-					Player_Stop();
-					DisableVideoImg();
-					if(menuCurrent == MENU_DVD)
-						UndoChangeMenu();
-				}
+				TellDeviceGone(DEVICE_USB, "USB drive taken out");
 				isInserted[DEVICE_USB] = false;
 				devicesChanged = true;
 			}
 		}
-		else if(usb->startup(usb) && usb->isInserted(usb)) // device was inserted
+		else if(!usbWaitedForNet)
 		{
-			MountPartitions(DEVICE_USB, SILENT);
-			isInserted[DEVICE_USB] = true;
-			devicesChanged = true;
+			// fix304: at start-up the network (WiFi too) and a USB hard disk
+			// that is still starting came up at the same time, and one of the
+			// two failed ("either the WiFi or the hard disk"). The first look
+			// at the USB drive waits until the network thread is done (it
+			// succeeds or gives up after its retries), at most 20 s
+			u64 start = gettime();
+			// (also while the network waits for the end of WiiMC+'s start:
+			// it is about to start)
+			while((NetworkStarting() || NetComingSoon()) && diff_sec(start, gettime()) < 20 && deviceHalt == 0)
+				usleep(THREAD_SLEEP);
+			if(deviceHalt == 0) // else: asked to pause, wait again afterwards
+			{
+				if(diff_sec(start, gettime()) > 0)
+					printf("devices: USB drive looked at after the network start (%d s)\n", (int)diff_sec(start, gettime()));
+				usbWaitedForNet = true;
+			}
+		}
+		else if(usbMountTries < USB_MOUNT_TRIES && usb->startup(usb) && usb->isInserted(usb)) // device was inserted
+		{
+			// fix303: a USB hard disk is seen before it is ready (its motor
+			// still starting): the first sector could not be read, no
+			// partition was mounted and the drive was marked as inserted
+			// anyway, so it was never tried again. The channel used to give it
+			// time by mounting it first; since fix302 it does not. Now the
+			// drive counts as inserted only once a partition is mounted;
+			// otherwise it is tried again every 2 s, up to USB_MOUNT_TRIES
+			if(MountPartitions(DEVICE_USB, SILENT))
+			{
+				if(usbMountTries > 0)
+					printf("devices: USB drive mounted at try %d\n", usbMountTries + 1);
+				usbMountTries = 0;
+				isInserted[DEVICE_USB] = true;
+				AppDeviceBack(DEVICE_USB);
+				devicesChanged = true;
+			}
+			else if(!usbReadFailed)
+			{
+				// it answers, but has no partition WiiMC+ can read (another
+				// format): trying again would not change that (fix305)
+				usbMountTries = USB_MOUNT_TRIES;
+				printf("devices: USB drive readable but with no usable partition\n");
+			}
+			else
+			{
+				usbMountTries++;
+				printf("devices: USB drive present but it does not answer (try %d of %d)\n",
+					usbMountTries, USB_MOUNT_TRIES);
+				if(usbMountTries == USB_MOUNT_TRIES)
+				{
+					usbNotAnswering = true; // the menu says so (fix305)
+					devicesChanged = true;
+				}
+			}
+		}
+		else if(usbMountTries >= USB_MOUNT_TRIES && !(usb->startup(usb) && usb->isInserted(usb)))
+		{
+			usbMountTries = 0; // that drive was removed: the next one is tried again
 		}
 
 		if(isInserted[DEVICE_DVD])
@@ -150,14 +231,7 @@ static void * devicecallback (void *arg)
 				isInserted[DEVICE_DVD] = false;
 				ISO9660_Unmount("dvd:");
 
-				if(strlen(loadedFile) > 3 && strncmp(loadedFile, "dvd", 3) == 0 && strcmp(loadedDevice,"/dev/di") == 0)
-				{
-					loadedFile[0] = 0;
-					Player_Stop();
-					DisableVideoImg();
-					if(menuCurrent == MENU_DVD)
-						UndoChangeMenu();
-				}
+				TellDeviceGone(DEVICE_DVD, "DVD taken out");
 				devicesChanged = true;
 			}
 			else if(dvdLastUsed)
@@ -204,7 +278,7 @@ void ResumeDeviceThread()
 	deviceHalt = 0;
 	
 	if(devicethread == LWP_THREAD_NULL)
-		LWP_CreateThread (&devicethread, devicecallback, NULL, devicestack, DEVICESTACK, 40);
+		ThreadStart(&devicethread, "devicecallback", devicecallback, NULL, devicestack, DEVICESTACK, 40);
 	else
 		LWP_ResumeThread(devicethread);
 }
@@ -221,9 +295,24 @@ void SuspendDeviceThread()
 	if(devicethread == LWP_THREAD_NULL)
 		return;
 
-	// wait for thread to finish
+	// wait for thread to finish, at most 3 s (fix302): a USB hard disk that
+	// does not start (too little current) can keep the thread inside
+	// usb->startup()/isInserted() for a long time, and every caller (file
+	// loading, remount) waited with it. The thread stops by itself at its
+	// next check of deviceHalt; meanwhile it only touches the USB drive
+	u64 start = gettime();
 	while(!LWP_ThreadIsSuspended(devicethread))
+	{
+		if(diff_sec(start, gettime()) >= 3)
+		{
+			static bool said = false;
+			if(!said)
+				printf("devices: the device thread is still busy (USB drive not answering?): going on without waiting\n");
+			said = true;
+			break;
+		}
 		usleep(THREAD_SLEEP);
+	}
 }
 
 /****************************************************************************
@@ -242,8 +331,7 @@ void StopDeviceThread()
 		LWP_ResumeThread(devicethread);
 
 	// wait for thread to finish
-	LWP_JoinThread(devicethread, NULL);
-	devicethread = LWP_THREAD_NULL;
+	ThreadJoin(&devicethread);
 }
 
 /****************************************************************************
@@ -451,6 +539,31 @@ static void AddPartition(sec_t sector, int device, int type, int *devnum)
 	++*devnum;
 }
 
+/****************************************************************************
+ * DiscRead: every direct read of sectors of the SD card or a USB drive goes
+ * through here (the devices manager). The controller writes the data with
+ * DMA and wants the buffer on an address multiple of 32: a buffer that was
+ * not (one on the stack) hung the start at random with a black screen, as
+ * other code moved it by a few bytes (fix371). Here a buffer that is not
+ * aligned is read through an aligned one of its own and the line in the log
+ * says where it came from: the bug cannot come back (the user, 18/11)
+ ***************************************************************************/
+static bool DiscRead(DISC_INTERFACE *iface, sec_t sector, sec_t count, void *buf, const char *who)
+{
+	if(((u32)buf & 31) == 0)
+		return iface->readSectors(iface, sector, count, buf);
+	printf("devices: %s: sector buffer not aligned (%p): read through an aligned one\n", who, buf);
+	size_t len = count * BYTES_PER_SECTOR;
+	void *bounce = memalign(32, len);
+	if(!bounce)
+		return false;
+	bool ok = iface->readSectors(iface, sector, count, bounce);
+	if(ok)
+		memcpy(buf, bounce, len);
+	free(bounce);
+	return ok;
+}
+
 static int FindPartitions(int device)
 {
 	int i;
@@ -478,26 +591,42 @@ static int FindPartitions(int device)
 	devnum = 0;
 	sec_t part_lba = 0;
 
-	union
+	// the sector read by the disc interface: 32-byte aligned memory (the SD
+	// and USB drivers read straight into it). It was a local on the stack,
+	// aligned by chance: when the stack moved (fix370 added one global
+	// variable) the SD mount at start-up hung for good (black screen).
+	// Same memory as before, now always aligned (fix371)
+	union SectorBuf
 	{
 		u8 buffer[BYTES_PER_SECTOR];
 		MASTER_BOOT_RECORD mbr;
 		EXTENDED_BOOT_RECORD ebr;
 		NTFS_BOOT_SECTOR boot;
-	} sector;
+	};
+	static SectorBuf sectorMem ATTRIBUTE_ALIGN(32);
+	static mutex_t sectorLock = LWP_MUTEX_NULL;
+	if(sectorLock == LWP_MUTEX_NULL)
+		LWP_MutexInit(&sectorLock, false);
+	SectorBuf &sector = sectorMem;
+	LWP_MutexLock(sectorLock);
 
 	if (device == DEVICE_USB && USBStorage_IsDVD())
 	{
 		AddPartition(0, device, T_ISO9660, &devnum);
-		return devnum;
+		{ LWP_MutexUnlock(sectorLock); return devnum; }
 	}
 
 	// Read the first sector on the device
-	if (!interface->readSectors(interface, 0, 1, &sector.buffer))
+	if (!DiscRead(interface, 0, 1, &sector.buffer, "partitions"))
 	{
+		if(device == DEVICE_USB)
+			usbReadFailed = true; // fix305: the drive does not answer (not a format question)
 		errno = EIO;
+		LWP_MutexUnlock(sectorLock);
 		return -1;
 	}
+	if(device == DEVICE_USB)
+		usbReadFailed = false;
 
 	// If this is the devices master boot record
 	debug_printf("0x%x\n", sector.mbr.signature);
@@ -527,7 +656,7 @@ static int FindPartitions(int device)
 					debug_printf("Partition %i: Claims to be NTFS\n", i + 1);
 
 					// Read and validate the NTFS partition
-					if (interface->readSectors(interface, part_lba, 1, &sector))
+					if (DiscRead(interface, part_lba, 1, &sector, "partitions"))
 					{
 						debug_printf("sector.boot.oem_id: 0x%x\n", sector.boot.oem_id);
 						debug_printf("NTFS_OEM_ID: 0x%x\n", NTFS_OEM_ID);
@@ -555,7 +684,7 @@ static int FindPartitions(int device)
 					do
 					{
 						// Read and validate the extended boot record
-						if (interface->readSectors(interface, ebr_lba + next_erb_lba, 1, &sector))
+						if (DiscRead(interface, ebr_lba + next_erb_lba, 1, &sector, "partitions"))
 						{
 							if (sector.ebr.signature == EBR_SIGNATURE)
 							{
@@ -581,9 +710,9 @@ static int FindPartitions(int device)
 									AddPartition(part_lba, device, T_EXT2, &devnum);
 								}
 								// Check if this partition has a valid NTFS boot record
-								else if (interface->readSectors(interface, part_lba, 1, &sector))
+								else if (DiscRead(interface, part_lba, 1, &sector, "partitions"))
 #else
-								if (interface->readSectors(interface, part_lba, 1, &sector))
+								if (DiscRead(interface, part_lba, 1, &sector, "partitions"))
 #endif
 								{
 									if (sector.boot.oem_id == NTFS_OEM_ID)
@@ -640,7 +769,7 @@ static int FindPartitions(int device)
 				{
 					// Check if this partition has a valid NTFS boot record anyway,
 					// it might be misrepresented due to a lazy partition editor
-					if (interface->readSectors(interface, part_lba, 1, &sector))
+					if (DiscRead(interface, part_lba, 1, &sector, "partitions"))
 					{
 						if (sector.boot.oem_id == NTFS_OEM_ID)
 						{
@@ -682,7 +811,7 @@ static int FindPartitions(int device)
 		// As a last-ditched effort, search the first 64 sectors of the device for stray NTFS/FAT partitions
 		for (i = 0; i < 64; i++)
 		{
-			if (interface->readSectors(interface, i, 1, &sector))
+			if (DiscRead(interface, i, 1, &sector, "partitions"))
 			{
 				if (sector.boot.oem_id == NTFS_OEM_ID)
 				{
@@ -708,7 +837,7 @@ static int FindPartitions(int device)
 			}
 		}
 	}
-	return devnum;
+	{ LWP_MutexUnlock(sectorLock); return devnum; }
 }
 
 static void UnmountPartitions(int device)
@@ -783,9 +912,9 @@ static bool MountPartitions(int device, int silent)
 			break;
 
 		if(device == DEVICE_SD)
-			retry = ErrorPromptRetry("SD card not found!");
+			retry = MessageAskRetry(MSG_SD_NOT_FOUND);
 		else
-			retry = ErrorPromptRetry("USB drive not found!");
+			retry = MessageAskRetry(MSG_USB_NOT_FOUND);
 	}
 	return mounted;
 }
@@ -810,11 +939,7 @@ bool Remount(int device, int silent)
 		disc->shutdown(disc);
 
 		if(strlen(loadedFile) > 3 && strncmp(loadedFile, prefix[device], strlen(prefix[device])) == 0)
-		{
-			loadedFile[0] = 0;
-			Player_Stop();
-			DisableVideoImg();
-		}
+			PlayerDropFile("device mounted again");
 	}
 
 	// try to remount
@@ -840,77 +965,206 @@ bool Remount(int device, int silent)
 	return mounted;
 }
 
-static void FindAppPathOnly()
-{
-	char filepath[MAXPATHLEN];
-	DIR *dir;
+/****************************************************************************
+ * WiiMC+'s folder at the start (docs/DEVICES.md)
+ *
+ * Everything is written to the folder WiiMC+ was started from: the loader
+ * says where in argv[0] ("sd:/apps/wiimcplus/boot.dol", "usb:/..."). The SD
+ * card is looked at first, right after the IOS (FindAppPathSD), so the
+ * start-up diary opens before the DVD drive, the Wii Remotes and the USB
+ * storage start; the USB drive afterwards (FindAppPath)
+ ***************************************************************************/
+static bool startedFromUSB = false;
 
+void SetStartPath(const char *argv0)
+{
+	if(!argv0 || !argv0[0])
+	{
+		BootStep("the loader did not say where WiiMC+ was started from");
+		return;
+	}
+	startedFromUSB = (strncmp(argv0, "usb", 3) == 0);
+	char t[96];
+	snprintf(t, sizeof(t), "started from %s", argv0);
+	BootStep(t);
+}
+
+// the first partition of the device with apps/<APPFOLDER>
+static bool FindAppFolderOn(int device, char *out, size_t len)
+{
+	for(int m = 1; m < (device == DEVICE_SD ? 2 : 10); m++)
+	{
+		if(!CheckMount(device, m))
+			continue;
+		char p[MAXPATHLEN];
+		snprintf(p, sizeof(p), "%s%d:/apps/%s", prefix[device], m, APPFOLDER);
+		DIR *dir = opendir(p);
+		if(dir)
+		{
+			closedir(dir);
+			snprintf(out, len, "%s", p);
+			return true;
+		}
+	}
+	return false;
+}
+
+static char sdAppPath[MAXPATHLEN] = ""; // the SD's folder, also when started from USB
+
+void FindAppPathSD()
+{
+	BootStep("looking at the SD card");
 	if(sd->startup(sd) && sd->isInserted(sd))
 	{
 		isInserted[DEVICE_SD] = true;
+		BootStep("SD card there, mounting it");
 		MountPartitions(DEVICE_SD, SILENT);
-		if(CheckMount(DEVICE_SD, 1))
+		if(FindAppFolderOn(DEVICE_SD, sdAppPath, sizeof(sdAppPath)))
 		{
-			snprintf(filepath, sizeof(filepath), "sd1:/apps/%s", APPFOLDER);
-			dir = opendir(filepath);
-			if(dir)
+			if(!startedFromUSB)
 			{
-				closedir(dir);
-				strcpy(appPath, filepath);
-				return;
+				strcpy(appPath, sdAppPath);
+				BootStep("app folder on the SD card");
 			}
-		}		
+			else
+				BootStep("app folder also on the SD card (started from USB: the USB one first)");
+		}
+		else
+			BootStep("no app folder on the SD card");
 	}
+	else
+		BootStep("no SD card");
+}
 
+static void FindAppPathUSB()
+{
+	if(appPath[0] && !startedFromUSB)
+		return;
+
+	int waitSec = startedFromUSB ? 20 : 5;
+	BootStep(startedFromUSB ? "started from USB: looking at the USB drive (up to 20 s)" :
+		"app folder not on the SD: looking at USB (up to 5 s)");
 	u64 start = gettime();
 	usleep(20000);
-
-	while(diff_sec(start, gettime()) < 5) // 5 sec
+	bool there = false;
+	while(diff_sec(start, gettime()) < (u32)waitSec)
 	{
 		if(usb->startup(usb) && usb->isInserted(usb))
 		{
-			isInserted[DEVICE_USB] = true;
+			there = true;
 			break;
 		}
 		usleep(250000); // 1/4 sec
 	}
 
-	if(isInserted[DEVICE_USB])
+	if(!there)
+		BootStep("no USB drive");
+	else
 	{
-		MountPartitions(DEVICE_USB, SILENT);
-			
-		for(int m=1; m<6; m++)
+		// a hard disk is seen before it can be read (its motor still
+		// starting): tried every second, up to 15 s (before: once, and the
+		// folder on it was never found at that start)
+		BootStep("USB drive there, mounting it");
+		bool mounted = false;
+		for(int t = 1; t <= 16; t++)
 		{
-			if(CheckMount(DEVICE_USB, m))
+			if(MountPartitions(DEVICE_USB, SILENT))
 			{
-				snprintf(filepath, sizeof(filepath), "usb%d:/apps/%s", m, APPFOLDER);
-				dir = opendir(filepath);
-				if(dir)
-				{
-					closedir(dir);
-					strcpy(appPath, filepath);
-					return;
-				}
+				mounted = true;
+				break;
 			}
+			if(!usbReadFailed)
+			{
+				BootStep("USB drive readable but with no partition WiiMC+ knows");
+				break;
+			}
+			if(t == 16)
+				break;
+			char m[64];
+			snprintf(m, sizeof(m), "USB drive not readable yet, try %d", t + 1);
+			BootStep(m);
+			usleep(1000000);
+		}
+		if(mounted)
+		{
+			isInserted[DEVICE_USB] = true; // else the device thread goes on trying (fix303)
+			if(FindAppFolderOn(DEVICE_USB, appPath, 1024))
+			{
+				BootStep("app folder on the USB drive");
+				return;
+			}
+			BootStep("no app folder on the USB drive");
 		}
 	}
+
+	if(!appPath[0] && sdAppPath[0])
+	{
+		strcpy(appPath, sdAppPath);
+		BootStep("the SD card's app folder is used");
+	}
+}
+
+// the path of WiiMC+'s folder is on that device (sd1:, usb2:...)
+static bool AppOnDevice(int device)
+{
+	return appPath[0] && strncmp(appPath, prefix[device], strlen(prefix[device])) == 0;
+}
+
+// a device is mounted again: if WiiMC+'s folder was on it, saving works again.
+// Its partition may have another name now (usb2: instead of usb1:): then the
+// folder is looked for and the new path used
+static void AppDeviceBack(int device)
+{
+	if(!appDeviceGone || !AppOnDevice(device))
+		return;
+	DIR *dir = opendir(appPath);
+	if(dir)
+	{
+		closedir(dir);
+		printf("devices: WiiMC+'s folder is back (%s)\n", appPath);
+	}
+	else
+	{
+		char p[MAXPATHLEN];
+		if(!FindAppFolderOn(device, p, sizeof(p)))
+		{
+			printf("devices: the %s device is back but without WiiMC+'s folder\n", prefix[device]);
+			return; // still gone
+		}
+		printf("devices: WiiMC+'s folder is back, now %s (was %s)\n", p, appPath);
+		strcpy(appPath, p);
+	}
+	appDeviceGone = false;
+	appDeviceGoneTell = false;
 }
 
 /****************************************************************************
  * First start of WiiMC+ (fix274)
  *
  * WiiMC+ lives in apps/wiimcplus (before: apps/wiimc, as WiiMC). The first
- * time, the list of Online Media and the playlists of "My Lists" are copied
- * from apps/wiimc on the same device, if they are there: nobody has to
- * rebuild them. Nothing is copied when WiiMC+ already has its own, and the
- * settings start from the defaults (those of WiiMC may not fit).
+ * time, the playlists of "My Lists" are copied from apps/wiimc on the same
+ * device, if they are there: nobody has to rebuild them. Nothing is copied
+ * when WiiMC+ already has its own, and the settings start from the defaults
+ * (those of WiiMC may not fit).
+ * The list of Online Media is NOT copied (user 28/11, release 1.1.0): the
+ * old one was copied again every time onlinemedia.xml was missing, so the
+ * new list (RiiTube) never came, and the old lists point to services gone
+ * (RiiTube's Vimeo and Dailymotion). Everyone starts from
+ * onlinemedia.default.xml; who wants the old list copies it by hand.
  ***************************************************************************/
+// the copy goes to <to>.tmp and takes its name only when complete: a power
+// cut cannot leave half a list that would never be copied again
+// (docs/SAFE-SAVING.md)
 static bool CopyOneFile(const char *from, const char *to)
 {
+	char tmp[MAXPATHLEN];
+	snprintf(tmp, sizeof(tmp), "%s.tmp", to);
+	remove(tmp);
+
 	FILE *in = fopen(from, "rb");
 	if(!in)
 		return false;
-	FILE *out = fopen(to, "wb");
+	FILE *out = fopen(tmp, "wb");
 	if(!out)
 	{
 		fclose(in);
@@ -928,9 +1182,15 @@ static bool CopyOneFile(const char *from, const char *to)
 		}
 	}
 	fclose(in);
-	fclose(out);
+	if(fflush(out) != 0)
+		ok = false;
+	fsync(fileno(out));
+	if(fclose(out) != 0)
+		ok = false;
+	if(ok && rename(tmp, to) != 0)
+		ok = false;
 	if(!ok)
-		remove(to);
+		remove(tmp);
 	return ok;
 }
 
@@ -957,19 +1217,14 @@ static void TakeFromOldFolder()
 
 	char from[MAXPATHLEN], to[MAXPATHLEN];
 
-	snprintf(to, sizeof(to), "%s/onlinemedia.xml", appPath);
-	snprintf(from, sizeof(from), "%s/onlinemedia.xml", oldPath);
-	if(!PathExists(to) && PathExists(from) && CopyOneFile(from, to))
-		printf("first start: %s copied from %s\n", "onlinemedia.xml", oldPath);
-
-	snprintf(to, sizeof(to), "%s/lists", appPath);
-	snprintf(from, sizeof(from), "%s/lists", oldPath);
+	AppFilePath(APPFILE_LISTS, to, sizeof(to));
+	snprintf(from, sizeof(from), "%s/%s", oldPath, APPFILE_LISTS);
 	if(PathExists(to) || !PathExists(from))
 		return;
 	DIR *dir = opendir(from);
 	if(!dir)
 		return;
-	mkdir(to, 0777);
+	SafeMkdir(to, 0777);
 	int copied = 0;
 	struct dirent *e;
 	while((e = readdir(dir)) != NULL)
@@ -989,7 +1244,7 @@ static void TakeFromOldFolder()
 
 void FindAppPath()
 {
-	FindAppPathOnly();
+	FindAppPathUSB();
 	TakeFromOldFolder();
 }
 
@@ -1010,14 +1265,14 @@ static bool MountDVD(bool silent)
 	if(__di_check_ahbprot() != 1)
 	{
 		if(!silent)
-			ErrorPrompt("WiiMC does not have DVD access.");
+			MessageShow(MSG_DVD_NO_ACCESS);
 		return false;
 	}
 	
 	if(!DI_CheckDVDSupport())
 	{
 		if(!silent)
-			ErrorPrompt("DVD playback is not supported on this Wii.");
+			MessageShow(MSG_DVD_NOT_SUPPORTED);
 		return false;
 	}
 
@@ -1033,14 +1288,14 @@ static bool MountDVD(bool silent)
 			if(silent)
 				break;
 
-			retry = ErrorPromptRetry("No disc inserted!");
+			retry = MessageAskRetry(MSG_DVD_NO_DISC);
 		}
 		else if(!ISO9660_Mount("dvd", dvd))
 		{
 			if(silent)
 				break;
 			
-			retry = ErrorPromptRetry("Unsupported DVD.");
+			retry = MessageAskRetry(MSG_DVD_UNSUPPORTED);
 		}
 		else
 		{
@@ -1087,8 +1342,10 @@ bool WakeupUSB()
 	if(USBStorage_IsDVD())
 		return true;
 
-	char buf[BYTES_PER_SECTOR];
-	return usb->readSectors(usb, 0, 1, buf);
+	// read straight into it by the driver: 32-byte aligned (fix371, as in
+	// FindPartitions); the content is not used
+	static u8 buf[BYTES_PER_SECTOR] ATTRIBUTE_ALIGN(32);
+	return DiscRead(usb, 0, 1, buf, "USB wake-up");
 }
 }
 
@@ -1374,7 +1631,10 @@ bool ChangeInterface(int device, int devnum, bool silent)
 	switch(device)
 	{
 		case DEVICE_SD:
+			mounted = CheckMount(device, devnum);
+			break;
 		case DEVICE_USB:
+			NetUSBWait(silent); // the network manager: unreadable while the network starts
 			mounted = CheckMount(device, devnum);
 			break;
 		case DEVICE_DVD:
@@ -1390,11 +1650,67 @@ bool ChangeInterface(int device, int devnum, bool silent)
 			mounted = InitializeNetwork(silent);
 			break;
 		case DEVICE_DLNA:
-			mounted = InitializeNetwork(silent) && DLNAMount();
+			mounted = ConnectDLNA(silent); // with the network started again if lost (fix310)
 			break;
 	}
 
 	return mounted;
+}
+
+/****************************************************************************
+ * The USB drive at work (the network manager asks: the network does not
+ * start while a file is written there, docs/NETWORK.md)
+ ***************************************************************************/
+static volatile int usbBusy = 0;
+
+void DeviceUSBUse(const char *path, bool begin)
+{
+	if(!path || strncmp(path, "usb", 3) != 0)
+		return;
+	usbBusy += begin ? 1 : -1;
+	if(usbBusy < 0)
+		usbBusy = 0;
+}
+
+bool DeviceUSBBusy()
+{
+	return usbBusy > 0;
+}
+
+/****************************************************************************
+ * NoteLocalFile: for the start-up diary, why a file on the SD card or a USB
+ * drive could not be read or saved: the device as WiiMC+ sees it, and what
+ * the system says about the folder and the file (seen starting from a USB
+ * stick: settings.xml could be neither read nor saved)
+ ***************************************************************************/
+void NoteLocalFile(const char *what, char *filepath)
+{
+	int device = -1, devnum = -1;
+	bool found = FindDevice(filepath, &device, &devnum);
+	int type = (found && (device == DEVICE_SD || device == DEVICE_USB) && devnum >= 1 && devnum <= 9) ?
+		part[device][devnum-1].type : -1;
+	int inserted = (found && (device == DEVICE_SD || device == DEVICE_USB)) ? isInserted[device] : -1;
+
+	char folder[MAXPATHLEN];
+	snprintf(folder, sizeof(folder), "%s", filepath);
+	char *slash = strrchr(folder, '/');
+	if(slash) *slash = 0;
+	errno = 0;
+	DIR *dir = opendir(folder);
+	int dirErr = errno;
+	if(dir) closedir(dir);
+	struct stat st;
+	errno = 0;
+	int stRes = stat(filepath, &st);
+	int stErr = errno;
+	errno = 0;
+	FILE *fp = fopen(filepath, "rb");
+	int fpErr = errno;
+	if(fp) fclose(fp);
+
+	BootNote("%s %s: device %d/%d inserted %d partition type %d; folder %s (%d); file stat %d (%d) size %ld, open %s (%d)",
+		what, filepath, device, devnum, inserted, type, dir ? "opens" : "does not open", dirErr,
+		stRes, stErr, stRes == 0 ? (long)st.st_size : -1L, fp ? "ok" : "fails", fpErr);
 }
 
 bool ChangeInterface(char * filepath, bool silent)

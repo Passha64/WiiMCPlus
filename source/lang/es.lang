@@ -684,6 +684,15 @@ msgstr "Este vídeo es de %dx%d: demasiado grande para la Wii (máximo 1280x1024
 msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
 msgstr "Reproducción detenida: este vídeo (%dx%d) es demasiado pesado para la Wii. Conviértelo a 640x480 (H.264 Baseline o XviD)."
 
+msgid "Playback stopped: the Wii does not have enough memory for this channel (%dx%d). Choose a channel at 480p or lower."
+msgstr "Reproducción detenida: la Wii no tiene memoria suficiente para este canal (%dx%d). Elige un canal de 480p o menos."
+
+msgid "Playback stopped: the Wii does not have enough memory for this video (%dx%d). Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "Reproducción detenida: la Wii no tiene memoria suficiente para este vídeo (%dx%d). Conviértelo a 640x480 (H.264 Baseline o XviD)."
+
+msgid "Playback stopped: the Wii does not have enough memory for this file."
+msgstr "Reproducción detenida: la Wii no tiene memoria suficiente para este archivo."
+
 msgid "Video not supported"
 msgstr "Vídeo no compatible"
 
@@ -1190,3 +1199,1656 @@ msgstr "Sin datos"
 
 msgid "Server not responding"
 msgstr "El servidor no responde"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "La Wii no pudo conectarse a la red. Comprueba la conexión en Configuración de Wii (y, si usas un adaptador de red USB, que esté conectado)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "La unidad USB no responde. Puede que no reciba suficiente energía de la Wii: prueba con un concentrador USB con alimentación propia o desconecta otros dispositivos USB."
+
+
+msgid "Stable Click"
+msgstr "Clic estable"
+
+msgid "Sticky Rows"
+msgstr "Filas magnéticas"
+
+msgid "Steady Pointer"
+msgstr "Antitemblor"
+
+msgid "Light"
+msgstr "Suave"
+
+msgid "Strong"
+msgstr "Fuerte"
+
+msgid "Pointer"
+msgstr "Puntero"
+
+msgid "Anonymous"
+msgstr "Anónimo"
+
+msgid "Sources"
+msgstr "Fuentes"
+
+msgid "DLNA Folder Memory"
+msgstr "Memoria de carpetas DLNA"
+
+msgid "Row Size"
+msgstr "Tamaño de filas"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Small"
+msgstr "Pequeño"
+
+msgid "Large"
+msgstr "Grande"
+
+msgid "Extra Large"
+msgstr "Muy grande"
+
+msgid "Radio Buffer"
+msgstr "Reserva de radio"
+
+msgid "The device with the WiiMC+ folder was removed. Settings and resume points will not be saved until it is put back."
+msgstr "Se ha quitado el dispositivo con la carpeta de WiiMC+. Las opciones y los puntos de reanudación no se guardarán hasta que se vuelva a conectar."
+
+msgid "Playback stopped"
+msgstr "Reproducción detenida"
+
+msgid "The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."
+msgstr "El vídeo no respondía desde hacía 20 segundos y se ha cerrado. Puede que el servidor o el dispositivo hayan dejado de enviar datos: inténtalo de nuevo."
+
+msgid "Visible Area"
+msgstr "Área visible"
+
+msgid "Whole picture"
+msgstr "Toda la imagen"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Done"
+msgstr "Hecho"
+
+msgid "Make the frame touch the edges of the screen: the corners must be just visible."
+msgstr "Haz que el marco toque los bordes de la pantalla: las esquinas deben verse justo."
+
+msgid "Arrows: move the frame. A: change its size instead. B: leave without changes."
+msgstr "Flechas: mueve el marco. A: cambia el tamaño. B: salir sin cambios."
+
+msgid "Arrows: wider, narrower, taller, shorter. A: move it instead. B: leave without changes."
+msgstr "Flechas: más ancho, más estrecho, más alto, más bajo. A: mueve el marco. B: salir sin cambios."
+
+msgid "Interface Zoom"
+msgstr "Zoom de la interfaz"
+
+msgid "Scroll Bar"
+msgstr "Barra de desplazamiento"
+
+msgid "Scroll Bar Click"
+msgstr "Clic en la barra"
+
+msgid "Show Scroll Bar"
+msgstr "Mostrar la barra"
+
+msgid "Held Up/Down"
+msgstr "Arriba/abajo mantenidos"
+
+msgid "Dots"
+msgstr "Puntos"
+
+msgid "Dots, light"
+msgstr "Puntos, claro"
+
+msgid "Dots, soft"
+msgstr "Puntos, difuminado"
+
+msgid "Equaliser"
+msgstr "Ecualizador"
+
+msgid "Glass"
+msgstr "Cristal"
+
+msgid "Equaliser, with track"
+msgstr "Ecualizador, con pista"
+
+msgid "Glass, with track"
+msgstr "Cristal, con pista"
+
+msgid "Go to the spot"
+msgstr "Ir al punto"
+
+msgid "Next page"
+msgstr "Página siguiente"
+
+msgid "When scrolling"
+msgstr "Al desplazar"
+
+msgid "When pointed"
+msgstr "Al apuntar"
+
+msgid "Progressive"
+msgstr "Progresivo"
+
+msgid "Constant"
+msgstr "Constante"
+
+msgid "Starting the network..."
+msgstr "Iniciando la red..."
+
+msgid "Start Network"
+msgstr "Inicio de la red"
+
+msgid "At Start"
+msgstr "Al iniciar"
+
+msgid "When Needed"
+msgstr "Solo cuando haga falta"
+
+
+msgid "Connection lost"
+msgstr "Conexión perdida"
+
+msgid "Waiting for it to come back..."
+msgstr "Esperando a que vuelva..."
+
+msgid "Connection lost: waiting for it to come back..."
+msgstr "Conexión perdida: esperando a que vuelva..."
+
+msgid "The connection was lost for 10 minutes: playback stopped. Check the cable or the WiFi and the internet connection, then try again."
+msgstr "La conexión se perdió durante 10 minutos: reproducción detenida. Comprueba el cable o el WiFi y la conexión a internet, y vuelve a intentarlo."
+
+msgid "Screen unreadable? Hold B"
+msgstr "¿No se lee la pantalla? Mantén pulsado B"
+
+msgid "to start with the basic look."
+msgstr "para empezar con el aspecto básico."
+
+msgid "Purple"
+msgstr "Morado"
+
+msgid "Graphite coral"
+msgstr "Grafito coral"
+
+msgid "Graphite blue"
+msgstr "Grafito azul"
+
+msgid "Graphite gold"
+msgstr "Grafito oro"
+
+msgid "Night"
+msgstr "Noche"
+
+msgid "A: try the theme · B: close"
+msgstr "A: probar el tema · B: cerrar"
+
+msgid "Black Wii"
+msgstr "Wii negra"
+
+msgid "Black Wii red"
+msgstr "Wii negra roja"
+
+msgid "Black Wii purple"
+msgstr "Wii negra morada"
+
+msgid "Black Wii gold"
+msgstr "Wii negra oro"
+
+msgid "Wii red"
+msgstr "Wii roja"
+
+msgid "Wii purple"
+msgstr "Wii morada"
+
+msgid "Wii gold"
+msgstr "Wii oro"
+
+msgid "Paper"
+msgstr "Papel"
+
+
+msgid "Open the player"
+msgstr "Abrir el reproductor"
+
+msgid "Based on WiiMC 3.1.0"
+msgstr "Basado en WiiMC 3.1.0"
+
+msgid "WiiMC+ %s by Passha64, made with the help of AI."
+msgstr "WiiMC+ %s de Passha64, hecho con la ayuda de la IA."
+
+msgid "Queue"
+msgstr "Cola"
+
+msgid "Live"
+msgstr "En directo"
+
+msgid "watched"
+msgstr "visto"
+
+msgid "Go to..."
+msgstr "Ir a..."
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "End"
+msgstr "Fin"
+
+msgid "Page"
+msgstr "Pág."
+
+msgid "items"
+msgstr "elementos"
+
+msgid "page"
+msgstr "página"
+
+msgid "of"
+msgstr "de"
+
+msgid "Now playing"
+msgstr "Reproduciendo"
+
+msgid "ends at"
+msgstr "termina a las"
+
+msgid "LIVE"
+msgstr "EN DIRECTO"
+
+msgid "ON AIR"
+msgstr "EN EL AIRE"
+
+msgid "Listening since"
+msgstr "Escuchas desde"
+
+msgid "previous / next station"
+msgstr "emisora anterior / siguiente"
+
+msgid "UP NEXT"
+msgstr "A CONTINUACIÓN"
+
+msgid "Repeat: all"
+msgstr "Repetir: todas"
+
+msgid "Repeat: one"
+msgstr "Repetir: una"
+
+msgid "change channel"
+msgstr "cambiar de canal"
+
+msgid "now"
+msgstr "ahora"
+
+msgid "QUEUE"
+msgstr "EN COLA"
+
+msgid "Reserve"
+msgstr "Reserva"
+
+msgid "Language, theme, start"
+msgstr "Idioma, tema, inicio"
+
+msgid "Speed, scrolling"
+msgstr "Velocidad, desplazamiento"
+
+msgid "Visible area, zoom"
+msgstr "Área visible, zoom"
+
+msgid "Resume, next video"
+msgstr "Reanudar, siguiente vídeo"
+
+msgid "Order, volume"
+msgstr "Orden, volumen"
+
+msgid "Language, look"
+msgstr "Idioma, aspecto"
+
+msgid "Covers, screensaver"
+msgstr "Carátulas, salvapantallas"
+
+msgid "Quality, cache"
+msgstr "Calidad, caché"
+
+msgid "Shares, connection"
+msgstr "Recursos, conexión"
+
+msgid "Languages, menus"
+msgstr "Idiomas, menús"
+
+msgid "The language of the sound, when the video has more than one."
+msgstr "El idioma del sonido, cuando el vídeo tiene más de uno."
+
+msgid "A video starts again from where you stopped watching it."
+msgstr "Un vídeo vuelve a empezar desde donde lo dejaste."
+
+msgid "At the end of a video, the next one of the folder starts."
+msgstr "Al terminar un vídeo, empieza el siguiente de la carpeta."
+
+msgid "How much of a video from the network is loaded before it starts."
+msgstr "Cuánto vídeo de la red se carga antes de empezar."
+
+msgid "Pg."
+msgstr "Pág."
+
+msgid "+ / - to change"
+msgstr "+ / - para cambiar"
+
+msgid "B = Cancel"
+msgstr "B = Cancelar"
+
+msgid "Space"
+msgstr "Espacio"
+
+msgid "Original artwork"
+msgstr "Ilustraciones originales"
+
+msgid "Original logo"
+msgstr "Logo original"
+
+msgid "Remember the DLNA folders"
+msgstr "Recordar las carpetas DLNA"
+
+msgid "Yes: back to the last folder"
+msgstr "Sí: vuelve a la última carpeta"
+
+msgid "No: it starts from the beginning"
+msgstr "No: empieza desde el principio"
+
+msgid "YOUR SHARES"
+msgstr "TUS RECURSOS"
+
+msgid "Add SMB"
+msgstr "Añadir SMB"
+
+msgid "Add FTP"
+msgstr "Añadir FTP"
+
+msgid "port"
+msgstr "puerto"
+
+msgid "Muted"
+msgstr "Silenciado"
+
+msgid "Mute"
+msgstr "Silencio"
+
+msgid "Only one track"
+msgstr "Una sola pista"
+
+msgid "%d of %d"
+msgstr "%d de %d"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Italian"
+msgstr "Italiano"
+
+msgid "English"
+msgstr "Inglés"
+
+msgid "Spanish"
+msgstr "Español"
+
+msgid "French"
+msgstr "Francés"
+
+msgid "German"
+msgstr "Alemán"
+
+msgid "Portuguese"
+msgstr "Portugués"
+
+msgid "Russian"
+msgstr "Ruso"
+
+msgid "Dutch"
+msgstr "Neerlandés"
+
+msgid "Polish"
+msgstr "Polaco"
+
+msgid "None"
+msgstr "Ninguno"
+
+msgid "Audio and subtitles"
+msgstr "Audio y subtítulos"
+
+msgid "Picture format"
+msgstr "Formato"
+
+msgid "LANGUAGE"
+msgstr "IDIOMA"
+
+msgid "SUBTITLES"
+msgstr "SUBTÍTULOS"
+
+msgid "A: choose · B: close"
+msgstr "A: elegir · B: cerrar"
+
+msgid "Track %d"
+msgstr "Pista %d"
+
+msgid "No side bands"
+msgstr "Sin bandas laterales"
+
+msgid "No top and bottom bands"
+msgstr "Sin bandas arriba y abajo"
+
+msgid "Stretch"
+msgstr "Estirar"
+
+msgid "Favourites"
+msgstr "Favoritos"
+
+msgid "Save to a list"
+msgstr "Guardar en una lista"
+
+msgid "A: add / remove · B: close"
+msgstr "A: añadir / quitar · B: cerrar"
+
+msgid "New list…"
+msgstr "Nueva lista…"
+
+msgid "List name"
+msgstr "Nombre de la lista"
+
+msgid "The list could not be saved."
+msgstr "No se pudo guardar la lista."
+
+msgid "OPTIONS"
+msgstr "OPCIONES"
+
+msgid "Rename"
+msgstr "Renombrar"
+
+msgid "Remove from the list"
+msgstr "Quitar de la lista"
+
+msgid "Move up"
+msgstr "Subir"
+
+msgid "Move down"
+msgstr "Bajar"
+
+msgid "Save to a list…"
+msgstr "Guardar en una lista…"
+
+msgid "Rename list"
+msgstr "Renombrar lista"
+
+msgid "Delete list"
+msgstr "Eliminar lista"
+
+msgid "New name of the list · was: %s"
+msgstr "Nuevo nombre de la lista · era: %s"
+
+msgid "There is already a list with this name, or it could not be renamed."
+msgstr "Ya existe una lista con ese nombre, o no se pudo renombrar."
+
+msgid "Delete the list?"
+msgstr "¿Eliminar la lista?"
+
+msgid "The list could not be deleted."
+msgstr "No se pudo eliminar la lista."
+
+msgid "Favourite radios"
+msgstr "Radios favoritas"
+
+msgid "Favourite channels"
+msgstr "Canales favoritos"
+
+msgid "New radio list…"
+msgstr "Nueva lista de radios…"
+
+msgid "New channel list…"
+msgstr "Nueva lista de canales…"
+
+msgid "RADIO OR TV?"
+msgstr "¿RADIO O TV?"
+
+msgid "Radio stations"
+msgstr "Radios"
+
+msgid "TV channels"
+msgstr "Canales de TV"
+
+msgid "Repeat"
+msgstr "Repetir"
+
+msgid "The Whole Queue"
+msgstr "Toda la cola"
+
+msgid "One Song"
+msgstr "Una canción"
+
+msgid "Stop after this song"
+msgstr "Parar tras esta canción"
+
+msgid "Don't stop after this song"
+msgstr "No parar tras esta canción"
+
+msgid "Repeat: off"
+msgstr "Repetir: no"
+
+msgid "Repeat: the whole queue"
+msgstr "Repetir: toda la cola"
+
+msgid "Repeat: this song"
+msgstr "Repetir: esta canción"
+
+msgid "Shuffle: on"
+msgstr "Aleatorio: sí"
+
+msgid "Shuffle: off"
+msgstr "Aleatorio: no"
+
+msgid "The songs of the queue in a random order."
+msgstr "Las canciones de la cola en orden aleatorio."
+
+msgid "At the end of the queue it starts again, or the same song plays again."
+msgstr "Al final de la cola vuelve a empezar, o se repite la misma canción."
+
+msgid "Non-stop music"
+msgstr "Música sin parar"
+
+msgid "Non-stop Music"
+msgstr "Música sin parar"
+
+msgid "Non-stop Radio"
+msgstr "Radio de música sin parar"
+
+msgid "Radio of non-stop music"
+msgstr "Radio de música sin parar"
+
+msgid "It starts when the queue is over"
+msgstr "Empieza cuando termina la cola"
+
+msgid "Your favourite radios are empty: save a radio with its star first."
+msgstr "Tus radios favoritas están vacías: primero guarda una radio con su estrella."
+
+msgid "When the queue is over (Repeat off), a favourite radio starts."
+msgstr "Cuando termina la cola (con Repetir desactivado), empieza una radio favorita."
+
+msgid "The favourite radio that starts when the queue is over."
+msgstr "La radio favorita que empieza cuando termina la cola."
+
+msgid "No radio"
+msgstr "Ninguna radio"
+
+msgid "Shuffle, repeat, non-stop"
+msgstr "Aleatorio, repetir, sin parar"
+
+msgid "Language and start"
+msgstr "Idioma e inicio"
+
+msgid "Turning off"
+msgstr "Apagado"
+
+msgid "Problems"
+msgstr "Problemas"
+
+msgid "Lists"
+msgstr "Listas"
+
+msgid "Wii Remote"
+msgstr "Mando Wii"
+
+msgid "The TV"
+msgstr "La TV"
+
+msgid "In the evening"
+msgstr "Por la noche"
+
+msgid "Language and resume"
+msgstr "Idioma y reanudar"
+
+msgid "Picture and sound"
+msgstr "Imagen y sonido"
+
+msgid "Buttons"
+msgstr "Botones"
+
+msgid "Videos from the network"
+msgstr "Vídeos de la red"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "When the queue ends"
+msgstr "Cuando termina la cola"
+
+msgid "Listening"
+msgstr "Escucha"
+
+msgid "Which ones"
+msgstr "Cuáles"
+
+msgid "How they look"
+msgstr "Cómo se ven"
+
+msgid "Corrections"
+msgstr "Correcciones"
+
+msgid "When"
+msgstr "Cuándo"
+
+msgid "What it shows"
+msgstr "Qué muestra"
+
+msgid "Channels and videos"
+msgstr "Canales y vídeos"
+
+msgid "Security"
+msgstr "Seguridad"
+
+msgid "How they open"
+msgstr "Cómo se abren"
+
+msgid "The folders"
+msgstr "Las carpetas"
+
+msgid "Radio"
+msgstr "Radio"
+
+msgid "Look"
+msgstr "Aspecto"
+
+msgid "Pointer and Remote"
+msgstr "Puntero y mando"
+
+msgid "Screensaver"
+msgstr "Salvapantallas"
+
+msgid "Folders"
+msgstr "Carpetas"
+
+msgid "Online"
+msgstr "Online"
+
+msgid "Starting Section"
+msgstr "Sección de inicio"
+
+msgid "Darker Screen"
+msgstr "Pantalla más oscura"
+
+msgid "Show Subtitles"
+msgstr "Mostrar subtítulos"
+
+msgid "Repeats in Game Music"
+msgstr "Repeticiones en música de juegos"
+
+msgid "No repeats"
+msgstr "Ninguna"
+
+msgid "1 time"
+msgstr "1 vez"
+
+msgid "%d times"
+msgstr "%d veces"
+
+msgid "Less shaking of the pointer when the hand trembles."
+msgstr "Menos temblor del puntero cuando la mano tiembla."
+
+msgid "The pointer stays on a row even if it just goes past its edge."
+msgstr "El puntero se queda en una fila aunque solo roce su borde."
+
+msgid "Pressing A, the pointer stops a moment: the click does not slip."
+msgstr "Al pulsar A, el puntero se detiene un momento: el clic no se desliza."
+
+msgid "Where a click on the scroll bar takes the list."
+msgstr "A dónde lleva la lista un clic en la barra de desplazamiento."
+
+msgid "How the list moves while Up or Down is held."
+msgstr "Cómo se mueve la lista al mantener pulsado Arriba o Abajo."
+
+msgid "The remote shakes a little when the pointer goes over a button."
+msgstr "El mando vibra un poco cuando el puntero pasa sobre un botón."
+
+msgid "What the Power button of the remote does."
+msgstr "Lo que hace el botón Power del mando."
+
+msgid "The language of the menus and of the messages."
+msgstr "El idioma de los menús y de los mensajes."
+
+msgid "The section WiiMC+ opens on."
+msgstr "La sección en la que se abre WiiMC+."
+
+msgid "Turns the Wii off after a time."
+msgstr "Apaga la Wii pasado un tiempo."
+
+msgid "Turns the Wii off if nothing is touched and nothing plays."
+msgstr "Apaga la Wii si no tocas nada y no suena nada."
+
+msgid "Where you go when you leave WiiMC+."
+msgstr "A dónde vas al salir de WiiMC+."
+
+msgid "Keeps a record of what happens, to send if something goes wrong."
+msgstr "Guarda lo que pasa, para enviarlo si algo falla."
+
+msgid "The colours and pictures of WiiMC+."
+msgstr "Los colores y las imágenes de WiiMC+."
+
+msgid "The menus a little bigger. Videos are not changed."
+msgstr "Menús un poco más grandes. Los vídeos no cambian."
+
+msgid "How the bar on the right of the lists looks."
+msgstr "Cómo se ve la barra a la derecha de las listas."
+
+msgid "Film.mkv, or Film only."
+msgstr "Película.mkv, o solo Película."
+
+msgid "Where the menu is drawn: all of it inside the TV."
+msgstr "Dónde se dibuja el menú: todo dentro de la TV."
+
+msgid "The picture of the videos bigger or smaller."
+msgstr "La imagen de los vídeos más grande o más pequeña."
+
+msgid "The picture of the videos moved."
+msgstr "La imagen de los vídeos desplazada."
+
+msgid "A wide video on a 4:3 TV: with bands, or the whole screen."
+msgstr "Vídeo ancho en una TV 4:3: con bandas, o a pantalla completa."
+
+msgid "Big videos drawn in more pieces: sharper, a little slower."
+msgstr "Vídeos grandes dibujados en más trozos: más nítidos, un poco más lentos."
+
+msgid "European videos without jerks, if the TV accepts it. Component only."
+msgstr "Vídeos europeos sin saltos, si la TV lo acepta. Solo component."
+
+msgid "240p: the picture of old consoles, for CRT TVs."
+msgstr "240p: la imagen de las consolas antiguas, para TV de tubo."
+
+msgid "Less flicker of thin lines on CRT TVs."
+msgstr "Menos parpadeo de las líneas finas en TV de tubo."
+
+msgid "The picture as wide as the TV signal."
+msgstr "La imagen tan ancha como la señal de la TV."
+
+msgid "How the lines of the picture are sent to the TV."
+msgstr "Cómo llegan a la TV las líneas de la imagen."
+
+msgid "Menus and videos darker, to watch in the evening. Turns Deflicker off."
+msgstr "Menús y vídeos más oscuros para la noche. Desactiva el antiparpadeo."
+
+msgid "If a video is too heavy, some frames are skipped."
+msgstr "Si un vídeo es demasiado pesado, se saltan algunos fotogramas."
+
+msgid "Lighter videos, a little more blocky."
+msgstr "Vídeos más ligeros, un poco más pixelados."
+
+msgid "Low voices louder, loud bangs softer."
+msgstr "Sube las voces bajas, baja los golpes fuertes."
+
+msgid "With a sound system: the sound later or earlier than the picture."
+msgstr "Con equipo de sonido: el sonido antes o después de la imagen."
+
+msgid "How far back the button goes."
+msgstr "Cuánto retrocede el botón."
+
+msgid "How far forward the button goes."
+msgstr "Cuánto avanza el botón."
+
+msgid "Longer: it starts later, but stops less if the network slows down."
+msgstr "Más larga: empieza más tarde, pero se para menos si la red va lenta."
+
+msgid "The volume music starts with."
+msgstr "El volumen con el que empieza la música."
+
+msgid "The name of the file, or the title written in the song."
+msgstr "El nombre del archivo, o el título escrito en la canción."
+
+msgid "The cover big while the music plays."
+msgstr "La carátula grande mientras suena la música."
+
+msgid "ADX and BRSTM only: how many times the song starts again from its loop."
+msgstr "Solo ADX y BRSTM: cuántas veces vuelve a empezar la canción desde su bucle."
+
+msgid "With No, only the forced ones start (other languages, signs)."
+msgstr "Con No, solo empiezan los forzados (otros idiomas, carteles)."
+
+msgid "Which subtitles to choose, when a video has more than one."
+msgstr "Qué subtítulos elegir, cuando un vídeo tiene más de uno."
+
+msgid "The size of the letters."
+msgstr "El tamaño de las letras."
+
+msgid "The colour of the letters."
+msgstr "El color de las letras."
+
+msgid "Letters all as wide, as on American TV captions."
+msgstr "Letras todas del mismo ancho, como en los subtítulos de la TV americana."
+
+msgid "If the subtitles come before or after the voice."
+msgstr "Si los subtítulos llegan antes o después de la voz."
+
+msgid "If the letters come out wrong, the language of the text."
+msgstr "Si las letras salen mal: el idioma del texto."
+
+msgid "After how long without touching anything it starts."
+msgstr "Pasado cuánto tiempo sin tocar nada empieza."
+
+msgid "A still picture gets darker (CRT and plasma TVs)."
+msgstr "Una imagen fija se oscurece (TV de tubo y plasma)."
+
+msgid "The cover of the song playing."
+msgstr "La carátula de la canción que suena."
+
+msgid "The pictures of the Banner Folder, in the Videos section."
+msgstr "Las imágenes de la Carpeta de banners, en la sección Vídeos."
+
+msgid "Higher: a sharper picture, but heavier for the Wii."
+msgstr "Más alta: imagen más nítida, pero más pesada para la Wii."
+
+msgid "If a channel is too heavy, some frames are skipped."
+msgstr "Si un canal es demasiado pesado, se saltan algunos fotogramas."
+
+msgid "Lighter channels, a little more blocky."
+msgstr "Canales más ligeros, un poco más pixelados."
+
+msgid "A channel the Wii cannot play smoothly stops and says so."
+msgstr "Un canal que la Wii no puede reproducir con fluidez se detiene y lo avisa."
+
+msgid "Longer: fewer breaks when the network slows down."
+msgstr "Más larga: menos cortes si la red va lenta."
+
+msgid "Checks that the https sites are the real ones."
+msgstr "Comprueba que los sitios https son los auténticos."
+
+msgid "Each section starts from its folder, or from the last one opened."
+msgstr "Cada sección empieza en su carpeta, o en la última abierta."
+
+msgid "Where the Videos section opens."
+msgstr "Dónde se abre la sección Vídeos."
+
+msgid "Where the Music section opens."
+msgstr "Dónde se abre la sección Música."
+
+msgid "Where the covers are taken from."
+msgstr "De dónde toma las carátulas."
+
+msgid "The pictures of the screensaver."
+msgstr "Las imágenes del salvapantallas."
+
+msgid "Where your lists are saved."
+msgstr "Dónde se guardan tus listas."
+
+msgid "The file of the channels and radios."
+msgstr "El archivo de los canales y radios."
+
+msgid "The menu of the disc, or straight to the film."
+msgstr "El menú del disco, o directo a la película."
+
+msgid "Video DVDs: only some Wii consoles can read them."
+msgstr "DVD de vídeo: solo algunas Wii pueden leerlos."
+
+msgid "Nothing"
+msgstr "Ninguna"
+
+msgid "Not set"
+msgstr "—"
+
+msgid "Connection"
+msgstr "Conexión"
+
+msgid "Your shares"
+msgstr "Tus recursos"
+
+msgid "Pointer Stability"
+msgstr "Estabilidad del puntero"
+
+msgid "Free"
+msgstr "Libre"
+
+msgid "Stable"
+msgstr "Estable"
+
+msgid "Very Stable"
+msgstr "Muy estable"
+
+msgid "Free: no help"
+msgstr "Libre: sin ayuda"
+
+msgid "Normal: less shaking, the click does not slip"
+msgstr "Normal: menos temblor, el clic no se desliza"
+
+msgid "Very Stable: shaking filtered out more"
+msgstr "Muy estable: más filtrado del temblor"
+
+msgid "Less shaking and a click that does not slip."
+msgstr "Menos temblor y un clic que no se desliza."
+
+msgid "Heavy Video Smoothness"
+msgstr "Fluidez de vídeos pesados"
+
+msgid "Best Quality"
+msgstr "Máxima calidad"
+
+msgid "Smoothest"
+msgstr "Máxima fluidez"
+
+msgid "If a video jerks, less detail to keep it smooth."
+msgstr "Si un vídeo va a saltos, menos detalle para que sea fluido."
+
+msgid "Channel Smoothness"
+msgstr "Fluidez de canales"
+
+msgid "Quality"
+msgstr "Calidad"
+
+msgid "Smoothness"
+msgstr "Fluidez"
+
+msgid "Quality: frames skipped only when needed"
+msgstr "Calidad: solo salta fotogramas si hace falta"
+
+msgid "If a channel jerks, less detail to keep it smooth."
+msgstr "Si un canal va a saltos, menos detalle para que sea fluido."
+
+msgid "Short"
+msgstr "Corta"
+
+msgid "Long"
+msgstr "Larga"
+
+msgid "Very Long"
+msgstr "Muy larga"
+
+msgid "Longest"
+msgstr "La más larga"
+
+msgid "Stable: also keeps the pointer on the row"
+msgstr "Estable: además mantiene el puntero en la fila"
+
+msgid "Best Quality: every frame"
+msgstr "Máxima calidad: todos los fotogramas"
+
+msgid "Normal: frames skipped only when needed"
+msgstr "Normal: solo salta fotogramas si hace falta"
+
+msgid "Smoothest: less detail, smoother"
+msgstr "Máxima fluidez: menos detalle, más fluido"
+
+msgid "Smoothness: less detail, smoother"
+msgstr "Fluidez: menos detalle, más fluido"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Western Europe"
+msgstr "Europa occidental"
+
+msgid "Central Europe"
+msgstr "Europa central (polaco, checo…)"
+
+msgid "Cyrillic"
+msgstr "Cirílico"
+
+msgid "Simplified Chinese"
+msgstr "Chino simplificado"
+
+msgid "Traditional Chinese"
+msgstr "Chino tradicional"
+
+msgid "Language of the Subtitle Text"
+msgstr "Idioma del texto de subtítulos"
+
+msgid "European Videos at 576p"
+msgstr "Vídeos europeos a 576p"
+
+msgid "During Videos Only"
+msgstr "Solo durante los vídeos"
+
+msgid "Off: the Wii's usual picture"
+msgstr "No: la imagen habitual de la Wii"
+
+msgid "During Videos Only: the Videos area and DVDs"
+msgstr "Solo durante los vídeos: área Vídeos y DVD"
+
+msgid "Always: the menu too"
+msgstr "Siempre: también el menú"
+
+msgid "Black screen with a new TV? With Always: hold B at the start-up screen."
+msgstr "¿Pantalla negra con una TV nueva? Con Siempre: mantén B en la pantalla de inicio."
+
+msgid "Can you see this screen well?"
+msgstr "¿Ves bien esta pantalla?"
+
+msgid "Yes, keep it"
+msgstr "Sí, conservar"
+
+msgid "No, go back"
+msgstr "No, volver atrás"
+
+msgid "It goes back by itself in %d s."
+msgstr "Vuelve atrás sola en %d s."
+
+msgid "Your TV does not accept 576p."
+msgstr "Tu TV no acepta 576p."
+
+msgid "Black screen or trouble with the theme?"
+msgstr "¿Pantalla negra o problemas con el tema?"
+
+msgid "Hold B to put back the default theme and picture."
+msgstr "Mantén B para restaurar el tema y la imagen predeterminados."
+
+msgid "Calibrate the TV"
+msgstr "Calibrar la TV"
+
+msgid "The TV, the sound and the edges of the screen."
+msgstr "La TV, el sonido y los bordes de la pantalla."
+
+msgid "Not done"
+msgstr "Pendiente"
+
+msgid "Redo: the Wii changed"
+msgstr "Rehacer: la Wii cambió"
+
+msgid "Let's make WiiMC+ look right on your TV"
+msgstr "Vamos a hacer que WiiMC+ se vea bien en tu TV"
+
+msgid "It takes a minute. What the Wii's settings already say:"
+msgstr "Lleva un minuto. Esto ya lo leí de los ajustes de la Wii:"
+
+msgid "Frequency"
+msgstr "Frecuencia"
+
+msgid "480p output"
+msgstr "Salida 480p"
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Stereo"
+msgstr "Estéreo"
+
+msgid "Surround"
+msgstr "Envolvente"
+
+msgid "Later"
+msgstr "Más tarde"
+
+msgid "Begin"
+msgstr "Empezar"
+
+msgid "Next step"
+msgstr "Siguiente paso"
+
+msgid "STEP %d OF %d"
+msgstr "PASO %d DE %d"
+
+msgid "Which TV do you use?"
+msgstr "¿Qué TV usas?"
+
+msgid "CRT TV"
+msgstr "TV de tubo (CRT)"
+
+msgid "Thicker text and less flicker of thin lines"
+msgstr "Texto más grueso y menos parpadeo de las líneas finas"
+
+msgid "Flat TV or projector"
+msgstr "TV plana o proyector"
+
+msgid "LCD, plasma, OLED, projector: a sharper picture"
+msgstr "LCD, plasma, OLED, proyector: imagen más nítida"
+
+msgid "Which videos do you watch most?"
+msgstr "¿Qué vídeos ves más?"
+
+msgid "Asked because of the component cable with 480p."
+msgstr "Te lo pregunto porque tienes el cable component con 480p."
+
+msgid "From the internet or American"
+msgstr "De internet o americanos"
+
+msgid "30 or 60 frames: it stays at 60 Hz"
+msgstr "30 o 60 fotogramas: se queda en 60 Hz"
+
+msgid "European (TV, PAL DVDs)"
+msgstr "Europeos (TV, DVD PAL)"
+
+msgid "25 or 50 frames: 576p 50 Hz, without jerks. A test first."
+msgstr "25 o 50 fotogramas: 576p 50 Hz, sin saltos. Antes, una prueba."
+
+msgid "Where does the sound come from?"
+msgstr "¿De dónde sale el sonido?"
+
+msgid "From the TV"
+msgstr "De la TV"
+
+msgid "No delay to set"
+msgstr "Sin retardo que ajustar"
+
+msgid "A sound system"
+msgstr "Equipo de sonido"
+
+msgid "Soundbar, amplifier... the sound may come late"
+msgstr "Barra de sonido, amplificador… el sonido puede llegar tarde"
+
+msgid "Sound later by"
+msgstr "Sonido con retardo de"
+
+msgid "Can you see all four corners?"
+msgstr "¿Ves las cuatro esquinas?"
+
+msgid "Menu edges: the corners must touch the edges of the TV. The other buttons: the picture of the videos, and pictures to set brightness and colours on the TV."
+msgstr "Bordes del menú: las esquinas deben tocar los bordes de la TV. Los demás botones: la imagen de los vídeos, e imágenes para ajustar el brillo y los colores de la TV."
+
+msgid "Menu edges"
+msgstr "Bordes del menú"
+
+msgid "Video picture"
+msgstr "Imagen de los vídeos"
+
+msgid "Colour bars"
+msgstr "Barras de colores"
+
+msgid "Test card"
+msgstr "Carta de ajuste"
+
+msgid "A or B: back"
+msgstr "A o B: volver"
+
+msgid "Done! What I set"
+msgstr "¡Listo! Esto es lo que ajusté"
+
+msgid "CRT TV: thin lines without flicker"
+msgstr "TV de tubo: líneas finas sin parpadeo"
+
+msgid "Flat TV: the picture as wide as the signal"
+msgstr "TV plana: imagen tan ancha como la señal"
+
+msgid "The picture as the Wii sends it"
+msgstr "La imagen tal como la envía la Wii"
+
+msgid "European videos at 576p 50 Hz"
+msgstr "Vídeos europeos a 576p 50 Hz"
+
+msgid "Your TV does not accept 576p: 60 Hz as before"
+msgstr "Tu TV no acepta 576p: 60 Hz como antes"
+
+msgid "60 Hz, the videos from the internet"
+msgstr "60 Hz, para los vídeos de internet"
+
+msgid "Sound from the TV: no delay"
+msgstr "Sonido de la TV: sin retardo"
+
+msgid "Sound system: the picture waits %d ms"
+msgstr "Equipo de sonido: la imagen espera %d ms"
+
+msgid "Menu edges as you set them"
+msgstr "Bordes del menú como los ajustaste"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Narrow Videos on 4:3 TV"
+msgstr "Vídeos estrechos en TV 4:3"
+
+msgid "Whole"
+msgstr "Entero"
+
+msgid "Fill"
+msgstr "Rellenar"
+
+msgid "Bands at the sides: Fill makes every video as wide as the screen."
+msgstr "Bandas a los lados: con Rellenar cada vídeo ocupa todo el ancho de la pantalla."
+
+msgid "Where WiiMC+ opens."
+msgstr "Dónde se abre WiiMC+"
+
+msgid "Turn-off Timer"
+msgstr "Temporizador de apagado"
+
+msgid "Turns the Wii off after a while."
+msgstr "Apaga la Wii pasado un tiempo"
+
+msgid "If you touch nothing."
+msgstr "Si no tocas nada"
+
+msgid "Action on Exit"
+msgstr "Acción al salir"
+
+msgid "What Home > Exit does."
+msgstr "Lo que hace el botón Home › Salir"
+
+msgid "The language of the menus and messages."
+msgstr "El idioma de los menús y mensajes"
+
+msgid "Saves what happens, to send if something goes wrong."
+msgstr "Guarda lo que pasa, para enviarlo si algo falla"
+
+msgid "Colours and pictures."
+msgstr "Colores e imágenes"
+
+msgid "Zoom of the Interface"
+msgstr "Zoom de la interfaz"
+
+msgid "Texts and buttons bigger or smaller."
+msgstr "Textos y botones más grandes o más pequeños"
+
+msgid "Always with its track: you see how far it goes."
+msgstr "Siempre con su carril: se ve hasta dónde llega"
+
+msgid "Film.mkv or just Film."
+msgstr "Película.mkv o solo Película"
+
+msgid "Less shaking and a click that does not slip"
+msgstr "Menos temblor y un clic que no se desliza"
+
+msgid "Click on the Scroll Bar"
+msgstr "Clic en la barra de desplazamiento"
+
+msgid "Where a click on the bar takes you."
+msgstr "A dónde lleva un clic en la barra"
+
+msgid "Up/Down Held"
+msgstr "Arriba/Abajo mantenidos"
+
+msgid "How the list scrolls."
+msgstr "Cómo se desplaza la lista"
+
+msgid "Remote Rumble"
+msgstr "Vibración del mando"
+
+msgid "When the pointer goes over the buttons."
+msgstr "Cuando el puntero pasa sobre los botones"
+
+msgid "Power Button"
+msgstr "Botón Power"
+
+msgid "What the Power button of the remote does"
+msgstr "Lo que hace el botón Power del mando"
+
+msgid "TV, sound and edges of the screen."
+msgstr "TV, sonido y bordes de la pantalla."
+
+msgid "Without jerks, if the TV accepts it. Component cable only."
+msgstr "Sin saltos, si la TV lo acepta. Solo con cable component"
+
+msgid "Menus and videos darker, to watch in the evening."
+msgstr "Menús y vídeos más oscuros para ver de noche"
+
+msgid "Language of the Audio"
+msgstr "Idioma del audio"
+
+msgid "If the video has more than one."
+msgstr "Si el vídeo tiene más de uno"
+
+msgid "Resume Where You Were"
+msgstr "Reanudar donde lo dejaste"
+
+msgid "Remembers the spot of every video."
+msgstr "Recuerda el punto de cada vídeo"
+
+msgid "Next Video"
+msgstr "Vídeo siguiente"
+
+msgid "When a video ends."
+msgstr "Cuando termina un vídeo"
+
+msgid "If a video jerks, it takes away detail."
+msgstr "Si un vídeo va a saltos, quita detalle"
+
+msgid "Even Volume"
+msgstr "Volumen uniforme"
+
+msgid "Raises low voices, lowers the bangs."
+msgstr "Sube las voces bajas, baja los golpes"
+
+msgid "Jump Back"
+msgstr "Salto atrás"
+
+msgid "How far back the button goes"
+msgstr "Cuánto retrocede el botón"
+
+msgid "Jump Forward"
+msgstr "Salto adelante"
+
+msgid "How far forward the button goes"
+msgstr "Cuánto avanza el botón"
+
+msgid "The queue in a random order."
+msgstr "La cola en orden aleatorio."
+
+msgid "The whole queue or one song."
+msgstr "Toda la cola o una canción."
+
+msgid "Music Without a Break"
+msgstr "Música sin pausa"
+
+msgid "It goes on with more music."
+msgstr "Sigue con más música"
+
+msgid "Radio Without a Break"
+msgstr "Radio sin pausa"
+
+msgid "A radio starts."
+msgstr "Empieza una radio"
+
+msgid "The one it starts with."
+msgstr "La de inicio"
+
+msgid "File name or title of the song."
+msgstr "Nombre del archivo o título de la canción"
+
+msgid "A big cover while it plays."
+msgstr "Carátula grande mientras suena"
+
+msgid "ADX and BRSTM only: how many times it starts again."
+msgstr "Solo ADX y BRSTM: cuántas veces vuelve a empezar"
+
+msgid "With No only the forced ones start (parts in another language, signs)."
+msgstr "Con No solo empiezan los forzados (partes en otro idioma, carteles)"
+
+msgid "Which track to choose."
+msgstr "Qué pista elegir."
+
+msgid "Text Size"
+msgstr "Tamaño"
+
+msgid "Of the text."
+msgstr "Del texto."
+
+msgid "Of the text"
+msgstr "Del texto"
+
+msgid "If they come before or after the voice."
+msgstr "Si llegan antes o después de la voz"
+
+msgid "If the letters come out wrong."
+msgstr "Si las letras salen mal."
+
+msgid "If you touch nothing"
+msgstr "Si no tocas nada"
+
+msgid "Darkens the still picture (CRT and plasma TVs)."
+msgstr "Oscurece la imagen fija (TV de tubo y plasma)."
+
+msgid "Pictures of the Banner Folder, in the Videos section."
+msgstr "Imágenes de la Carpeta de banners, en la sección Vídeos"
+
+msgid "Higher = heavier."
+msgstr "Más alta = más pesada"
+
+msgid "If a channel jerks, it takes away detail."
+msgstr "Si un canal va a saltos, quita detalle"
+
+msgid "Stop the Channels Too Heavy"
+msgstr "Parar los canales demasiado pesados"
+
+msgid "Instead of letting them jerk."
+msgstr "En vez de dejar que vayan a saltos."
+
+msgid "Reserve of the Radio"
+msgstr "Reserva de la radio"
+
+msgid "Longer: fewer breaks."
+msgstr "Más larga: menos cortes."
+
+msgid "Check the Certificates"
+msgstr "Comprobar los certificados"
+
+msgid "Safety of the https sites."
+msgstr "Seguridad de los sitios https"
+
+msgid "Each section starts from its own or from the last."
+msgstr "Cada sección empieza en la suya o en la última."
+
+msgid "Videos (folder)"
+msgstr "Vídeos"
+
+msgid "Music (folder)"
+msgstr "Música"
+
+msgid "Covers (folder)"
+msgstr "Carátulas"
+
+msgid "Where it takes the covers from."
+msgstr "De dónde toma las carátulas."
+
+msgid "Banners (folder)"
+msgstr "Banners"
+
+msgid "Lists (folder)"
+msgstr "Listas"
+
+msgid "Where it saves your lists."
+msgstr "Dónde guarda tus listas."
+
+msgid "Online Media (folder)"
+msgstr "Medios online"
+
+msgid "Wait Before Playing"
+msgstr "Espera antes de reproducir"
+
+msgid "Longer: it starts later, stops less."
+msgstr "Más larga: empieza más tarde, se para menos."
+
+msgid "Switched Off"
+msgstr "Desactivado"
+
+msgid "576p 50 Hz during the videos"
+msgstr "576p 50 Hz durante los vídeos"
+
+msgid "576p TEST · 50 Hz"
+msgstr "PRUEBA 576p · 50 Hz"
+
+msgid "A full picture at 50 Hz"
+msgstr "Imagen completa a 50 Hz"
+
+msgid "A full picture at 60 Hz"
+msgstr "Imagen completa a 60 Hz"
+
+msgid "A sharp picture"
+msgstr "Imagen nítida"
+
+msgid "All inside the screen"
+msgstr "Todo dentro de la pantalla"
+
+msgid "Black screen with a new TV? Press B. With Always, hold B at the start-up screen."
+msgstr "¿Pantalla negra con una TV nueva? Pulsa B. Con «Siempre», mantén B en la pantalla de inicio."
+
+msgid "CRT TV: Deflicker on"
+msgstr "TV de tubo: Deflicker activado"
+
+msgid "Calibrated"
+msgstr "Calibrada"
+
+msgid "Choose"
+msgstr "Elegir"
+
+msgid "Edges: %d px at the sides, %d over, %d under"
+msgstr "Bordes: %d px a los lados, %d arriba, %d abajo"
+
+msgid "European videos without jerks"
+msgstr "Vídeos europeos sin saltos"
+
+msgid "Everything as in the Wii's settings"
+msgstr "Todo como en los ajustes de la Wii"
+
+msgid "Finish"
+msgstr "Terminar"
+
+msgid "Flat TV"
+msgstr "TV plana"
+
+msgid "For the videos of the TV and of PAL DVDs"
+msgstr "Para los vídeos de la TV y de los DVD PAL"
+
+msgid "From the Wii, no forced 576p"
+msgstr "Desde la Wii, sin 576p forzado"
+
+msgid "I ask because you have the component cable with 480p."
+msgstr "Te lo pregunto porque tienes el cable component con 480p."
+
+msgid "I only ask you the rest: what TV it is, where the sound comes from and the edges of the screen."
+msgstr "Solo te pregunto el resto: qué TV es, de dónde sale el sonido y los bordes de la pantalla."
+
+msgid "If you press nothing, it goes back as before."
+msgstr "Si no pulsas nada, vuelve a como estaba."
+
+msgid "It stays at 60 Hz as before. European videos still play: only in slow movements, like pans, there may be a small jerk."
+msgstr "Se queda en 60 Hz como antes. Los vídeos europeos se ven igualmente: solo en movimientos lentos, como los barridos, puede haber algún pequeño salto."
+
+msgid "It takes a minute. These I already read from the Wii's settings:"
+msgstr "Lleva un minuto. Esto ya lo leí de los ajustes de la Wii:"
+
+msgid "Sound in sync"
+msgstr "Sonido sincronizado"
+
+msgid "Sound system: delay +%d ms"
+msgstr "Equipo de sonido: retardo +%d ms"
+
+msgid "Soundbar, amplifier..."
+msgstr "Barra de sonido, amplificador…"
+
+msgid "Sync test"
+msgstr "Prueba de sincronía"
+
+msgid "TV"
+msgstr "TV"
+
+msgid "The TV goes dark a moment at the start and the end"
+msgstr "La TV se oscurece un momento al principio y al final"
+
+msgid "The Wii is now at %s and %s: did you change TV?"
+msgstr "La Wii ahora está en %s y %s: ¿cambiaste de TV?"
+
+msgid "The menus too, without going dark"
+msgstr "Los menús también, sin oscurecerse"
+
+msgid "The square flashes once a second: with - and + the picture waits until it is with the sound of a video you know."
+msgstr "El cuadrado parpadea una vez por segundo: con − y + la imagen espera hasta ir a la par con el sonido de un vídeo que conozcas."
+
+msgid "Thin lines without flicker"
+msgstr "Líneas finas sin parpadeo"
+
+msgid "To do: TV, sound and edges of the screen"
+msgstr "Pendiente: TV, sonido y bordes de la pantalla"
+
+msgid "Tools to set brightness and colours of the TV"
+msgstr "Herramientas para ajustar el brillo y los colores de la TV"
+
+msgid "With the cross widen or narrow, with A move them all together."
+msgstr "Con la cruceta ensancha o estrecha, con A muévelos todos juntos."
+
+msgid "Stop when the corners touch the edge of the TV."
+msgstr "Para cuando las esquinas toquen el borde de la TV."
+
+msgid "Online and Radio"
+msgstr "Online y radio"
+
+msgid "With the cross you move them all together, with A you widen or narrow them again."
+msgstr "Con la cruceta los mueves todos juntos, con A vuelves a ensanchar o estrechar."
+
+msgid "Your TV does not accept 576p"
+msgstr "Tu TV no acepta 576p"
+
+msgid "off"
+msgstr "desactivada"
+
+msgid "on"
+msgstr "activada"
+
+msgid "sound from the TV"
+msgstr "sonido de la TV"
+
+msgid "sound from the sound system"
+msgstr "sonido del equipo de sonido"
+
+msgid "Tube TV"
+msgstr "TV de tubo"
+
+msgid "With - and + until the voices of a video go with the lips."
+msgstr "Con − y + hasta que las voces de un vídeo coincidan con los labios."
+
+msgid "Stop the music to hear the beep."
+msgstr "Para la música para oír el pitido."
+
+msgid "A beep every second: with - and + until the square flashes with it."
+msgstr "Un pitido cada segundo: con − y + hasta que el cuadrado parpadee a la vez."
+
+msgid "With - and + make the square flash with the beep."
+msgstr "Con − y + haz que el cuadrado parpadee a la vez que el pitido."
+
+msgid "A list name cannot have / \\ : * ? \" < > |"
+msgstr "El nombre de una lista no puede contener / \\ : * ? \" < > |"
+
+msgid "New name in \"%s\" · was: %s"
+msgstr "Nuevo nombre en «%s» · era: %s"
+
+msgid "\"%s\" goes from My Lists, with its stations. It cannot be undone."
+msgstr "«%s» se borra de Mis listas, con sus emisoras. No se puede deshacer."
+
+
+msgid "CRT TV in 480p: Deflicker off"
+msgstr "TV de tubo en 480p: Deflicker desactivado"
+
+
+msgid "Double Strike (240p)"
+msgstr "Double Strike (240p)"
+
+msgid "The picture of the old consoles: sharper on tube TVs."
+msgstr "La imagen de las consolas antiguas: más nítida en TV de tubo."
+
+msgid "Picture"
+msgstr "Imagen"
+
+msgid "Less flicker of thin lines on tube TVs; a little softer."
+msgstr "Menos parpadeo de las líneas finas en TV de tubo; algo más suave."
+
+msgid "Picture Width"
+msgstr "Ancho de la imagen"
+
+msgid "720: as wide as the signal, no black edges on flat TVs."
+msgstr "720: tan ancha como la señal, sin bordes negros en TV planas."
+
+msgid "Move the edges so that the whole menu is on the screen."
+msgstr "Mueve los bordes para que todo el menú quepa en la pantalla."
+
+msgid "Sharper HD Videos"
+msgstr "Vídeos HD más nítidos"
+
+msgid "Wide videos with more pixels. Automatic: only those."
+msgstr "Vídeos anchos con más píxeles. Automático: solo esos."
+
+msgid "Sound Delay"
+msgstr "Retardo del audio"
+
+msgid "If the voices come before or after the lips."
+msgstr "Si las voces llegan antes o después de los labios."
+
+msgid "Interlaced Videos"
+msgstr "Vídeos entrelazados"
+
+msgid "DVDs in 480p: as they are, done by the TV, or softened."
+msgstr "DVD en 480p: tal cual, lo hace la TV, o suavizados."
+
+msgid "As They Are"
+msgstr "Tal cual"
+
+msgid "Softened"
+msgstr "Suavizados"
+
+
+msgid "Rows"
+msgstr "Filas"
+
+msgid "Compact"
+msgstr "Compactas"
+
+msgid "Compact: more files and more of each name, as in WiiMC (lists of files)."
+msgstr "Compactas: más archivos y más letras de cada nombre, como en WiiMC (listas de archivos)."
+
+msgid "Medium"
+msgstr "Medianas"

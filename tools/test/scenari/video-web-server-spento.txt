@@ -1,0 +1,41 @@
+descrizione Video di Media online trattato come internet: il server si spegne a metà (internet c'è); tentativi distanziati per 1 minuto, poi il video si chiude col messaggio "il server non ha risposto" e si torna alla lista, senza passare al video dopo
+durata 300
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/video-web.m3u lists/Prova video.m3u
+aspetta 12000
+internet-prova @HOST@
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: My Lists (la sola cartella)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova video
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# dentro: .., Lungo, Contatore (il secondo non deve partire da solo)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Starting playback
+aspetta 10000
+foto prima
+host spegni web
+aspetta-log 60000 stream: connection lost at
+aspetta-log 30000 net: internet answers
+aspetta-log 100000 did not answer for 6
+aspetta 5000
+foto messaggio
+fine
+atteso wii: the connection was given up (the server did not answer for 1 minute)
+atteso told: The server did not answer
+vietato contatore.mp4
+vietato waiting for it (at most
+massimo 1 stream: connection lost at

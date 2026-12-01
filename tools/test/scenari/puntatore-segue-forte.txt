@@ -1,0 +1,14 @@
+descrizione Antitremolio forte non rallenta: dopo un salto del puntatore di 96 px, 300 ms dopo e' gia' fermo al suo posto
+durata 120
+file-sd dati/settings-rete.xml settings.default.xml
+# pixel per pixel sulle righe da 32 px: dimensione righe Piccola
+impostazione settingsV 2
+impostazione listRowSize 0
+impostazione pointerSteady 2
+aspetta 12000
+punta 150 136
+aspetta 1000
+punta 150 232
+aspetta 300
+misura-tremolio 500 3
+fine

@@ -1,0 +1,77 @@
+descrizione [16:9] Vai a...: la pillola della pagina "1/2" apre # A-Z (lettere senza file spente) e le pagine; Z col puntatore porta zz-* in cima; C con le frecce e A; Fine porta all'ultima pagina; B chiude (punta: coordinate 16:9)
+schermo 16:9
+durata 120
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione settingsV 2
+impostazione listRowSize 3
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+puntatore-via
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 2000
+foto pagina
+punta 786 94
+aspetta 500
+premi A
+aspetta 1500
+punta 497 318
+aspetta 800
+foto finestra-lettere
+premi A
+aspetta-log 5000 browser: go to letter: entry
+aspetta 1500
+puntatore-via
+aspetta 500
+foto dopo-z
+punta 786 94
+aspetta 500
+premi A
+aspetta 1200
+puntatore-via
+aspetta 300
+premi SU
+aspetta 300
+premi SU
+aspetta 300
+premi SU
+aspetta 300
+premi SINISTRA
+aspetta 300
+premi SINISTRA
+aspetta 300
+foto frecce
+premi A
+aspetta-log 5000 browser: go to letter: entry 1
+aspetta 1500
+foto dopo-frecce
+punta 786 94
+aspetta 500
+premi A
+aspetta 1200
+punta 627 363
+aspetta 600
+foto pagina-fine
+premi A
+aspetta-log 5000 browser: go to page
+aspetta 1500
+punta 786 94
+aspetta 500
+premi A
+aspetta 1200
+premi B
+aspetta 1000
+fine
+atteso connected to
+atteso gui: go to letter: Z
+atteso gui: go to letter: C
+atteso gui: go to letter: closed
+atteso gui: go to: page 2

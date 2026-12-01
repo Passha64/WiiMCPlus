@@ -1,0 +1,40 @@
+descrizione Riproduttore grande aperto dalla striscia (titolo della canzone) mentre la musica suona: la canzone continua, non va in pausa
+durata 160
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+# A su tono-440: suona e si apre il riproduttore grande
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 3000
+foto riproduttore-aperto-da-sola
+# B: alla lista; poi A sul titolo della striscia
+premi B
+aspetta 3000
+foto lista
+punta 200 410
+aspetta 800
+premi A
+puntatore-via
+aspetta 3000
+foto riproduttore-dalla-striscia
+aspetta 3000
+foto tre-secondi-dopo
+fine

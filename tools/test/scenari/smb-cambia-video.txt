@@ -1,0 +1,38 @@
+descrizione Un video SMB in riproduzione, B per tornare alla lista (il video continua), poi un altro video: si ferma il primo e parte il secondo senza errori
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+# cartelle: .., Musica, Video, radio
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+# Video: .., contatore (avi), contatore (mp4)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 6000
+premi B
+aspetta 3000
+foto lista-col-video
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Playing smb1:/Video/contatore.mp4
+aspetta-log 30000 Starting playback
+aspetta 5000
+foto secondo-video
+fine
+vietato connection gone
+vietato Failed to open
+vietato Poll failed

@@ -1,0 +1,36 @@
+descrizione Radio dal vivo: a metà il suono passa da mono a stereo (il decoder rifà la catena audio, come dopo i dati rovinati nel registro dell'utente 19/11): il suono deve restare alla velocità giusta (ricampionamento 44100 -> 48000 presente dopo il cambio)
+durata 240
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione debug 4
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 3000
+host modo radio stereo
+aspetta 10000
+host modo radio normal
+aspetta 5000
+host modo radio stereo
+segna dopo i cambi: un minuto di ascolto, la riserva non deve svuotarsi
+aspetta 60000
+foto dopo
+fine
+vietato radio: reserve empty
+atteso Building audio filter chain for 44100Hz/2ch

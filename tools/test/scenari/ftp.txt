@@ -1,0 +1,30 @@
+descrizione Sito FTP: si apre, si entra in Video e parte un video
+durata 240
+server ftp
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# sorgenti: 1 SD, 2 SMB, 3 FTP, 4 DLNA (righe a y = 136, 168, 200, 232; sopra, la riga del percorso)
+punta-riga 2
+aspetta 500
+premi A
+aspetta 8000
+foto cartelle
+# cartelle: .., Musica, Video, radio
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+foto video
+# Video: .., contatore (avi), contatore (mp4)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 6000
+foto riproduzione
+premi B
+aspetta 4000
+fine
+atteso Playing ftp
+atteso Starting playback

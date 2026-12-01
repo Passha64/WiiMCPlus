@@ -1,0 +1,46 @@
+descrizione Video di Media online (lista .m3u, server di casa): a metà la Wii perde la rete per 90 s e il collegamento cade; il video si ferma con "Connessione persa", nessun tentativo mentre manca la rete, poi riprende da solo dal punto in cui era; non parte il video dopo (regola del gestore rete, 18/11)
+durata 300
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/video-web.m3u lists/Prova video.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: My Lists (la sola cartella)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova video
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# dentro: .., Lungo, Contatore (il secondo non deve partire da solo)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Starting playback
+aspetta 10000
+foto prima
+rete-giu 90
+host spegni web
+aspetta-log 30000 net: playback: connection to
+aspetta-log 90000 player: buffering shows "Connection lost"
+aspetta 3000
+foto attesa
+host accendi web
+aspetta-log 120000 stream: reconnected, data again
+aspetta 10000
+foto ripreso
+premi B
+aspetta 3000
+fine
+atteso the Wii's network is down: waiting for it
+atteso the connection is back after
+vietato contatore.mp4
+vietato wii: the connection was given up
+vietato did not answer (

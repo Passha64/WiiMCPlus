@@ -1,0 +1,14 @@
+descrizione Schermata d'avvio (bozza cal-Avvio): logo, barra, "Tema: Wii", tieni premuto B; con un tema diverso da quello di base resta 2 s per poter tenere B
+durata 90
+file-sd dati/themes/wii.xml themes/Wii/theme.xml
+file-sd dati/themes/wii-logo.png themes/Wii/logo.png
+impostazione themeSd Wii
+impostazione language 5
+aspetta 300
+foto avvio
+aspetta 4000
+aspetta 2000
+foto menu-tema-wii
+fine
+atteso boot: the start-up screen is over
+vietato B held

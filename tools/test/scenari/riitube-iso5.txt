@@ -1,0 +1,42 @@
+descrizione RiiTube, un video MP4 a frammenti "iso5" (come lo scrive ffmpeg oggi, default-base-is-moof): l'audio letto al suo posto (prima: 52 canali, memoria finita, video fermo), il video si vede e scorre; la durata non è quella del primo frammento: quella dell'elenco (2 minuti)
+durata 150
+server riitube
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 4000
+# righe: .., Video di prova uno, due, tre (il terzo è iso5)
+punta-riga 3
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 90000 Starting playback
+aspetta 15000
+foto video
+# la barra dopo i primi frammenti (prima: "dura 5 secondi" e la barra fuori
+# dallo schermo, utente 28/11): il file non la dice, la durata è quella
+# dell'elenco (duration=120 della ricerca PLX): 02:00 e "finisce alle"
+punta 320 300
+aspetta 300
+punta 320 430
+aspetta 1500
+foto barra
+# un salto avanti nella parte scaricata: ora che la durata c'è, si salta
+# anche nei video a frammenti
+premi DESTRA
+aspetta 6000
+foto avanti
+fine
+atteso length unknown
+atteso the list gives the length: 120 s
+vietato Invalid number of channels
+vietato channel element
+vietato video stopped drawing

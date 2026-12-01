@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rosso vino (giro 95): meno rosa del Rosso di adesso -->
+<theme name="Rosso" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#341723"
+    bar="#421e2a"
+    barLine="#bb6570"
+    row="#4a2432"
+    rowAlt="#411d2b"
+    selection="#883b47"
+    selectionRing="#f7c7c7"
+    text="#ffffff"
+    text2="#f4dee2"
+    accent="#e8b1b5"
+    panel="#210e15"
+    track="#6a404f"
+    fill="#e8b1b5"
+    logo1="#ff5a6a"
+    logo2="#ffc845"
+    bottomBar="#6d2e57" />
+</theme>

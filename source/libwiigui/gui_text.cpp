@@ -51,17 +51,19 @@ static u16 presetStyle = 0;
 /**
  * Constructor for the GuiText class.
  */
-GuiText::GuiText(const char * t, int s, GXColor c)
+GuiText::GuiText(const char * t, int s, const GXColor &c)
 {
 	origText = NULL;
 	text = NULL;
 	size = s;
 	color = c;
+	colorRole = LookRole(c);
 	alpha = c.a;
 	style = FTGX_JUSTIFY_CENTER | FTGX_ALIGN_MIDDLE;
 	maxWidth = 0;
 	wrap = false;
 	textDynNum = 0;
+	ellipsis = false;
 	textScroll = SCROLL_NONE;
 	textScrollPos = 0;
 	textScrollInitialDelay = TEXT_SCROLL_INITIAL_DELAY;
@@ -89,11 +91,13 @@ GuiText::GuiText(const char * t)
 	text = NULL;
 	size = presetSize;
 	color = presetColor;
+	colorRole = -1;
 	alpha = presetColor.a;
 	style = presetStyle;
 	maxWidth = presetMaxWidth;
 	wrap = false;
 	textDynNum = 0;
+	ellipsis = false;
 	textScroll = SCROLL_NONE;
 	textScrollPos = 0;
 	textScrollInitialDelay = TEXT_SCROLL_INITIAL_DELAY;
@@ -287,6 +291,14 @@ void GuiText::SetFontSize(int s)
 	size = s;
 }
 
+void GuiText::SetEllipsis(bool e)
+{
+	if(ellipsis == e)
+		return;
+	ellipsis = e;
+	SetMaxWidth(maxWidth); // the cut text is made again
+}
+
 void GuiText::SetMaxWidth(int width)
 {
 	TextLocker lock;
@@ -302,6 +314,92 @@ void GuiText::SetMaxWidth(int width)
 	}
 
 	textDynNum = 0;
+}
+
+// the lines of a wrapped text (textDyn): a line may end before a space,
+// or before/after a CJK character (Japanese has no spaces between words);
+// a word too long for the line is cut where it doesn't fit; a new line
+// ('\n') ends one. With the font of currentSize
+void GuiText::WrapLines()
+{
+	u32 textlen = wcslen(text);
+	u32 start = 0;
+	int linenum = 0;
+
+	while(start < textlen && linenum < 20)
+	{
+		while(start < textlen && text[start] == ' ')
+			++start;
+		if(start >= textlen)
+			break;
+
+		textDyn[linenum] = new wchar_t[textlen + 1];
+		if(!textDyn[linenum])
+			return;
+		textDyn[linenum][0] = 0;
+
+		u32 end = start, lastBreak = 0, ch;
+		bool newline = false;
+		for(ch = start; ch < textlen; ++ch)
+		{
+			if(text[ch] == '\n')
+			{
+				newline = true;
+				break;
+			}
+			if(ch > start && IsBreakBefore(text, ch))
+				lastBreak = ch;
+
+			textDyn[linenum][ch-start] = text[ch];
+			textDyn[linenum][ch-start+1] = 0;
+
+			if(ch > start && fontSystem[currentSize]->getWidth(textDyn[linenum]) > maxWidth)
+				break;
+		}
+
+		if(newline)
+			end = ch; // the line ends here, the next after the '\n'
+		else if(ch >= textlen)
+			end = textlen; // the rest fits
+		else if(lastBreak > start)
+			end = lastBreak;
+		else
+			end = ch; // no break point: cut the word
+
+		textDyn[linenum][end-start] = 0;
+		// drop trailing spaces
+		int last = (int)(end-start) - 1;
+		while(last >= 0 && textDyn[linenum][last] == ' ')
+			textDyn[linenum][last--] = 0;
+
+		++linenum;
+		start = newline ? end + 1 : end;
+	}
+	textDynNum = linenum;
+}
+
+// how many lines a wrapped text takes (1 when not wrapped): to make room
+// for it (the messages)
+int GuiText::GetLineCount()
+{
+	TextLocker lock;
+	if(!text)
+		return 0;
+	if(!wrap || maxWidth == 0)
+		return 1;
+	int newSize = size * this->GetScale();
+	if(newSize > MAX_FONT_SIZE)
+		newSize = MAX_FONT_SIZE;
+	if(newSize != currentSize)
+	{
+		ChangeFontSize(newSize);
+		if(!fontSystem[newSize])
+			fontSystem[newSize] = new FreeTypeGX(newSize);
+		currentSize = newSize;
+	}
+	if(textDynNum == 0)
+		WrapLines();
+	return textDynNum;
 }
 
 int GuiText::GetTextWidth()
@@ -363,9 +461,10 @@ void GuiText::SetScroll(int s)
 	textScrollDelay = TEXT_SCROLL_DELAY;
 }
 
-void GuiText::SetColor(GXColor c)
+void GuiText::SetColor(const GXColor &c)
 {
 	color = c;
+	colorRole = LookRole(c);
 	alpha = c.a;
 }
 
@@ -442,7 +541,7 @@ void GuiText::Draw()
 	if(!this->IsVisible())
 		return;
 
-	GXColor c = color;
+	GXColor c = LookColor(colorRole, color); // the theme now (look_roles.h)
 	c.a = this->GetAlpha();
 
 	int newSize = size*this->GetScale();
@@ -473,55 +572,7 @@ void GuiText::Draw()
 	if(wrap)
 	{
 		if(textDynNum == 0)
-		{
-			// a line may end before a space, or before/after a CJK character
-			// (Japanese has no spaces between words); a word too long for
-			// the line is cut where it doesn't fit
-			u32 start = 0;
-			int linenum = 0;
-
-			while(start < textlen && linenum < 20)
-			{
-				while(start < textlen && text[start] == ' ')
-					++start;
-				if(start >= textlen)
-					break;
-
-				textDyn[linenum] = new wchar_t[textlen + 1];
-				if(!textDyn[linenum])
-					return;
-
-				u32 end = start, lastBreak = 0, ch;
-				for(ch = start; ch < textlen; ++ch)
-				{
-					if(ch > start && IsBreakBefore(text, ch))
-						lastBreak = ch;
-
-					textDyn[linenum][ch-start] = text[ch];
-					textDyn[linenum][ch-start+1] = 0;
-
-					if(ch > start && fontSystem[currentSize]->getWidth(textDyn[linenum]) > maxWidth)
-						break;
-				}
-
-				if(ch >= textlen)
-					end = textlen; // the rest fits
-				else if(lastBreak > start)
-					end = lastBreak;
-				else
-					end = ch; // no break point: cut the word
-
-				textDyn[linenum][end-start] = 0;
-				// drop trailing spaces
-				int last = (int)(end-start) - 1;
-				while(last >= 0 && textDyn[linenum][last] == ' ')
-					textDyn[linenum][last--] = 0;
-
-				++linenum;
-				start = end;
-			}
-			textDynNum = linenum;
-		}
+			WrapLines();
 
 		int lineheight = newSize + 6;
 		int voffset = 0;
@@ -539,7 +590,7 @@ void GuiText::Draw()
 	{
 		if(textDynNum == 0)
 		{
-			textDyn[0] = new wchar_t[textlen + 1];
+			textDyn[0] = new wchar_t[textlen + 2]; // + 1: room for the "…"
 			wcscpy(textDyn[0], text);
 
 			if(!textDyn[0])
@@ -549,8 +600,25 @@ void GuiText::Draw()
 
 			int len = textlen;
 
-			while(len > 0 && fontSystem[currentSize]->getWidth(textDyn[0]) > maxWidth)
-				textDyn[0][--len] = 0;
+			if(ellipsis && textScroll != SCROLL_HORIZONTAL &&
+				fontSystem[currentSize]->getWidth(textDyn[0]) > maxWidth)
+			{
+				// as short as needed for the text and the "…" to fit (the
+				// spaces before the "…" go: "Italiano…", not "Italiano …")
+				do
+				{
+					textDyn[0][--len] = 0;
+					while(len > 0 && textDyn[0][len-1] == L' ')
+						textDyn[0][--len] = 0;
+					textDyn[0][len] = 0x2026;
+					textDyn[0][len+1] = 0;
+				} while(len > 0 && fontSystem[currentSize]->getWidth(textDyn[0]) > maxWidth);
+			}
+			else
+			{
+				while(len > 0 && fontSystem[currentSize]->getWidth(textDyn[0]) > maxWidth)
+					textDyn[0][--len] = 0;
+			}
 		}
 
 		if(textScroll == SCROLL_HORIZONTAL)

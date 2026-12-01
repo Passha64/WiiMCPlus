@@ -1,0 +1,37 @@
+descrizione Media online: copertine a destra dopo essere entrati e usciti da una cartella, e logo della radio aperta da una cartella
+durata 150
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-copertine.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: Cartella, My Lists, Altra voce, Radio con copertina
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# dentro: .., Dentro uno (brano), Dentro due (radio): l'ordine del file
+punta-riga 1
+aspetta 4000
+foto dentro-copertina
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 3
+aspetta 4000
+foto fuori-copertina
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+aspetta 6000
+foto logo-striscia
+fine

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The "Night" theme of the drafts. Choose it in Settings > General > Theme. -->
+<theme name="Night" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#14171d"
+    bar="#1e232c"
+    barLine="#4f9be0"
+    row="#242a34"
+    rowAlt="#1f242d"
+    selection="#2d659f"
+    selectionRing="#bfe0ff"
+    text="#ffffff"
+    text2="#e1e7f0"
+    accent="#9cc8f2"
+    panel="#0c0e12"
+    track="#3a4250"
+    fill="#9cc8f2"
+    logo1="#ff6b6b"
+    logo2="#ffc845"
+    bottomBar="#2d659f" />
+</theme>

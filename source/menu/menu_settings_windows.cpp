@@ -20,6 +20,7 @@
 
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "look/look.h" // new look (docs/LOOK.md)
 #include "menu_internal.h" // names shared with menu.cpp
 #include "wiimc.h"
 #include "settings.h"
@@ -123,8 +124,8 @@ void ScreenZoomWindow()
 	screenPositionImg.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
 	screenPositionImg.SetPosition(0, 0);
 
-	settingText = new GuiText(NULL, 20, (GXColor){255, 255, 255, 255});
-	settingText2 = new GuiText(NULL, 20, (GXColor){255, 255, 255, 255});
+	settingText = new GuiText(NULL, 20, look.text);
+	settingText2 = new GuiText(NULL, 20, look.text);
 	char zoom[10];
 	snprintf(zoom, sizeof(zoom), "%.2f%%", WiiSettings.videoZoomHor*100);
 	settingText->SetText(zoom);
@@ -267,14 +268,12 @@ void LanguageWindow(char *lang)
 {
 	GuiWindow promptWindow(556,352);
 	promptWindow.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
 
-	GuiImageData dialogBox(dialogue_box_large_png);
-	GuiImage dialogBoxImg(&dialogBox);
-	dialogBoxImg.SetAlpha(220);
+	LookBox dialogBoxImg(556, 352, look.popup, 16); // drawn, new look (docs/LOOK.md)
+	dialogBoxImg.SetRing(look.popupLine, LOOK_RING);
+	dialogBoxImg.SetAlpha(245); // new look: nearly opaque, the list behind does not show through the text
 
-	GuiText titleTxt(NULL, 28, (GXColor){255, 255, 255, 255});
+	GuiText titleTxt(NULL, 28, look.text);
 
 	if(lang == WiiSettings.subtitleLanguage)
 		titleTxt.SetText("Subtitle Language");
@@ -284,10 +283,10 @@ void LanguageWindow(char *lang)
 	titleTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
 	titleTxt.SetPosition(0,18);
 
-	GuiText okBtnTxt("OK", 20, (GXColor){255, 255, 255, 255});
-	GuiImage okBtnImg(&btnOutline);
-	GuiImage okBtnImgOver(&btnOutlineOver);
-	GuiButton okBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText okBtnTxt("OK", 20, look.text);
+	LookBox okBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); okBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox okBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); okBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton okBtn(LOOK_BTN_W, LOOK_BTN_H);
 
 	okBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
 	okBtn.SetPosition(20, -25);
@@ -299,10 +298,10 @@ void LanguageWindow(char *lang)
 	okBtn.SetSelectable(false);
 	okBtn.SetEffectGrow();
 
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText cancelBtnTxt("Cancel", 20, look.text);
+	LookBox cancelBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); cancelBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox cancelBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); cancelBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton cancelBtn(LOOK_BTN_W, LOOK_BTN_H);
 	cancelBtn.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
 	cancelBtn.SetPosition(-20, -25);
 	cancelBtn.SetLabel(&cancelBtnTxt);
@@ -382,101 +381,3 @@ int GetCodepageIndex()
 	return 0;
 }
 
-void CodepageWindow()
-{
-	GuiWindow promptWindow(556,352);
-	promptWindow.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-
-	GuiImageData dialogBox(dialogue_box_large_png);
-	GuiImage dialogBoxImg(&dialogBox);
-	dialogBoxImg.SetAlpha(220);
-
-	GuiText titleTxt("Subtitle Codepage", 28, (GXColor){255, 255, 255, 255});
-	titleTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	titleTxt.SetPosition(0,18);
-
-	GuiText okBtnTxt("OK", 20, (GXColor){255, 255, 255, 255});
-	GuiImage okBtnImg(&btnOutline);
-	GuiImage okBtnImgOver(&btnOutlineOver);
-	GuiButton okBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-
-	okBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	okBtn.SetPosition(20, -25);
-
-	okBtn.SetLabel(&okBtnTxt);
-	okBtn.SetImage(&okBtnImg);
-	okBtn.SetImageOver(&okBtnImgOver);
-	okBtn.SetTrigger(trigA);
-	okBtn.SetSelectable(false);
-	okBtn.SetEffectGrow();
-
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-	cancelBtn.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
-	cancelBtn.SetPosition(-20, -25);
-	cancelBtn.SetLabel(&cancelBtnTxt);
-	cancelBtn.SetImage(&cancelBtnImg);
-	cancelBtn.SetImageOver(&cancelBtnImgOver);
-	cancelBtn.SetTrigger(trigA);
-	cancelBtn.SetSelectable(false);
-	cancelBtn.SetEffectGrow();
-
-	int i;
-	OptionList options;
-	snprintf(options.name[0], sizeof(options.name[0]), "Default");
-
-	for(i=1; i < CODEPAGE_SIZE; i++)
-		snprintf(options.name[i], sizeof(options.name[0]), "%s (%s)", codepages[i].cpname, gettext(codepages[i].language));
-
-	options.length = i;
-
-	for(i=0; i < options.length; i++)
-	{
-		options.value[i][0] = 0;
-		options.icon[i] = 0;
-	}
-
-	GuiOptionBrowser optionBrowser(544, 6, &options);
-	optionBrowser.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	optionBrowser.SetPosition(6, 70);
-	optionBrowser.TriggerUpdate();
-
-	promptWindow.Append(&dialogBoxImg);
-	promptWindow.Append(&titleTxt);
-	promptWindow.Append(&optionBrowser);
-	promptWindow.Append(&okBtn);
-	promptWindow.Append(&cancelBtn);
-
-	SuspendGui();
-	mainWindow->SetState(STATE_DISABLED);
-	mainWindow->Append(disabled);
-	mainWindow->Append(&promptWindow);
-	ResumeGui();
-
-	int save = -1;
-
-	while(save == -1)
-	{
-		usleep(THREAD_SLEEP);
-
-		if(okBtn.GetState() == STATE_CLICKED)
-			save = 1;
-		else if(cancelBtn.GetState() == STATE_CLICKED)
-			save = 0;
-		else if(optionBrowser.GetClickedOption() >= 0)
-			save = 1;
-	}
-
-	if(save && optionBrowser.GetSelectedOption() >= 0)
-		strcpy(WiiSettings.subtitleCodepage, codepages[optionBrowser.GetSelectedOption()].cpname);
-
-	SuspendGui();
-	mainWindow->Remove(&promptWindow);
-	mainWindow->Remove(disabled);
-	mainWindow->SetState(STATE_DEFAULT);
-	ResumeGui();
-}

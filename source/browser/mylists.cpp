@@ -26,12 +26,16 @@
 #include <sys/stat.h>
 
 #include "mylists.h"
+#include "userlists.h"
+#include <strings.h>
 #include "wiimc.h"
 #include "settings.h"
 #include "filebrowser.h"
 #include "fileop.h"
 #include "utils/gettext.h"
 #include "utils/mem2_manager.h"
+#include "utils/safedir.h" // SafeMkdir: mkdir crashes on a device not mounted
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 // the Online Media folder of the links: its name shown, translated, then "/"
 // (the form of the folders of onlinemedia.xml). Kept to take the links away
@@ -42,8 +46,8 @@ void MyListsFolder(char *out, int len)
 {
 	if(WiiSettings.listsFolder[0])
 		snprintf(out, len, "%s", WiiSettings.listsFolder);
-	else if(appPath[0])
-		snprintf(out, len, "%s/lists", appPath);
+	else if(AppFolderKnown())
+		AppFilePath(APPFILE_LISTS, out, len);
 	else
 		out[0] = 0;
 
@@ -53,7 +57,9 @@ void MyListsFolder(char *out, int len)
 		out[--n] = 0;
 }
 
-// a link of the folder: its file name without the extension as name
+// a link of the folder: its file name without the extension as name; the
+// favourites (userlists.h) translated, with their star; a list without its
+// kind written gets it here, once, from its text (UserListKind: user 25/11)
 static bool AddList(const char *folder, const char *dir, const char *name)
 {
 	BROWSERENTRY *e = AddEntryOnlineMedia();
@@ -65,6 +71,13 @@ static bool AddList(const char *folder, const char *dir, const char *name)
 	snprintf(path, sizeof(path), "%s%s%s", dir, (n && dir[n-1] == '/') ? "" : "/", name);
 	snprintf(display, sizeof(display), "%s", name);
 	StripExt(display);
+	// the favourites translated; every list with the icon of its kind (25/11,
+	// bozza t1). A .m3u not of the user's lists (.pls) keeps the list icon
+	char list[USERLIST_NAME_LEN];
+	int kind = UserListFromPath(path, list, sizeof(list)) ? UserListKind(list) : USERLIST_UNKNOWN;
+	bool fav = UserListIsFavourites(display);
+	if(fav)
+		snprintf(display, sizeof(display), "%s", UserListShownName(display));
 
 	e->file = mem2_strdup(folder, MEM2_BROWSER);
 	e->url = mem2_strdup(path, MEM2_BROWSER);
@@ -75,6 +88,12 @@ static bool AddList(const char *folder, const char *dir, const char *name)
 		return false;
 	}
 	e->type = TYPE_PLAYLIST;
+	if(fav)
+		e->icon = kind == USERLIST_TV ? ICON_STAR_TV : ICON_STAR;
+	else if(kind == USERLIST_RADIO)
+		e->icon = ICON_RADIO;
+	else if(kind == USERLIST_TV)
+		e->icon = ICON_TV;
 	return true;
 }
 
@@ -117,11 +136,13 @@ void RefreshMyLists()
 		if(WiiSettings.listsFolder[0] == 0 && !tried && stat(appPath, &st) == 0)
 		{
 			tried = true;
-			mkdir(dir, 0777);
+			SafeMkdir(dir, 0777);
 		}
 		return;
 	}
 
+	// in the order of the folder: the list is sorted when it is shown, with
+	// Favourites on top (ICON_STAR, FileSortCallback)
 	struct dirent *ent;
 	char ext[7];
 	while((ent = readdir(d)) != NULL)

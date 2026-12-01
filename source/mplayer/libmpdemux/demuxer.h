@@ -37,7 +37,10 @@
 #endif
 
 #define MAX_PACKS 4096
-#define MAX_PACK_BYTES 0x2000000
+// WiiMC+ (27/11): 4 MB per stream (it was 32 MB, more than all the memory
+// free while a video plays): a file badly interleaved stops one of its
+// streams with "Too many ... packets" instead of taking all the memory
+#define MAX_PACK_BYTES 0x400000
 
 #define DEMUXER_TYPE_UNKNOWN 0
 #define DEMUXER_TYPE_MPEG_ES 1
@@ -486,5 +489,9 @@ int demuxer_sub_track_by_lang(demuxer_t* demuxer, char* lang);
 // for audio, additionally, the first track is selected if no track has default attribute set
 int demuxer_default_audio_track(demuxer_t* d);
 int demuxer_default_sub_track(demuxer_t* d);
+
+// WiiMC+ (user 27/11): a subtitle title or file name of closed captions
+// ("CC", "Closed Captions", "captions", "x.cc.srt"): the monospaced font
+int wii_is_cc_name(const char *name);
 
 #endif /* MPLAYER_DEMUXER_H */

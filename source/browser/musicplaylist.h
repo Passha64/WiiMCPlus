@@ -32,4 +32,29 @@ void MusicPlaylistClearExcept(const char *playing);
 void MusicPlaylistRemoveEntry(BROWSERENTRY *e);
 bool MusicPlaylistMove(BROWSERENTRY *e, int dir);
 
+// --- the song of the playlist that plays (docs/NAVIGATION.md) ---
+// browserMusic.selIndex: the place of the song playing in the playlist,
+// NULL when what plays is not a song of the playlist (a radio, a file opened
+// by itself) or nothing plays. Read and changed only through these
+BROWSERENTRY *MusicPlaylistCurrent();
+void MusicPlaylistSetCurrent(BROWSERENTRY *e, const char *why);
+void MusicPlaylistForget(const char *why);            // no song of the playlist plays
+void MusicPlaylistFollow(char *file, const char *why); // the playlist's place of that file, or none
+// after the current song, in this play order: the next one (now current) or
+// NULL (none: nothing more to play). PLAY_SINGLE after a song, an empty
+// playlist and a file not in the playlist give NULL; PLAY_LOOP the same song
+BROWSERENTRY *MusicPlaylistAdvance(int order);
+
+// --- the play order (user 25/11): two switches, as in the music apps ---
+// Shuffle (WiiSettings.musicShuffle) and Repeat (WiiSettings.musicRepeat:
+// REPEAT_OFF, REPEAT_ALL, REPEAT_ONE), and "Stop after this song" for one
+// song of the queue (the old "Single"). MusicPlayOrder: the order for
+// MusicPlaylistAdvance after the song playing; skip: ">>" pressed (it goes
+// on to the next song even with Repeat one or Stop after)
+int MusicPlayOrder(bool skip);
+void MusicShuffleSwitch();              // on / off
+void MusicRepeatSwitch();               // off -> all -> one -> off
+void MusicStopAfter(BROWSERENTRY *e);   // stop when that song ends (NULL: not)
+BROWSERENTRY *MusicStopsAfter();        // the song it stops after, or NULL
+
 #endif

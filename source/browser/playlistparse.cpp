@@ -23,6 +23,7 @@ extern "C" {
 #include "utils/mem2_manager.h" // mem2_malloc, MEM2_BROWSER, MEM2_OTHER
 #include "fileop.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "filebrowser.h"
 #include "musicplaylist.h"
 #include "settings.h"
@@ -37,11 +38,28 @@ typedef struct
 	char thumb[MAXJOLIET + 1];
 	char xml[MAXJOLIET + 1];
 	char processor[MAXPATHLEN + 1];
+	int seconds; // "duration=": the length (RiiTube's searches, 28/11)
 } PLXENTRY;
 
 #define MAX_PLX_SIZE (512*1024)
 
 int find_iss = 0;
+
+// a web list downloaded by ParsePLXPlaylist that was not a PLX: kept for
+// MPlayer's list reader, which asked the server for it again (an online
+// list was downloaded three times: RiiTube's searches, user's log 28/11)
+static char *keptList = NULL;
+static int keptListSize = 0;
+static char keptListUrl[MAXPATHLEN];
+
+static void FreeKeptList()
+{
+	if(keptList)
+		mem2_free(keptList, MEM2_OTHER);
+	keptList = NULL;
+	keptListSize = 0;
+	keptListUrl[0] = 0;
+}
 
 static int ParsePLXPlaylist()
 {
@@ -87,7 +105,7 @@ static int ParsePLXPlaylist()
 			if(buffer[lineptr+c] == '\n')
 			{
 				snprintf(line, c+1, "%s", &buffer[lineptr]);
-				if(line[c-1] == '\r') line[c-1] = 0;
+				if(c > 0 && line[c-1] == '\r') line[c-1] = 0; // (empty line: line[-1])
 				break;
 			}
 			c++;
@@ -101,7 +119,10 @@ static int ParsePLXPlaylist()
 		if(c <= 2)
 			continue;
 
-		if(sscanf(line, "%[^=]=%[^\n]", attribute, value) == 2)
+		// widths: a line is up to 4096, the two parts 1024. A longer one (an
+		// address of a Passion Streaming episode) wrote past them on the stack:
+		// crash in sscanf (DSI, user 29/11 watching an anime). As in WiiMC 3.1.0
+		if(sscanf(line, "%1023[^=]=%1023[^\n]", attribute, value) == 2)
 		{
 			if(strncmp(attribute, "version", 7) == 0)
 			{
@@ -155,6 +176,10 @@ static int ParsePLXPlaylist()
 			{
 				snprintf(newEntry.xml, MAXJOLIET, "%s", value);
 			}
+			else if(strncmp(attribute, "duration", 8) == 0)
+			{
+				newEntry.seconds = atoi(value);
+			}
 			else if(strncmp(attribute, "processor", 9) == 0)
 			{
 				snprintf(newEntry.processor, MAXPATHLEN, "%s", value);
@@ -174,7 +199,17 @@ static int ParsePLXPlaylist()
 	if(numEntries == 0)
 	{
 		free(list);
-		mem2_free(buffer, MEM2_OTHER);
+		// whole (shorter than the room) and from the web: MPlayer reads it
+		// from here (ParsePlaylistFile)
+		FreeKeptList();
+		if(!plxFile && IsWebAddress(browser.dir) && size < MAX_PLX_SIZE)
+		{
+			keptList = buffer;
+			keptListSize = size;
+			snprintf(keptListUrl, sizeof(keptListUrl), "%s", browser.dir);
+		}
+		else
+			mem2_free(buffer, MEM2_OTHER);
 
 		if(plxFile && browser.selIndex->type == TYPE_SEARCH)
 			return -5;
@@ -284,13 +319,22 @@ static int ParsePLXPlaylist()
 			f_entry->type = TYPE_PLAYLIST;
 		else if(list[i].type == 3)
 			f_entry->type = TYPE_SEARCH;
-
+		else if(list[i].type == 1)
+		{
+			f_entry->seconds = list[i].seconds > 0 ? list[i].seconds : 0;
+			f_entry->media = true; // "type=video" or "audio": played at once
+			                       // (RiiTube's searches: each video asked twice)
+		}
 	}
 	free(list);
 	mem2_free(buffer, MEM2_OTHER);
 
-	// try to find and select the last loaded file
-	FindFile();
+	// back from a list inside this one: that list chosen, the rows as they
+	// were (FindDirectory); otherwise the last loaded file
+	if(browser.lastdir[0] != 0)
+		FindDirectory();
+	else
+		FindFile();
 	UpdateBrowser();
 	return browser.numEntries;
 }
@@ -405,14 +449,14 @@ int ParsePlaylistFile()
 			case 0:
 			case -4:
 				if(ext[0] != 0)
-					ErrorPrompt("Error loading playlist!");
+					MessageShow(MSG_LIST_LOAD);
 				break;
 			case -1:
-				ErrorPrompt("Out of memory: too many files!");
+				MessageShow(MSG_LIST_OUT_OF_MEMORY);
 				break;
 			case -2:
 				if(ext[0] != 0)
-					ErrorPrompt("Playlist does not contain any supported entries!");
+					MessageShow(MSG_LIST_NO_ENTRIES);
 				break;
 			case -3: // blank search query
 			case -5: // search query - no results
@@ -421,18 +465,49 @@ int ParsePlaylistFile()
 
 		// we parsed the list, or we failed and it was a .plx
 		if(res > 0 || res <= -3 || ext[0] != 0)
+		{
+			FreeKeptList();
 			return res;
+		}
 	}
 
 	// allow MPlayer to try parsing the file
 	if(IsWebAddress(browser.dir) && http_cancel)
+	{
+		FreeKeptList();
 		return 0; // B while the plx was downloaded (fix207)
-	play_tree_t * list = parse_playlist_file(browser.dir);
+	}
+	play_tree_t * list;
+	if(keptList && strcmp(keptListUrl, browser.dir) == 0)
+	{
+		printf("playlist: %s read from the copy already downloaded (%d bytes)\n", browser.dir, keptListSize);
+		// how the list gives the durations (a row with one is played at once):
+		// its first "Length" line as it is
+		{
+			char *l = NULL;
+			for(int n = 0; n + 6 < keptListSize && !l; n++)
+				if((n == 0 || keptList[n-1] == '\n') && strncasecmp(keptList + n, "Length", 6) == 0)
+					l = keptList + n;
+			if(l)
+			{
+				int k = 0;
+				while(k < 40 && l + k < keptList + keptListSize && l[k] != '\n' && l[k] != '\r')
+					k++;
+				printf("playlist: first duration line: '%.*s'\n", k, l);
+			}
+			else
+				printf("playlist: no \"Length\" lines in it (%.20s...)\n", keptList);
+		}
+		list = parse_playlist_buffer(keptList, keptListSize, browser.dir);
+	}
+	else
+		list = parse_playlist_file(browser.dir);
+	FreeKeptList();
 
 	if(!list)
 	{
 		if(ext[0] != 0 && IsPlaylistExt(ext))
-			ErrorPrompt("Error loading playlist!");
+			MessageShow(MSG_LIST_LOAD);
 		return 0;
 	}
 
@@ -442,12 +517,13 @@ int ParsePlaylistFile()
 	if(!pt_iter)
 	{
 		play_tree_free(list, 1);
-		ErrorPrompt("Error loading playlist!");
+		MessageShow(MSG_LIST_LOAD);
 		return 0;
 	}
 
 	bool browserReset = false;
 	int entries = 0; // fix262: the servers of one station
+	int withLength = 0; // rows with a duration: played at once (fix512)
 	oneStation = false;
 	oneStationTitle[0] = 0;
 	char *start;
@@ -468,7 +544,7 @@ int ParsePlaylistFile()
 		if(!IsAllowedProtocol(i->files[0]) && !IsAllowedExt(ext) && !IsPlaylistExt(ext))
 			continue;
 
-		strcpy(file, i->files[0]);
+		snprintf(file, sizeof(file), "%s", i->files[0]); // (strcpy: a longer address wrote past it)
 		CleanupPath(file);
 
 		if(file[0] == 0)
@@ -527,7 +603,7 @@ int ParsePlaylistFile()
 		if(!f_entry) // add failed
 		{
 nomemParsePlaylistFile:		
-			InfoPrompt("Warning", "This playlist contains more entries than the maximum allowed. Not all entries will be visible.");
+			MessageShow(MSG_LIST_TOO_MANY);
 			break;
 		}
 
@@ -595,6 +671,19 @@ nomemParsePlaylistFile:
 					listTitle = i->params[n].value;
 					break;
 				}
+		// a duration in the list (PLS "LengthN" > 0; a live radio has -1):
+		// a file to play, not a list (RiiTube: each video asked for four
+		// times before playing, ~20 s each, user's log 28/11)
+		if(i->params)
+			for(int n = 0; i->params[n].name != NULL; n++)
+				if(strcmp(i->params[n].name, "endpos") == 0 && i->params[n].value && atoi(i->params[n].value) > 0)
+				{
+					f_entry->media = true;
+					f_entry->seconds = atoi(i->params[n].value);
+					break;
+				}
+		if(f_entry->media)
+			withLength++;
 		CheckOneStation(entries == 0, file, listTitle);
 		entries++;
 
@@ -614,18 +703,24 @@ nomemParsePlaylistFile:
 
 	pt_iter_destroy(&pt_iter);
 	play_tree_free(list, 1);
+	if(IsWebAddress(browser.dir))
+		printf("playlist: %d rows, %d with a duration\n", entries, withLength);
 
 	if(entries < 2)
 		oneStation = false; // one entry: already played at once as before
 
 	if(!browserReset)
 	{
-		ErrorPrompt("Playlist does not contain any supported entries!");
+		MessageShow(MSG_LIST_NO_ENTRIES);
 		return 0;
 	}
 
-	// try to find and select the last loaded file
-	FindFile();
+	// back from a list inside this one: that list chosen, the rows as they
+	// were (FindDirectory); otherwise the last loaded file
+	if(browser.lastdir[0] != 0)
+		FindDirectory();
+	else
+		FindFile();
 	UpdateBrowser();
 
 	return browser.numEntries;
@@ -734,7 +829,7 @@ int ParseOnlineMedia()
 			}
 			f_entry->length = 0;
 			f_entry->type = om_entry->type;
-			f_entry->icon = ICON_NONE;
+			f_entry->icon = om_entry->icon; // Favourites of My Lists: its star (mylists.cpp)
 		}
 		else if(filepathLen > dirLen && 
 			strncmp(browser.dir, om_entry->file, dirLen) == 0)

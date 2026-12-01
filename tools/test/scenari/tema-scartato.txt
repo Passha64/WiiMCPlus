@@ -1,0 +1,7 @@
+descrizione Un tema scartato (Verde, utente 26/11) diventa quello di base, una volta sola
+durata 60
+impostazione theme 2
+aspetta 8000
+foto menu
+fine
+atteso settings: theme 2 is no longer offered, now the default (once)

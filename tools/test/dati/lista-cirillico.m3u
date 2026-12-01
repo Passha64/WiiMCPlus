@@ -1,0 +1,3 @@
+#EXTM3U wiimc-list="radio"
+#EXTINF:-1,Радио живо
+http://@HOST@:8090/live

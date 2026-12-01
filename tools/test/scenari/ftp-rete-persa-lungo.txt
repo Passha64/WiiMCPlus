@@ -1,0 +1,43 @@
+descrizione Video lungo da FTP: la Wii perde la rete per 60 s (e il server cade); un salto avanti durante l'attesa; la scritta Connessione persa resta, il video riprende da solo e fa il salto; niente supervisore, niente blocco (log dell'utente 19/11)
+durata 300
+server ftp
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# sorgenti: 1 SD, 2 SMB, 3 FTP, 4 DLNA
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 60000 open,
+aspetta 3000
+# cartelle: .., Musica, Video, ...
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# Video: .., contatore (avi), contatore (mp4), zz-larghezza-628, zz-larghezza-640, zz-lungo
+punta-riga 5
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 10000
+foto prima
+rete-giu 60
+host spegni ftp
+aspetta-log 60000 stream: connection lost at
+aspetta 2000
+premi DESTRA
+aspetta 4000
+foto attesa
+host accendi ftp
+aspetta-log 90000 the connection is back after
+aspetta-log 60000 stream: reconnected, data again
+aspetta 8000
+foto ripreso
+premi B
+aspetta 3000
+fine
+atteso the Wii's network is down: waiting for it
+vietato player: supervisor
+vietato wii: the connection was given up
+vietato stop not taken

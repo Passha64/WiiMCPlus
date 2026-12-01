@@ -253,6 +253,22 @@ void subassconvert_subrip(const char *orig, char *dest, size_t dest_buffer_size)
             }
         }
 
+        /* WiiMC+ (fix498): the WebVTT tags (voice <v Name>, classes <c.x>,
+         * <lang>, <ruby>/<rt>, karaoke times <00:01.000>) are dropped */
+        if (line == orig_line && *line == '<') {
+            static const char *vtt[] = { "v ", "v.", "/v>", "c>", "c.", "/c>", "lang", "/lang",
+                                         "ruby", "/ruby", "rt>", "/rt>", NULL };
+            const char *t = line + 1, *end = strchr(line, '>');
+            int k, drop = end && (*t >= '0' && *t <= '9');
+            for (k = 0; end && !drop && vtt[k]; k++)
+                if (strncmp(t, vtt[k], strlen(vtt[k])) == 0)
+                    drop = 1;
+            if (drop) {
+                line = (char *)end + 1;
+                continue;
+            }
+        }
+
         /* Tag conversion code didn't match */
         if (line == orig_line)
             new_line.buf[new_line.len++] = *line++;

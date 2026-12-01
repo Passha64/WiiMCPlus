@@ -30,10 +30,12 @@ void Menu_Render();
 // false if the picture lies outside the Wii's memory or has a silly size (it would hang the GX)
 bool DrawTexOk(const void *data, u16 width, u16 height);
 void Menu_DrawImg(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[], f32 degrees, f32 scaleX, f32 scaleY, u8 alphaF, u8 format);
+void Menu_DrawImgColor(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[], f32 degrees, f32 scaleX, f32 scaleY, GXColor color, u8 format);
 void Menu_DrawRectangle(f32 x, f32 y, f32 width, f32 height, GXColor color, u8 filled);
 void SetMplTiled();
 void SetMplTiledOff();
 void SetInterlaceOff();
+bool Video576pOn();      // the picture is 576p now
 void SetInterlace();
 
 extern GXRModeObj *vmode;

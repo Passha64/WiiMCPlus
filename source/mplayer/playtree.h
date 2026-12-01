@@ -269,6 +269,13 @@ play_tree_cleanup(play_tree_t* pt);
 play_tree_t*
 parse_playlist_file(char* file);
 
+#ifdef GEKKO
+/// The same, for a list already downloaded (data, len): its addresses
+/// relative to file. WiiMC+ reads a web list once (browser/playlistparse.cpp)
+play_tree_t*
+parse_playlist_buffer(char* data, int len, char* file);
+#endif
+
 /// \defgroup PtAPI Playtree highlevel API
 /// \ingroup Playtree
 /// Highlevel API with pt-suffix to different from low-level API

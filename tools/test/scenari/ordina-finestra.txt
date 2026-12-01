@@ -1,0 +1,37 @@
+descrizione "Ordina per" come le altre finestre di scelta (27/11, prima nero su nero nel tema Carta): tema Carta dalla SD, la pillola A-Z apre la finestra, giù su Data e A: ordine per data, dal più nuovo
+durata 120
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/themes/carta.xml themes/Carta/theme.xml
+impostazione themeSd Carta
+impostazione settingsV 2
+impostazione listRowSize 3
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+puntatore-via
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 2000
+punta 500 92
+aspetta 600
+premi A
+aspetta 1500
+foto ordina
+puntatore-via
+aspetta 500
+premi GIU
+aspetta 600
+foto ordina-giu
+premi A
+aspetta 1500
+foto per-data
+fine
+atteso gui: sort by: Date descending
+vietato (unchanged)

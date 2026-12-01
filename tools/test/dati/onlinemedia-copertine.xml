@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="1.0.0">
+<folder name="Cartella">
+<link name="Dentro uno" addr="http://@HOST@:8080/Musica/tono-440.mp3" image="http://copertine.prova:8080/copertina.jpg" />
+<link name="Dentro due" addr="http://@HOST@:8090/live" image="http://copertine.prova:8080/copertina.jpg" />
+</folder>
+<link name="Radio con copertina" addr="http://@HOST@:8090/live" image="http://copertine.prova:8080/copertina.jpg" />
+<link name="Altra voce" addr="http://@HOST@:8080/Musica/tono-440.mp3" image="http://copertine.prova:8080/copertina.jpg" />
+</file>

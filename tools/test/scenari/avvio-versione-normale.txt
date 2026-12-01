@@ -1,0 +1,4 @@
+descrizione La versione NORMALE (quella che va sulla Wii) arriva al menu: python3 tools/test/prova.py avvio-versione-normale --dol executables/wiimc.dol, poi guardare l'ultima riga "boot:" del log (deve essere "menu running"). Risulta sempre FALLITA perché la versione normale non esegue gli scenari: conta il log. Aggiunto il 18/11: la 370 normale si bloccava montando la SD mentre quella di prova partiva (buffer non allineato, fix371)
+durata 30
+file-sd dati/settings-rete.xml settings.default.xml
+fine

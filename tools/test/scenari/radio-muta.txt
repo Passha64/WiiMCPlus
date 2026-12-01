@@ -1,0 +1,38 @@
+descrizione Radio dal vivo: il server smette di mandare dati e alle connessioni nuove non risponde (muto); dopo 8 s senza dati la radio chiude e si ricollega, la riconnessione senza risposta viene chiusa dopo 8 s e riprovata (prima: WiiMC+ fermo per sempre); quando il server riprende, suona di nuovo
+durata 200
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 3000
+host modo radio mute
+aspetta-log 20000 radio: reserve empty, buffering 8 s
+foto attesa
+aspetta-log 20000 radio: nothing for 8 s, closing the connection
+aspetta-log 20000 radio: no answer to the reconnection for 8 s, closing it
+host modo radio normal
+aspetta-log 20000 radio: reconnected after
+aspetta-log 20000 radio: playing on with
+aspetta 4000
+foto dopo
+premi B
+aspetta 3000
+fine
+vietato radio: given up

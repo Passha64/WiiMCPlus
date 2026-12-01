@@ -681,3 +681,9 @@ msgstr "Andmeid pole"
 
 msgid "Server not responding"
 msgstr "Server ei vasta"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii ei saanud võrguga ühendust. Kontrolli ühendust Wii seadetes (ja kui kasutad USB-võrguadapterit, siis kas see on ühendatud)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USB-ketas ei vasta. Võimalik, et see ei saa Wiist piisavalt voolu: proovi oma toitega USB-jaotur või eemalda teised USB-seadmed."

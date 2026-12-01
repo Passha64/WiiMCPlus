@@ -1,0 +1,39 @@
+descrizione Salvaschermo con un video in pausa dietro al menu (utente 25/11, bozza rimbalzo C): il logo rimbalza sui bordi e a ogni rimbalzo cambia colore solo WII; un tasto lo sveglia
+durata 260
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione screensaverDelay 120
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 draw: screen buffers swapped by the video
+aspetta 3000
+premi B
+aspetta-log 10000 draw: screen buffers swapped by the menu
+aspetta 2000
+telecomando-spento
+aspetta-log 140000 screensaver: a video is paused, the logo bounces
+aspetta 1000
+foto rimbalzo-1
+aspetta 4000
+foto rimbalzo-2
+aspetta 6000
+foto rimbalzo-3
+aspetta 8000
+foto rimbalzo-4
+punta 300 300
+aspetta 3000
+foto sveglio
+fine
+atteso screensaver: a video is paused, the logo bounces

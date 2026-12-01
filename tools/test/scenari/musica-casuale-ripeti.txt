@@ -1,0 +1,65 @@
+descrizione Lettore musicale (utente 25/11): Casuale e Ripeti sono due interruttori sulla scheda della canzone (Ripeti: spento, tutta la coda, una canzone); in alto solo la pillola Coda; "Fermati dopo questa canzone" nel menu di A tenuto su una canzone
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: a song started: the player opens
+aspetta 3000
+puntatore-via
+foto lettore
+punta 365 174
+aspetta 500
+premi A
+aspetta-log 3000 playlist: shuffle on
+punta 561 174
+aspetta 500
+premi A
+aspetta-log 3000 playlist: repeat the whole queue
+aspetta 300
+premi A
+aspetta-log 3000 playlist: repeat one song
+aspetta 1000
+puntatore-via
+aspetta 800
+foto casuale-ripeti-uno
+punta 561 174
+aspetta 300
+premi A
+aspetta-log 3000 playlist: repeat off
+punta 365 174
+aspetta 300
+premi A
+aspetta-log 3000 playlist: shuffle off
+# il menu della canzone (A tenuto sulla prima riga della coda)
+punta 300 280
+aspetta 500
+premi A 900
+aspetta 1500
+foto menu-canzone
+punta 320 362
+aspetta 300
+foto menu-voce
+premi A
+aspetta-log 3000 playlist: it stops after this song
+aspetta 1000
+fine
+atteso playlist: shuffle on
+atteso playlist: repeat one song
+atteso playlist: it stops after this song

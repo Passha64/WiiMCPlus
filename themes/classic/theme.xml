@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WiiMC Classic: the structure of WiiMC+ with the pictures of the old
+     WiiMC (its background, its icons, its logo with the + in gold). Built by
+     tools/look/theme_classic.py. The pictures named as ours (area_video.png,
+     pl_play.png...) replace ours: see docs/themes/README.md. -->
+<theme name="WiiMC Classic" author="WiiMC+ (pictures of WiiMC)" version="1">
+  <!-- topBar="none": no bar under the areas, the picture shows (the old
+       WiiMC); the colour "bar" is still the one of the popups -->
+  <!-- noteBox: the boxes of the help of a setting and of the radio of
+       Non-stop music: "ring" (a thin ring, the default), "flat" (one
+       colour, the "panel" strip's), "stripe" (flat, the accent on the left);
+       noteOpacity: how opaque, in % (the ring was lost on a CRT) -->
+  <structure name="modern" topBar="none" noteBox="flat" noteOpacity="40" />
+  <!-- #rrggbbaa: the last two digits are how opaque (00 none - ff full).
+       Two colours: the first fades into the second, top to bottom
+       ("#aaaaaa #bbbbbb") or left to right ("#aaaaaa>#bbbbbb"). The drafts
+       of 27/11: the chosen row a band of the line's colours, no ring; the
+       pills and the main button violet glass, the many buttons (keys,
+       players) smoke; panels nearly black with a veil of colour; every
+       ring 2 px or more (CRT) -->
+  <colors
+    background="#1a1630" bar="#00000000" row="#00000000" rowAlt="#00000000"
+    selectionRing="#00000000" text="#ffffff" fill="#ffffff #c4c4d0"
+    logo1="#e22228" logo2="#ffc845" areaOn="#00000000"
+    popupLine="#ffffff8c" buttonRing="#ffffff" pillRing="#ffffff8c" pillRingOn="#ffffff"
+    roundBg="#00000000" mainRing="#ffffff" mainRingOn="#ffffff" panelRing="#ffffff48"
+    nextRing="#ffffff73"
+    barLine="#4a7ff0>#d05ad0"
+    selection="#6888d685>#be7ac470"
+    text2="#d8d0f0"
+    accent="#dcd4f4"
+    panel="#241c46f2 #07040ff2"
+    popup="#241c46f2 #07040ff2"
+    track="#120a2acc"
+    bottomBar="#9844ac #4a1a5c"
+    button="#463082cc #120a2ae6"
+    pill="#463082cc #120a2ae6"
+    pillAlt="#463082cc #120a2ae6"
+    pillOn="#463082cc #120a2ae6"
+    keyOn="#8a72c899"
+    key="#0a081673 #04020ab2"
+    field="#07040f #160e30"
+    capsule="#0a081673 #04020ab2"
+    buttonAlt="#0a081673 #04020ab2"
+    roundButton="#0a081673 #04020ab2"
+    roundOn="#e1d2ff59"
+    nextStrip="#0a081673 #04020ab2"
+    stripHover="#e1d2ff38" />
+  <!-- the rows with square corners, as the lists of the old WiiMC -->
+  <sizes radius="0" />
+  <!-- logoSize: the logo in % of the room of ours: 125, the MC as tall as
+       the one of WiiMC+ (the equalizer is over the letters) -->
+  <images background="background.jpg" logo="logo.png" logoSize="125" />
+  <!-- the other colours of the old WiiMC: in the list of the themes as
+       "WiiMC Classic Blue"...; each changes only what it writes -->
+  <variant name="Blue">
+    <colors barLine="#3dd3e3>#4172bd"
+            selection="#50b0ce85>#6070c470"
+            text2="#cfdcec"
+            accent="#cfe6f4"
+            panel="#13284af2 #030a14f2"
+            popup="#13284af2 #030a14f2"
+            track="#061224cc"
+            bottomBar="#2a659b #18395a"
+            button="#245894cc #06162ae6"
+            pill="#245894cc #06162ae6"
+            pillAlt="#245894cc #06162ae6"
+            pillOn="#245894cc #06162ae6"
+            keyOn="#5096ce99"
+            key="#060e1a73 #02060cb2"
+            field="#030a14 #0c1e36"
+            capsule="#060e1a73 #02060cb2"
+            buttonAlt="#060e1a73 #02060cb2"
+            roundButton="#060e1a73 #02060cb2"
+            roundOn="#bee6ff59"
+            nextStrip="#060e1a73 #02060cb2"
+            stripHover="#bee6ff38" />
+    <images background="background-blue.jpg" />
+  </variant>
+  <variant name="Green">
+    <colors barLine="#a8c83c>#48a030"
+            selection="#96be5080>#50965a6b"
+            text2="#dce8cc"
+            accent="#e0f0c8"
+            panel="#1e2e12f2 #040803f2"
+            popup="#1e2e12f2 #040803f2"
+            track="#0c1406cc"
+            bottomBar="#80a117 #485b0d"
+            button="#4c6e1ecc #0c1606e6"
+            pill="#4c6e1ecc #0c1606e6"
+            pillAlt="#4c6e1ecc #0c1606e6"
+            pillOn="#4c6e1ecc #0c1606e6"
+            keyOn="#82b04699"
+            key="#080e0473 #030502b2"
+            field="#040803 #122010"
+            capsule="#080e0473 #030502b2"
+            buttonAlt="#080e0473 #030502b2"
+            roundButton="#080e0473 #030502b2"
+            roundOn="#dcf5be59"
+            nextStrip="#080e0473 #030502b2"
+            stripHover="#dcf5be38" />
+    <images background="background-green.jpg" />
+  </variant>
+  <variant name="Grey">
+    <colors barLine="#c8d2e0>#34bdef"
+            selection="#78aad270>#40ace866"
+            text2="#d2d8e0"
+            accent="#cfe6f6"
+            panel="#20262ef2 #050608f2"
+            popup="#20262ef2 #050608f2"
+            track="#0a0c10cc"
+            bottomBar="#5f6a76 #353c42"
+            button="#3c6080cc #0a0e14e6"
+            pill="#3c6080cc #0a0e14e6"
+            pillAlt="#3c6080cc #0a0e14e6"
+            pillOn="#3c6080cc #0a0e14e6"
+            keyOn="#5aa0d299"
+            key="#08090c73 #030305b2"
+            field="#050608 #141820"
+            capsule="#08090c73 #030305b2"
+            buttonAlt="#08090c73 #030305b2"
+            roundButton="#08090c73 #030305b2"
+            roundOn="#c8ebff59"
+            nextStrip="#08090c73 #030305b2"
+            stripHover="#c8ebff38" />
+    <images background="background-grey.jpg" />
+  </variant>
+  <variant name="Red">
+    <colors barLine="#e0304e>#c86c20"
+            selection="#d6606e80>#c8845a6b"
+            text2="#f0d4d0"
+            accent="#f4d6d0"
+            panel="#3a1418f2 #0c0304f2"
+            popup="#3a1418f2 #0c0304f2"
+            track="#28080ccc"
+            bottomBar="#a91b2d #660f19"
+            button="#8c1e30cc #24060ae6"
+            pill="#8c1e30cc #24060ae6"
+            pillAlt="#8c1e30cc #24060ae6"
+            pillOn="#8c1e30cc #24060ae6"
+            keyOn="#c85a6499"
+            key="#16060873 #0a0203b2"
+            field="#0c0304 #2a0c10"
+            capsule="#16060873 #0a0203b2"
+            buttonAlt="#16060873 #0a0203b2"
+            roundButton="#16060873 #0a0203b2"
+            roundOn="#ffd7c859"
+            nextStrip="#16060873 #0a0203b2"
+            stripHover="#ffd7c838" />
+    <images background="background-red.jpg" />
+  </variant>
+</theme>

@@ -20,6 +20,7 @@
 #include <inttypes.h>
 #include <unistd.h>
 #include <string.h>
+#include <strings.h>
 
 #include "config.h"
 #include "command.h"
@@ -145,6 +146,99 @@ static int sub_source_pos(MPContext *mpctx)
 static int sub_source(MPContext *mpctx)
 {
     return sub_source_by_pos(mpctx, mpctx->global_sub_pos);
+}
+
+static void update_global_sub_size(MPContext *mpctx);
+
+// WiiMC+ (command.h): the list of the subtitles for the panel
+int mp_sub_count(MPContext *mpctx, int *shown)
+{
+    if (!mpctx->demuxer) {
+        *shown = -1;
+        return 0;
+    }
+    update_global_sub_size(mpctx);
+    *shown = mpctx->global_sub_pos;
+    return mpctx->global_sub_size;
+}
+
+int mp_sub_forced_at(MPContext *mpctx, int pos)
+{
+    int src = sub_source_and_index_by_pos(mpctx, &pos);
+    if (pos < 0)
+        return 0;
+    if (src == SUB_SOURCE_SUBS) {
+        const char *name = NULL;
+#ifdef CONFIG_ASS
+        if (mpctx->set_of_ass_tracks[pos] && mpctx->set_of_ass_tracks[pos]->name)
+            name = mpctx->set_of_ass_tracks[pos]->name;
+#endif
+        if (!name && mpctx->set_of_subtitles[pos])
+            name = mpctx->set_of_subtitles[pos]->filename;
+        if (name) {
+            const char *b = mp_basename(name);
+            for (; *b; b++)
+                if (strncasecmp(b, ".forced.", 8) == 0)
+                    return 1;
+        }
+        return 0;
+    }
+    if (src == SUB_SOURCE_DEMUX && mpctx->demuxer) {
+        int i;
+        for (i = 0; i < MAX_S_STREAMS; i++) {
+            sh_sub_t *sh = mpctx->demuxer->s_streams[i];
+            if (sh && sh->sid == pos)
+                return sh->forced_track;
+        }
+    }
+    return 0;
+}
+
+int mp_sub_name_at(MPContext *mpctx, int pos, char *buf, int len)
+{
+    int src = sub_source_and_index_by_pos(mpctx, &pos);
+    buf[0] = 0;
+    if (src == SUB_SOURCE_SUBS && pos >= 0) {
+        const char *name = NULL;
+#ifdef CONFIG_ASS
+        if (mpctx->set_of_ass_tracks[pos] && mpctx->set_of_ass_tracks[pos]->name)
+            name = mpctx->set_of_ass_tracks[pos]->name;
+#endif
+        if (!name && mpctx->set_of_subtitles[pos])
+            name = mpctx->set_of_subtitles[pos]->filename;
+        {
+            // WiiMC+ (fix501): the DLNA subtitles by the video's name, not "53.srt"
+            extern char wii_extra_sub[], wii_extra_sub_name[];
+            if (name && wii_extra_sub[0] && wii_extra_sub_name[0] && strcmp(name, wii_extra_sub) == 0)
+                name = wii_extra_sub_name;
+        }
+        if (name)
+            snprintf(buf, len, "%s", mp_basename(name));
+        return 0;
+    }
+    if (src == SUB_SOURCE_VOBSUB && pos >= 0 && vo_vobsub) {
+        const char *lang = vobsub_get_id(vo_vobsub, vobsub_get_id_by_index(vo_vobsub, pos));
+        if (lang)
+            snprintf(buf, len, "%s", lang);
+        return 1;
+    }
+    if (src == SUB_SOURCE_DEMUX && pos >= 0) {
+        // pos is the subtitle's number (sid), not always its place among the
+        // streams: the stream with that number, as mp_property_sub does
+        char lang[40] = "";
+        int i, id = pos;
+        for (i = 0; i < MAX_S_STREAMS; i++)
+            if (mpctx->demuxer->s_streams[i] &&
+                ((sh_sub_t *)mpctx->demuxer->s_streams[i])->sid == pos) {
+                id = i;
+                break;
+            }
+        demuxer_sub_lang(mpctx->demuxer, id, lang, sizeof(lang));
+        if (strcmp(lang, MSGTR_Unknown) != 0)
+            snprintf(buf, len, "%s", lang);
+        return 1;
+    }
+    return 1;
 }
 
 static void update_global_sub_size(MPContext *mpctx)
@@ -926,6 +1020,21 @@ static int mp_property_audio(m_option_t *prop, int action, void *arg,
             tmp = *((int *) arg);
         else
             tmp = -1;
+        if (tmp == -1) {
+            // WiiMC+ (user 24/11, choice A): the next track goes only through
+            // the real tracks, never "no sound" (MPlayer's turn has one more
+            // place: with one track Down turned the audio off). One track or
+            // none: nothing changes.
+            int i, n = 0;
+            for (i = 0; i < MAX_A_STREAMS; i++)
+                if (mpctx->demuxer->a_streams[i])
+                    n++;
+            if (n <= 1)
+                return M_PROPERTY_OK;
+            tmp = demuxer_switch_audio(mpctx->demuxer, -1);
+            if (tmp == -2) // the place of "no sound": on to the first track
+                tmp = demuxer_switch_audio(mpctx->demuxer, -1);
+        } else
         tmp = demuxer_switch_audio(mpctx->demuxer, tmp);
         if (tmp == -2
             || (tmp > -1

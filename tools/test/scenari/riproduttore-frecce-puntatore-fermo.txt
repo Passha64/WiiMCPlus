@@ -1,0 +1,52 @@
+descrizione Riproduttore musicale grande: puntatore fermo (che trema) sulla canzone che suona, freccia su sull'altra; la scelta resta lì e A suona quella (prima il tremolio riprendeva la riga sotto il puntatore)
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# Musica > SMB > Musica: + su tono-880, A su tono-440 (lista: 880, 440)
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 3
+aspetta 500
+premi PIU
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 Starting playback
+aspetta 2000
+# (il riproduttore grande si è già aperto da solo: A col puntatore fuori dalle righe = pausa;
+# nuovo aspetto con la coda: il puntatore sulla scheda della canzone, che non è un tasto)
+punta 300 160
+aspetta 500
+premi A
+aspetta 3000
+foto riproduttore
+# lista del riproduttore (nuovo aspetto, con la coda): righe da 36 px da y 212: tono-880 212-243, tono-440 (suona) 248-279
+trema 10
+punta 400 258
+aspetta 1000
+# la prima freccia mette il cursore sulla canzone che suona, la seconda sale
+premi SU
+aspetta 1000
+premi SU
+aspetta 2000
+foto seconda-scelta
+premi A
+aspetta-log 30000 Playing smb1:/Musica/tono-880.mp3
+aspetta 2000
+foto seconda-suona
+fine
+atteso Playing smb1:/Musica/tono-880.mp3

@@ -1,0 +1,45 @@
+descrizione Video di casa (come il DLNA dell'utente, 19/11): il collegamento cade e alla riconnessione il server accetta ma non risponde mai; dopo 8 s il gestore rete chiude quel tentativo e riprova; quando il server risponde il video riprende dal punto (prima: lettura appesa per sempre, il supervisore chiudeva il video)
+durata 300
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/video-web.m3u lists/Prova video.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: My Lists (la sola cartella)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova video
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# dentro: .., Lungo, Contatore (il secondo non deve partire da solo)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Starting playback
+aspetta 10000
+foto prima
+host spegni web
+host accendi web
+host modo web muto
+aspetta-log 60000 stream: connection lost at
+aspetta-log 40000 no answer to the new connection for 8 s, closing it
+aspetta 3000
+foto attesa
+host modo web normal
+aspetta-log 60000 stream: reconnected, data again
+aspetta 10000
+foto ripreso
+premi B
+aspetta 3000
+fine
+vietato contatore.mp4
+vietato wii: the connection was given up
+vietato player: supervisor

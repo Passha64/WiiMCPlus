@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Viola chiaro: come il tema Wii (fondo chiaro, testo scuro), il viola solo
+     sulla selezione (lilla pallido), sull'anello, sulla linea e
+     sull'avanzamento; barra in basso viola pieno con testo bianco -->
+<theme name="ViolaChiaro" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#eeebf3" bar="#ffffff" barLine="#8f6ff0"
+    row="#ffffff" rowAlt="#f6f4f9" selection="#ddd2fa" selectionRing="#5b3fc4"
+    text="#1c1828" text2="#3d374b" accent="#5b3fc4" panel="#dcd6e7"
+    track="#c9c2d8" fill="#5b3fc4" logo1="#d8283a" logo2="#c98a00"
+    bottomBar="#6a4fd0" />
+  <images logo="logo.png" />
+</theme>

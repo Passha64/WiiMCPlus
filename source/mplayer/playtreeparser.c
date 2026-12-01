@@ -337,6 +337,14 @@ parse_pls(play_tree_parser_t* p) {
       else {
         char *end;
         long val = strtol(v, &end, 10);
+#ifdef GEKKO
+        // "245.0" (a number written by a script): the seconds before the point
+        if (*end == '.' && end != v) {
+          char *d = end + 1;
+          while (*d >= '0' && *d <= '9') d++;
+          if (*d == 0) *end = 0, end = d;
+        }
+#endif
         if (*end || (val <= 0 && val != -1))
           mp_msg(MSGT_PLAYTREE,MSGL_ERR,"Invalid length value in entry %s\n",line);
         else if (val > 0)
@@ -435,13 +443,17 @@ parse_m3u(play_tree_parser_t* p) {
 #ifdef GEKKO
   char title[256] = { 0 };
   char logo[256] = { 0 };
+  long seconds = 0; // of the last #EXTINF
 #endif
 
   mp_msg(MSGT_PLAYTREE,MSGL_V,"Trying extended m3u playlist...\n");
   if (!(line = play_tree_parser_get_line(p)))
     return NULL;
   strstrip(line);
-  if(strcasecmp(line,"#EXTM3U"))
+  // "#EXTM3U" alone or with its attributes (x-tvg-url="..." of the IPTV
+  // lists, wiimc-list="radio" of the user's lists, 25/11): before, such a
+  // first line made the list a plain one, the names taken from the addresses
+  if(strncasecmp(line,"#EXTM3U",7) || (line[7] && line[7] != ' ' && line[7] != '\t'))
     return NULL;
   mp_msg(MSGT_PLAYTREE,MSGL_V,"Detected extended m3u playlist format\n");
   play_tree_parser_stop_keeping(p);
@@ -474,6 +486,8 @@ parse_m3u(play_tree_parser_t* p) {
         int quoted = 0;
         title[0] = 0;
         logo[0] = 0;
+        // the length (RiiTube, 28/11: "#EXTINF:281=..."); -1 = a live stream
+        seconds = strtol(line + 8, NULL, 10);
         for(; *c; c++) {
           if(*c == '"') quoted = !quoted;
           else if(*c == ',' && !quoted) { snprintf(title, 256, "%s", c+1); break; }
@@ -503,6 +517,13 @@ parse_m3u(play_tree_parser_t* p) {
     	title[0] = 0;
 		logo[0] = 0;
     }
+    if(seconds > 0)
+    {
+      char s[16];
+      snprintf(s, sizeof(s), "%ld", seconds);
+      play_tree_set_param(entry, "endpos", s, NULL);
+    }
+    seconds = 0;
 #endif
     if(!list)
       list = entry;
@@ -1006,6 +1027,22 @@ parse_playlist_file(char* file) {
   return ret;
 
 }
+
+#ifdef GEKKO
+play_tree_t*
+parse_playlist_buffer(char* data, int len, char* file) {
+  stream_t *stream;
+  play_tree_t* ret;
+
+  stream = new_memory_stream((unsigned char *)data, len);
+  if(!stream)
+    return NULL;
+  ret = parse_playtree(stream,1);
+  free_stream(stream);
+  play_tree_add_bpf(ret, file);
+  return ret;
+}
+#endif
 
 
 play_tree_parser_t*

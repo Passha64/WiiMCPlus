@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<theme name="Orange CRT" author="test" version="1">
+  <structure name="modern" />
+  <colors background="#101010" bar="#202020" barLine="#ff8800"
+          row="#2a2a2a" rowAlt="#242424" selection="#a65200" selectionRing="#ffd090"
+          accent="#ffb050" track="#555555" fill="#ffb050" text2="wrong" />
+  <sizes margin="40" />
+</theme>

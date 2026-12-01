@@ -1,0 +1,49 @@
+descrizione [16:9] Lettore musicale senza coda (impostazione salvata) con una playlist di 2 canzoni e ordine continuo: copertina grande, "1 of 2", la canzone dopo in basso; la pillola Coda la rimette
+schermo 16:9
+durata 200
+server smb
+file-sd dati/settings-rete-continua-senza-coda.xml settings.default.xml
+aspetta 12000
+# Musica > SMB > Musica: + su tono-880, A su tono-440 (lista: 880, 440)
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 3
+aspetta 500
+premi PIU
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 Starting playback
+aspetta 2000
+puntatore-via
+aspetta 500
+foto senza-coda-ultima
+# 2: la canzone prima (tono-880, 1 of 2): in basso la canzone dopo
+premi 2
+aspetta-log 30000 Playing smb1:/Musica/tono-880.mp3
+aspetta 2500
+premi GIU
+aspetta 500
+foto senza-coda-dopo
+punta 560 94
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+aspetta 500
+foto coda-rimessa
+fine
+atteso Playing smb1:/Musica/tono-880.mp3

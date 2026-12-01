@@ -7,6 +7,7 @@
  * Split from fileop.cpp
  ***************************************************************************/
 
+#include "browse_area.h" // what each area lists
 #include <string.h>
 #include <ctype.h>
 
@@ -159,10 +160,9 @@ bool IsAllowedExt(char *ext)
 	if(!ext || ext[0] == 0)
 		return false;
 
-	if(menuCurrent == MENU_BROWSE_VIDEOS || menuCurrent == MENU_BROWSE_ONLINEMEDIA)
-		if(IsVideoExt(ext)) return true;
-	if(menuCurrent == MENU_BROWSE_MUSIC || menuCurrent == MENU_BROWSE_ONLINEMEDIA)
-		if(IsAudioExt(ext)) return true;
+	const AreaShows *shows = AreaWhatItShows(menuCurrent); // the navigation's rule (browse_area.cpp)
+	if(shows->videos && IsVideoExt(ext)) return true;
+	if(shows->audio && IsAudioExt(ext)) return true;
 
 	return false;
 }

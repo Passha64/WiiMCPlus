@@ -1,0 +1,47 @@
+descrizione RiiTube (server finto con i tempi e le risposte del vero, 28/11): Più popolari (M3U senza durate), il video riconosciuto dalle sole intestazioni (HEAD) e chiesto una volta, il server manda tutto e chiude (non è una connessione persa), avanti e indietro dentro la parte scaricata, chiusura senza errore
+durata 260
+server riitube
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+foto radice
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 4000
+foto elenco
+# righe: .., Video di prova uno, due, tre
+punta-riga 1
+aspetta 500
+premi A
+segna clic sul video
+puntatore-via
+aspetta-log 90000 Starting playback
+segna il video parte
+aspetta 15000
+foto video
+premi DESTRA
+aspetta 5000
+foto avanti
+premi SINISTRA
+aspetta 5000
+foto indietro
+aspetta 10000
+premi B
+aspetta 4000
+premi HOME
+aspetta 4000
+foto chiuso
+fine
+atteso wii: seek
+vietato radio: connection lost
+vietato error 7 (network) told
+vietato Error while parsing playlist
+vietato the stream cannot seek
+atteso its headers alone
+vietato its first bytes

@@ -1,0 +1,34 @@
+descrizione Radio dal vivo: il server chiude la connessione mentre suona; si ricollega da sola e continua, niente brano della playlist
+durata 150
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 4000
+host modo radio drop
+aspetta-log 15000 radio: reconnected after
+aspetta 6000
+foto dopo
+premi B
+aspetta 3000
+fine
+atteso radio: connection lost
+vietato radio: given up
+vietato tono-880

@@ -1,0 +1,23 @@
+descrizione Frecce con il puntatore fermo (che trema) sull'elenco: la riga scelta con le frecce resta scelta, e A apre quella (FTP), non quella sotto il puntatore (SMB)
+durata 150
+server smb ftp
+file-sd dati/settings-rete.xml settings.default.xml
+# pixel per pixel sulle righe da 32 px: dimensione righe Piccola
+impostazione settingsV 2
+impostazione listRowSize 0
+impostazione pointerStableClick 0
+impostazione pointerSteady 0
+aspetta 12000
+# riga SMB: y 152-183, FTP 184-215
+trema 10
+punta 150 168
+aspetta 1000
+premi GIU
+aspetta 1500
+foto ftp-scelto
+premi A
+puntatore-via
+aspetta-log 30000 ftp: ftp1 connected
+fine
+atteso ftp: ftp1 connected
+vietato smb2 smb1: connected

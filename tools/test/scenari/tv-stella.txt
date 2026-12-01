@@ -1,0 +1,52 @@
+descrizione La stella della barra TV (25/11, bozze t3/t6): su un canale in diretta (HLS) vuota; A apre "Salva in una lista" con le sole liste di canali sopra il video; A su Canali preferiti lo mette, B chiude il pannello e non esce dal video; la stella diventa piena
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/tv-hls.m3u lists/Prova tv.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova tv
+punta-riga 2
+aspetta 500
+premi A
+# la lista ha un solo canale: si apre come lista, si sceglie il canale (24/11)
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 15000
+punta 320 300
+aspetta 300
+punta 320 430
+aspetta 1500
+foto barra-tv-stella-vuota
+punta 474 413
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+aspetta 300
+foto pannello
+premi A
+aspetta 1500
+premi B
+aspetta 1500
+punta 320 300
+aspetta 300
+punta 320 430
+aspetta 1500
+foto stella-piena
+premi B
+aspetta 2000
+fine
+atteso lists: save to a list: http://
+atteso (2 lists of TV channels)
+atteso userlists: Favourite channels saved (1 entries)

@@ -1,0 +1,51 @@
+descrizione Una radio avviata in Media online resta visibile nella striscia anche nella lista di Video; uscendo verso le Impostazioni la striscia non resta indietro; Home in Video ferma la musica e toglie la striscia
+durata 150
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+# Video: la striscia della musica c'e'
+punta-area video
+aspetta 500
+premi A
+aspetta-log 8000 browser: strip under the list at the start: music
+puntatore-via
+aspetta 3000
+foto video-con-radio
+# Impostazioni: nessuna striscia lasciata indietro
+punta-area impostazioni
+aspetta 500
+premi A
+puntatore-via
+aspetta 3000
+foto impostazioni
+# di nuovo Video, Home ferma la musica
+punta-area video
+aspetta 500
+premi A
+aspetta-log 8000 browser: strip under the list at the start: music
+puntatore-via
+aspetta 2000
+premi HOME 400
+aspetta-log 10000 player: stopping the music
+aspetta-log 5000 browser: strip under the list: music -> none
+aspetta 2000
+foto video-musica-ferma
+fine
+atteso player: Home: stop the music

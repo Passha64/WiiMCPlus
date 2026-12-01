@@ -9,6 +9,8 @@
  ***************************************************************************/
 
 #include "gui.h"
+#include <stdio.h>
+#include <ogc/lwp_watchdog.h> // gettime: Watch
 
 static u64 timeprev;
 static u64 now;
@@ -25,8 +27,11 @@ GuiImage::GuiImage()
 	tile = -1;
 	tileVertical = -1;
 	stripe = 0;
+	watchName = NULL; watchImg = NULL; watchW = watchH = watchX = watchY = watchSx = watchSy = -1;
 	imgType = IMAGE_DATA;
 	format = GX_TF_RGBA8;
+	tint = (GXColor){0xff, 0xff, 0xff, 0xff};
+	tintRole = -1;
 }
 
 GuiImage::GuiImage(GuiImageData * img)
@@ -45,6 +50,9 @@ GuiImage::GuiImage(GuiImageData * img)
 	tile = -1;
 	tileVertical = -1;
 	stripe = 0;
+	watchName = NULL; watchImg = NULL; watchW = watchH = watchX = watchY = watchSx = watchSy = -1;
+	tint = (GXColor){0xff, 0xff, 0xff, 0xff};
+	tintRole = -1;
 	imgType = IMAGE_DATA;
 }
 
@@ -58,6 +66,9 @@ GuiImage::GuiImage(u8 * img, int w, int h)
 	tile = -1;
 	tileVertical = -1;
 	stripe = 0;
+	watchName = NULL; watchImg = NULL; watchW = watchH = watchX = watchY = watchSx = watchSy = -1;
+	tint = (GXColor){0xff, 0xff, 0xff, 0xff};
+	tintRole = -1;
 	imgType = IMAGE_TEXTURE;
 	format = GX_TF_RGBA8;
 }
@@ -77,6 +88,9 @@ GuiImage::GuiImage(int w, int h, GXColor c)
 	tile = -1;
 	tileVertical = -1;
 	stripe = 0;
+	watchName = NULL; watchImg = NULL; watchW = watchH = watchX = watchY = watchSx = watchSy = -1;
+	tint = (GXColor){0xff, 0xff, 0xff, 0xff};
+	tintRole = -1;
 	imgType = IMAGE_COLOR;
 	format = GX_TF_RGBA8;
 
@@ -292,6 +306,14 @@ void GuiImage::ColorStripe(int shift)
 /**
  * Draw the button on screen
  */
+// the tint as drawn: its theme colour now, with the alpha of the picture
+static inline GXColor TintNow(GXColor tint, int role, int alpha)
+{
+	GXColor t = LookColor(role, tint);
+	t.a = (u8)(alpha * tint.a / 255);
+	return t;
+}
+
 void GuiImage::Draw()
 {
 	if(!image || width == 0 || height == 0 || !this->IsVisible() || tile == 0)
@@ -303,23 +325,39 @@ void GuiImage::Draw()
 	int currTop = this->GetTop();
 	int alpha = this->GetAlpha();
 
+	if(watchName)
+	{
+		int sx = (int)(currScaleX * 100 + 0.5f), sy = (int)(currScaleY * 100 + 0.5f);
+		if(image != watchImg || width != watchW || height != watchH || currLeft != watchX ||
+			currTop != watchY || sx != watchSx || sy != watchSy)
+		{
+			// the time in ms, to match a video of the TV
+			printf("img %s: %p %dx%d at %d,%d scale %d,%d%% alpha %d tile %d (%u ms)\n", watchName,
+				image, width, height, currLeft, currTop, sx, sy, alpha, tile,
+				(unsigned)ticks_to_millisecs(gettime()));
+			fflush(stdout); // the GUI thread keeps its own buffer
+			watchImg = image; watchW = width; watchH = height; watchX = currLeft;
+			watchY = currTop; watchSx = sx; watchSy = sy;
+		}
+	}
+
 	if(tile >= 0)
 	{
 		for(int i=0; i<tile; ++i)
 		{
-			Menu_DrawImg(currLeft+width*i, currTop, width, height, image, imageangle, currScaleX, currScaleY, alpha, format);
+			Menu_DrawImgColor(currLeft+width*i, currTop, width, height, image, imageangle, currScaleX, currScaleY, TintNow(tint, tintRole, alpha), format);
 		}
 	}
 	else if(tileVertical >= 0)
 	{
 		for(int i=0; i<tileVertical; ++i)
 		{
-			Menu_DrawImg(currLeft, currTop+height*i, width, height, image, imageangle, currScaleX, currScaleY, alpha, format);
+			Menu_DrawImgColor(currLeft, currTop+height*i, width, height, image, imageangle, currScaleX, currScaleY, TintNow(tint, tintRole, alpha), format);
 		}
 	}
 	else
 	{
-		Menu_DrawImg(currLeft, currTop, width, height, image, imageangle, currScaleX, currScaleY, alpha, format);
+		Menu_DrawImgColor(currLeft, currTop, width, height, image, imageangle, currScaleX, currScaleY, TintNow(tint, tintRole, alpha), format);
 	}
 
 	if(stripe > 0)

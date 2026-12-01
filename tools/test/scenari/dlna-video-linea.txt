@@ -1,0 +1,49 @@
+descrizione DLNA: premere A sulla linea della barra del video lo porta in quel punto (utente 25/11: non faceva nulla)
+durata 200
+server dlna
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 40000 dlna: server "Prove WiiMC"
+aspetta 2000
+# .., Prove WiiMC
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/ open
+aspetta 1500
+# .., Browse Folders, Music, Pictures, Video
+punta-riga 4
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/Video/ open
+aspetta 1500
+# .., All Video, Folders, Recently Added
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/Video/All Video/ open
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+punta 320 300
+aspetta 300
+punta 320 430
+aspetta 1500
+foto prima
+punta 318 367
+aspetta 600
+premi A
+aspetta 4000
+punta 320 430
+aspetta 1000
+foto dopo
+fine
+atteso videobar: the line pressed at
+atteso wii: seek

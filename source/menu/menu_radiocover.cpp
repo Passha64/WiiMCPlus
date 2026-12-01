@@ -24,6 +24,7 @@
 #include <ogc/machine/processor.h>
 
 #include "libwiigui/gui.h"
+#include "netmanager.h"   // NetUpCount
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "player.h"
@@ -32,6 +33,7 @@
 
 extern "C" {
 #include "mplayer/stream/url.h"
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
 extern char streamtitle[128]; // ICY title (stream/http.c)
 }
 
@@ -188,6 +190,7 @@ static void *RadioCoverThread(void *)
 	u8 *logo = NULL;       // the logo of lastStation, kept for the songs without a cover
 	int logoLen = 0;
 	bool logoTried = false;
+	unsigned logoUp = 0;   // NetUpCount when the logo failed: again when it changes
 
 	while(1)
 	{
@@ -208,6 +211,15 @@ static void *RadioCoverThread(void *)
 		title[sizeof(title)-1] = 0;
 
 		bool newStation = strcmp(st, lastStation) != 0;
+		// the logo did not come, and the network came up since (user 24/11:
+		// right after the start the radio kept the note instead of its logo
+		// until it was started again): its logo and the song's cover again
+		if(!newStation && logoTried && !logo && NetUpCount() != logoUp)
+		{
+			printf("radio cover: the network is up, the logo tried again\n");
+			logoTried = false;
+			lastTitle[0] = 1;
+		}
 		if(!newStation && strcmp(title, lastTitle) == 0)
 			continue;
 
@@ -230,7 +242,9 @@ static void *RadioCoverThread(void *)
 			if(!logoTried && lu[0])
 			{
 				logoTried = true;
+				logoUp = NetUpCount();
 				logo = Download(lu, RC_PICTURE_MAX, &logoLen);
+				printf("radio cover: logo %s: %s\n", lu, logo ? "downloaded" : "failed");
 			}
 			if(logo)
 			{
@@ -269,8 +283,18 @@ void RadioCoverStation(const char *file, const char *logo)
 	}
 	Unlock();
 
-	if(rcThread == LWP_THREAD_NULL && file && file[0])
-		LWP_CreateThread(&rcThread, RadioCoverThread, NULL, rcStack, RC_STACK, RC_PRIORITY);
+	if(file && file[0])
+		printf("radio cover: station %s, logo %s\n", file, logo && logo[0] ? logo : "(none)");
+	if(rcThread == LWP_THREAD_NULL && file && file[0] &&
+	   ThreadStart(&rcThread, "RadioCoverThread", RadioCoverThread, NULL, rcStack, RC_STACK, RC_PRIORITY) < 0)
+		rcThread = LWP_THREAD_NULL; // ThreadStart logged it
+}
+
+void RadioCoverLogo(char *out, int len)
+{
+	Lock();
+	snprintf(out, len, "%s", logoUrl);
+	Unlock();
 }
 
 u8 *RadioCoverTakeFor(const char *file, int *len)

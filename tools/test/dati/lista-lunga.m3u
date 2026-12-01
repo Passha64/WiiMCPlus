@@ -1,0 +1,61 @@
+#EXTM3U
+#EXTINF:-1 group-title="Prova",Alfa Radio 01
+http://@HOST@:8090/r01
+#EXTINF:-1 group-title="Prova",Omega Radio 02
+http://@HOST@:8090/r02
+#EXTINF:-1 group-title="Prova",Beta Radio 03
+http://@HOST@:8090/r03
+#EXTINF:-1 group-title="Prova",Kappa Radio 04
+http://@HOST@:8090/r04
+#EXTINF:-1 group-title="Prova",Zeta Radio 05
+http://@HOST@:8090/r05
+#EXTINF:-1 group-title="Prova",Alfa Radio 06
+http://@HOST@:8090/r06
+#EXTINF:-1 group-title="Prova",Omega Radio 07
+http://@HOST@:8090/r07
+#EXTINF:-1 group-title="Prova",Beta Radio 08
+http://@HOST@:8090/r08
+#EXTINF:-1 group-title="Prova",Kappa Radio 09
+http://@HOST@:8090/r09
+#EXTINF:-1 group-title="Prova",Zeta Radio 10
+http://@HOST@:8090/r10
+#EXTINF:-1 group-title="Prova",Alfa Radio 11
+http://@HOST@:8090/r11
+#EXTINF:-1 group-title="Prova",Omega Radio 12
+http://@HOST@:8090/r12
+#EXTINF:-1 group-title="Prova",Beta Radio 13
+http://@HOST@:8090/r13
+#EXTINF:-1 group-title="Prova",Kappa Radio 14
+http://@HOST@:8090/r14
+#EXTINF:-1 group-title="Prova",Zeta Radio 15
+http://@HOST@:8090/r15
+#EXTINF:-1 group-title="Prova",Alfa Radio 16
+http://@HOST@:8090/r16
+#EXTINF:-1 group-title="Prova",Omega Radio 17
+http://@HOST@:8090/r17
+#EXTINF:-1 group-title="Prova",Beta Radio 18
+http://@HOST@:8090/r18
+#EXTINF:-1 group-title="Prova",Kappa Radio 19
+http://@HOST@:8090/r19
+#EXTINF:-1 group-title="Prova",Zeta Radio 20
+http://@HOST@:8090/r20
+#EXTINF:-1 group-title="Prova",Alfa Radio 21
+http://@HOST@:8090/r21
+#EXTINF:-1 group-title="Prova",Omega Radio 22
+http://@HOST@:8090/r22
+#EXTINF:-1 group-title="Prova",Beta Radio 23
+http://@HOST@:8090/r23
+#EXTINF:-1 group-title="Prova",Kappa Radio 24
+http://@HOST@:8090/r24
+#EXTINF:-1 group-title="Prova",Zeta Radio 25
+http://@HOST@:8090/r25
+#EXTINF:-1 group-title="Prova",Alfa Radio 26
+http://@HOST@:8090/r26
+#EXTINF:-1 group-title="Prova",Omega Radio 27
+http://@HOST@:8090/r27
+#EXTINF:-1 group-title="Prova",Beta Radio 28
+http://@HOST@:8090/r28
+#EXTINF:-1 group-title="Prova",Kappa Radio 29
+http://@HOST@:8090/r29
+#EXTINF:-1 group-title="Prova",Zeta Radio 30
+http://@HOST@:8090/r30

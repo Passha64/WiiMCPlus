@@ -15,10 +15,10 @@
 #include <unistd.h>
 #include <ogc/machine/processor.h>
 #include <ogc/lwp_watchdog.h>
+#include "../main/appfiles.h" // AppFilePath
 
 extern unsigned char __bss_end[];  // end of the program's static data (linker)
 
-extern char appPath[];
 extern int WiiDebugLevel(void);
 
 // written to heap_log.txt in the app folder (and to the message log)
@@ -27,9 +27,8 @@ static void ExitLog(const char *line)
 	char path[1100];
 	FILE *f;
 	printf("%s\n", line);
-	if(!appPath[0])
+	if(!AppFilePath(APPFILE_HEAP_LOG, path, sizeof(path)))
 		return;
-	sprintf(path, "%s/heap_log.txt", appPath);
 	f = fopen(path, "a");
 	if(!f)
 		return;

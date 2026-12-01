@@ -1,0 +1,44 @@
+descrizione [Classic] menu sopra il video in pausa con l area visibile un po piu piccola (foto utente 27/11: una riga del video sotto il menu)
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+impostazione guiAreaLeft 6
+impostazione guiAreaTop 4
+impostazione guiAreaWidth 628
+impostazione guiAreaHeight 466
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta 300
+foto caricamento-a
+aspetta 400
+foto caricamento-b
+aspetta-log 30000 draw: screen buffers swapped by the video
+aspetta 3000
+foto video-prima
+premi B
+aspetta-log 10000 draw: screen buffers swapped by the menu
+aspetta 2000
+foto menu
+punta 530 412
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 10000 draw: screen buffers swapped by the video
+aspetta 2000
+foto video-dopo
+fine
+atteso draw: screen buffers swapped by the video

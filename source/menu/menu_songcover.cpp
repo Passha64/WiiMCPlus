@@ -81,6 +81,15 @@ void SongCoverPoll()
 	{
 		int len = 0;
 		u8 *pic = RadioCoverTakeFor(loadedFile, &len);
+		if(pic && coverData && len == coverLen && memcmp(pic, coverData, len) == 0 &&
+			strcmp(coverFile, loadedFile) == 0)
+		{
+			// the same picture again (the station's logo after every song
+			// without its own cover, ~3 s on a busy radio): nothing to make
+			// or show again (user 21/11: "the right size once, not every time")
+			mem2_free(pic, MEM2_OTHER);
+			pic = NULL;
+		}
 		if(pic)
 		{
 			if(coverData)

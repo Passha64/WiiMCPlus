@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1,Lungo
+http://@HOST@:8080/Video/zz-lungo.mp4
+#EXTINF:-1,Contatore
+http://@HOST@:8080/Video/contatore.mp4

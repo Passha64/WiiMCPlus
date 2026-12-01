@@ -1,0 +1,35 @@
+descrizione Salvaschermo con una canzone lunga (Musica, SMB) e l'area visibile calibrata piccola (60,40 520x400): dove compaiono album e ora rispetto ai bordi dell'area (revisione dello standby 26/11)
+durata 260
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione screensaverDelay 120
+impostazione guiAreaLeft 60
+impostazione guiAreaTop 40
+impostazione guiAreaWidth 520
+impostazione guiAreaHeight 400
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+# zz-lungo.wav (riga 4): suona ancora quando parte il salvaschermo
+punta-riga 4
+aspetta 500
+premi A
+puntatore-via
+aspetta 4000
+foto musica-menu
+telecomando-spento
+aspetta 128000
+foto musica-1
+fine

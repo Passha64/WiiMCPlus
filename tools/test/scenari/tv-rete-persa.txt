@@ -1,0 +1,45 @@
+descrizione Canale TV (HLS, pezzi da 10 s) da Media online: la Wii perde la rete per 60 s e il server cade; il canale aspetta con "Connessione persa" (non Buffering), nessun pezzo contato come fallito, poi riprende da solo (utente 19/11: "si")
+durata 300
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/tv-hls.m3u lists/Prova tv.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova tv
+punta-riga 2
+aspetta 500
+premi A
+# la lista ha un solo canale: si apre come lista, si sceglie il canale (24/11)
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta 15000
+foto prima
+rete-giu 60
+host spegni web
+aspetta-log 90000 hls: the connection is missing, waiting for it
+host accendi web
+aspetta 3000
+foto attesa
+aspetta-log 90000 the connection is back after
+aspetta 15000
+foto ripreso
+premi B
+aspetta 3000
+fine
+vietato hls: the channel stopped sending
+vietato could not be opened, next
+vietato stream: connection lost at
+vietato player: supervisor
+vietato wii: the connection was given up
+atteso buffering shows "Connection lost"

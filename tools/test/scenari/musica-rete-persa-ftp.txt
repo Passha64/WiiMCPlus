@@ -1,0 +1,46 @@
+descrizione Canzone lunga da FTP nel lettore musicale: la Wii perde la rete per 120 s (e il server cade); la striscia dice Connessione persa, poi la canzone riprende da sola dal punto; non parte un'altra canzone
+durata 360
+server ftp
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+# Musica > ftp > Musica > zz-lungo (10 minuti, piu' grande della cache)
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 60000 open,
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 Musica/ open
+aspetta 1500
+# Musica: .., lista.m3u, tono-440, tono-880, zz-lungo
+punta-riga 4
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 15000
+foto prima
+rete-giu 120
+host spegni ftp
+aspetta-log 90000 stream: connection lost at
+host accendi ftp
+aspetta-log 90000 shows "Connection lost"
+aspetta 3000
+foto attesa
+aspetta-log 90000 the connection is back after
+aspetta-log 60000 stream: reconnected, data again
+aspetta 8000
+foto ripresa
+fine
+atteso the Wii's network is down: waiting for it
+vietato mplayer: end film
+vietato wii: the connection was given up
+vietato player: supervisor
+vietato stop not taken

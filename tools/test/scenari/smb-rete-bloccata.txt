@@ -1,0 +1,39 @@
+descrizione La rete della Wii si blocca (l'IP c'e' ma niente risponde) mentre si sceglie un altro video SMB: dopo 3 collegamenti senza risposta WiiMC+ riavvia la rete da solo e il video parte (fix315)
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+premi B
+aspetta 2000
+host spegni smb
+aspetta 2000
+host accendi smb
+rete-bloccata
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Playing smb1:/Video/contatore.mp4
+aspetta-log 60000 Starting playback
+aspetta 4000
+foto secondo-video
+fine
+atteso connections in a row got no answer with the network up
+atteso network: back after
+vietato Failed to open smb1:/Video/contatore.mp4

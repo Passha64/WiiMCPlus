@@ -129,6 +129,8 @@ typedef struct sh_sub {
 #ifdef CONFIG_ASS
   ASS_Track* ass_track;  // for SSA/ASS streams (type == 'a')
 #endif
+  int forced_track; // WiiMC+: only the foreign parts and the signs (shown by itself)
+  int cc_track;     // WiiMC+: closed captions (title CC...): drawn with the monospaced font
 } sh_sub_t;
 
 // demuxer.c:

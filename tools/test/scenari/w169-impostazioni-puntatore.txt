@@ -1,0 +1,34 @@
+descrizione [16:9] Stabilità del puntatore (utente 27/11): A apre il pannello dei 4 livelli, Giù Giù A mette Molto stabile
+schermo 16:9
+durata 120
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+# seconda riga: Puntatore
+punta-sezione 2
+aspetta 500
+premi A
+aspetta 3000
+foto puntatore
+# Stabilità del puntatore (prima riga): il pannello dei 4 livelli, da
+# Normale (il predefinito) due righe giù: Molto stabile
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1500
+foto pannello
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta 1500
+foto molto-stabile
+fine
+atteso settings: pointer stability Very Stable

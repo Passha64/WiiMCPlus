@@ -23,6 +23,7 @@
 
 #include "menu.h"
 #include "http.h"
+#include "devices/netmanager.h" // NetWaitIfStarting, NetNotice (docs/NETWORK.md)
 #include "tls.h"
 #include "wiimc.h"
 
@@ -42,6 +43,7 @@ extern "C" void LoadingStatusConnected(void);
 extern "C" {
 #include "mplayer/stream/url.h"
 }
+bool IsPlaylistExt(char *ext); // browser/filetypes.cpp
 
 #define TCP_CONNECT_TIMEOUT 	13  // 13 secs to make a connection
 #define TCP_SEND_SIZE 			(32 * 1024)
@@ -138,6 +140,13 @@ static s32 tcp_connect(char *host, const u16 port)
 	s32 s, res;
 	u64 t1;
 
+	// no IP yet: while the network is starting, wait for it (10 s, as for a
+	// name that is not found); not started: nothing can connect. Before, an
+	// address written as numbers tried at once and failed, and a cover or a
+	// logo asked right after the start never came (user 24/11)
+	if(NetHostIP() == 0 && !NetWaitIfStarting(10))
+		return -1;
+
 	s = tcp_socket();
 	if (s < 0)
 		return s;
@@ -154,8 +163,14 @@ static s32 tcp_connect(char *host, const u16 port)
 	else
 	{
 		hp = net_gethostbyname (host);
+		// no IP: not the address, the network. The manager starts it again
+		// and this waits for it (10 s, http_cancel stops it), then once more
+		// (docs/NETWORK.md; before: "server not found" until the next try)
+		if ((!hp || !(hp->h_addrtype == PF_INET)) && NetHostIP() == 0 && NetWaitIfStarting(10)) // never started for a request
+			hp = net_gethostbyname (host);
 		if (!hp || !(hp->h_addrtype == PF_INET))
 		{
+			NetNotice();
 			net_close(s); // the socket was leaked, and errno (>0) looked like a valid socket
 			return -1;
 		}
@@ -603,6 +618,32 @@ static bool IsPlaylistType(const char *t)
 	return false;
 }
 
+// the first bytes of an answer that says nothing of itself ("application/
+// octet-stream", no type): a container of sound or video. RiiTube sends its
+// videos so (yt-dlp's output as it comes): taken for a possible list, each
+// video was asked for three more times before playing, ~20 s each
+static bool LooksLikeMedia(const u8 *b, int n)
+{
+	if(n >= 8 && (!memcmp(b + 4, "ftyp", 4) || !memcmp(b + 4, "moov", 4) || !memcmp(b + 4, "mdat", 4) ||
+	              !memcmp(b + 4, "free", 4) || !memcmp(b + 4, "skip", 4) || !memcmp(b + 4, "wide", 4)))
+		return true; // MP4, MOV, fragmented MP4
+	if(n >= 4 && b[0] == 0x1a && b[1] == 0x45 && b[2] == 0xdf && b[3] == 0xa3)
+		return true; // Matroska, WebM
+	if(n >= 3 && (!memcmp(b, "FLV", 3) || !memcmp(b, "ID3", 3)))
+		return true;
+	if(n >= 4 && (!memcmp(b, "RIFF", 4) || !memcmp(b, "OggS", 4) || !memcmp(b, "fLaC", 4)))
+		return true;
+	if(n >= 4 && b[0] == 0x30 && b[1] == 0x26 && b[2] == 0xb2 && b[3] == 0x75)
+		return true; // ASF (the binary file; its text redirectors start otherwise)
+	if(n >= 4 && b[0] == 0 && b[1] == 0 && b[2] == 1 && (b[3] == 0xba || b[3] == 0xb3))
+		return true; // MPEG program stream
+	if(n >= 2 && b[0] == 0xff && (b[1] & 0xe0) == 0xe0)
+		return true; // MP3 or AAC (ADTS) frames
+	if(n >= 189 && b[0] == 0x47 && b[188] == 0x47)
+		return true; // MPEG-TS (RiiTube's Dailymotion: HLS pieces joined by yt-dlp)
+	return false;
+}
+
 static bool http_is_media(char *url, int redirects)
 {
 	if(!url || (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0) || redirects > 5)
@@ -667,20 +708,139 @@ static bool http_is_media(char *url, int redirects)
 		else if(strncasecmp(line, "Location:", 9) == 0)
 			sscanf(line + 9, " %1055s", location);
 	}
-	wii_sock_close(s); // nothing of the body is read
+	// a generic type: the first bytes of the body tell (they come with the
+	// answer, the wait for it is already paid)
+	bool sniffed = false;
+	if(status == 200 && !icy && (type[0] == 0 || strcasecmp(type, "application/octet-stream") == 0 ||
+	   strcasecmp(type, "binary/octet-stream") == 0))
+	{
+		u8 head[192]; // two MPEG-TS packets begin within it
+		u32 n = tcp_read(s, head, sizeof(head));
+		sniffed = LooksLikeMedia(head, (int)n);
+	}
+	wii_sock_close(s); // nothing more of the body is read
 
 	if((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && location[0])
 		return http_is_media(location, redirects + 1);
 	if(status != 200)
+	{
+		// said: a search of RiiTube's TV gave "nothing found" in a second
+		// with no line in the log (user's log 28/11)
+		printf("http: %s answered %u: not a stream, not a list\n", url, (unsigned)status);
 		return false;
+	}
 
-	bool media = icy ||
+	bool media = icy || sniffed ||
 		((strncasecmp(type, "audio/", 6) == 0 || strncasecmp(type, "video/", 6) == 0) && !IsPlaylistType(type));
-	printf("http: %s is %s (type '%s'%s)\n", url, media ? "a stream" : "maybe a playlist", type, icy ? ", icy" : "");
+	printf("http: %s is %s (type '%s'%s%s)\n", url, media ? "a stream" : "maybe a playlist", type, icy ? ", icy" : "",
+		sniffed ? ", its first bytes" : "");
 	return media;
+}
+
+// Only the headers (HEAD): RiiTube answers them in 0.2 s, its GET only once
+// the video is made (~20 s: measured 28/11). A binary of no kind of its own
+// (octet-stream), no icy: a file to play, the slow GET is not needed. Any
+// other answer, an error or a server that does not take HEAD: false, and
+// the GET below decides as before (a radio answers audio/... here)
+// 1: a binary of no kind of its own (a file to play), 2: text (a list: no
+// radio answers text/...), 0: anything else, the GET decides
+static int http_head_kind(char *url)
+{
+	if(!url || (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0))
+		return 0;
+	URL_t *u = url_new(url);
+	if(!u)
+		return 0;
+	if(strlen(u->hostname) >= 256 || strlen(u->file) >= 1024)
+	{
+		url_free(u);
+		return 0;
+	}
+	char host[256], path[1024];
+	strcpy(host, u->hostname);
+	strcpy(path, u->file);
+	bool secure = strcasecmp(u->protocol, "https") == 0;
+	u16 port = u->port ? u->port : (secure ? 443 : 80);
+	url_free(u);
+
+	LoadingStatusConnecting(host);
+	int s = web_connect(host, port, secure);
+	if(s < 0)
+		return 0;
+	LoadingStatusConnected();
+
+	char request[1536];
+	snprintf(request, sizeof(request),
+		"HEAD %s HTTP/1.0\r\n"
+		"Host: %s\r\n"
+		"User-Agent: %s/%s (IOS%d)\r\n"
+		"Icy-MetaData: 0\r\n\r\n",
+		path, host, UA_NAME, UA_VERSION, IOS_GetVersion());
+	if(tcp_write(s, (u8 *)request, strlen(request)) == 0)
+	{
+		wii_sock_close(s);
+		return 0;
+	}
+	char line[1056], type[128] = "";
+	u32 status = 0;
+	bool icy = false;
+	for(int n = 0; n < 40; n++)
+	{
+		if(tcp_readln(s, line, sizeof(line)-1) != 0 || line[0] == 0)
+			break;
+		if(n == 0)
+		{
+			if(strncmp(line, "ICY ", 4) == 0)
+				icy = true;
+			else
+				sscanf(line, "HTTP/1.%*u %u", &status);
+			continue;
+		}
+		if(strncasecmp(line, "icy-", 4) == 0)
+			icy = true;
+		else if(strncasecmp(line, "Content-Type:", 13) == 0)
+			sscanf(line + 13, " %127[^; ]", type);
+	}
+	wii_sock_close(s);
+	if(status != 200 || icy)
+		return 0;
+	if(strcasecmp(type, "application/octet-stream") == 0 || strcasecmp(type, "binary/octet-stream") == 0)
+		return 1;
+	if(strncasecmp(type, "text/", 5) == 0)
+		return 2;
+	return 0;
 }
 
 bool http_is_media(char *url)
 {
+	// an address with no extension of a list (RiiTube's videos:
+	// .../video/wii/?q=<id>): first the headers alone
+	char ext[8] = "";
+	if(url)
+	{
+		const char *q = strchr(url, '?');
+		const char *end = q ? q : url + strlen(url);
+		const char *dot = NULL;
+		for(const char *c = url; c < end; c++)
+			if(*c == '.') dot = c;
+			else if(*c == '/') dot = NULL;
+		if(dot && end - dot - 1 < (int)sizeof(ext))
+			snprintf(ext, end - dot, "%s", dot + 1);
+	}
+	if(!IsPlaylistExt(ext))
+	{
+		int kind = http_head_kind(url);
+		if(kind == 1)
+		{
+			printf("http: %s is a stream (type 'application/octet-stream', its headers alone)\n", url);
+			return true;
+		}
+		if(kind == 2)
+		{
+			// the list is downloaded next: no GET here too
+			printf("http: %s is maybe a playlist (text, its headers alone)\n", url);
+			return false;
+		}
+	}
 	return http_is_media(url, 0);
 }

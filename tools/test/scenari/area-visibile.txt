@@ -1,0 +1,55 @@
+descrizione Impostazioni > Schermo > Calibra la TV, passo dei bordi: la calibrazione si apre, le frecce spostano il riquadro, A passa alla dimensione, Fatto salva; il menu si disegna nell'area scelta
+durata 120
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+# terza riga: Schermo
+punta-sezione 3
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2000
+# Calibra la TV: inizio, TV, audio (A va avanti col puntatore via), bordi
+puntatore-via
+foto calibra-inizio
+premi A
+aspetta 1500
+premi A
+aspetta 1500
+premi A
+aspetta 1500
+foto calibrazione
+# la croce allarga o stringe; A: li sposta tutti insieme
+premi SINISTRA 1500
+aspetta 500
+premi SU 800
+aspetta 800
+foto ristretta
+premi A
+aspetta 500
+premi DESTRA
+aspetta 300
+premi GIU
+aspetta 500
+foto spostata
+# Avanti: il riepilogo, poi Fine
+punta 512 440
+aspetta 800
+premi A
+aspetta 2000
+foto riepilogo
+premi A
+aspetta 2500
+foto menu-nell-area
+fine
+atteso calibration: start
+atteso screen area: edges of the calibration
+atteso screen area: edges next
+atteso calibration: done

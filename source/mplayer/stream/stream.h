@@ -181,8 +181,13 @@ typedef struct stream {
 #ifdef CONFIG_NETWORKING
   streaming_ctrl_t *streaming_ctrl;
 #endif
-  unsigned char buffer[STREAM_BUFFER_SIZE>STREAM_MAX_SECTOR_SIZE?STREAM_BUFFER_SIZE:STREAM_MAX_SECTOR_SIZE];
   FILE *capture_file;
+  // buffer LAST: new_memory_stream allocates sizeof(stream_t) + the list and
+  // copies the whole list here. With capture_file after it, a web list over
+  // 8 KB read from the copy already downloaded (parse_playlist_buffer, 28/11)
+  // wrote over it, and free_stream did fclose() on list text: DSI crash on
+  // Passion Streaming (user 29/11)
+  unsigned char buffer[STREAM_BUFFER_SIZE>STREAM_MAX_SECTOR_SIZE?STREAM_BUFFER_SIZE:STREAM_MAX_SECTOR_SIZE];
 } stream_t;
 
 #ifdef CONFIG_NETWORKING

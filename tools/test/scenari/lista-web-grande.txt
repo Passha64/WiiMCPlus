@@ -1,0 +1,20 @@
+descrizione Una lista web senza estensione di oltre 8 KB (come Passion Streaming): letta dalla copia già scaricata, prima scriveva sopra stream_t e la Wii crashava in fclose (utente 29/11). Si deve aprire coi suoi 300 episodi
+durata 90
+server riitube
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-lista-grande.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 read from the copy already downloaded
+aspetta 4000
+puntatore-via
+foto elenco
+fine
+atteso read from the copy already downloaded
+vietato Exception

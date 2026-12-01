@@ -606,3 +606,9 @@ msgstr "Fără date"
 
 msgid "Server not responding"
 msgstr "Serverul nu răspunde"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii nu s-a putut conecta la rețea. Verifică conexiunea în Setări Wii (și, dacă folosești un adaptor de rețea USB, dacă este conectat)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "Unitatea USB nu răspunde. Poate că nu primește suficientă energie de la Wii: încearcă un hub USB cu alimentare proprie sau deconectează alte dispozitive USB."

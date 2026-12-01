@@ -1,0 +1,32 @@
+descrizione Zoom interfaccia 110% su un'area calibrata (24, 16, 592 x 448): il menu è più grande, il video in pausa dietro resta nell'area
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione guiAreaLeft 24
+impostazione guiAreaTop 16
+impostazione guiAreaWidth 592
+impostazione guiAreaHeight 448
+impostazione guiZoom 110
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+# cartelle: .., Musica, Video, radio
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+# Video: .., contatore (avi), contatore (mp4)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 4000
+foto video
+premi B
+aspetta 2500
+foto menu-zoom
+fine

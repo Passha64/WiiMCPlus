@@ -1,0 +1,16 @@
+descrizione Schermata d'avvio: tenendo premuto B tornano il tema predefinito e il video normale (576p spento), salvati nelle impostazioni
+durata 90
+file-sd dati/themes/wii.xml themes/Wii/theme.xml
+file-sd dati/themes/wii-logo.png themes/Wii/logo.png
+impostazione themeSd Wii
+impostazione language 5
+impostazione force576p 1
+premi B 1500
+aspetta 4000
+aspetta 2000
+foto menu-aspetto-base
+aspetta 2000
+leggi-salvato settings.xml force576p" value="0"
+leggi-salvato settings.xml themeSd" value=""
+fine
+atteso boot: B held, the default theme and picture

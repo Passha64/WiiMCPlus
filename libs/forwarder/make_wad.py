@@ -37,7 +37,10 @@ try:
 except ImportError:
     sys.exit("libWiiPy is missing: pip install libWiiPy")
 
-NEW_TITLE_ID = "00010001574D4350"   # 00010001-WMCP ("WiiMC Plus")
+import os
+# 00010001-WMCP ("WiiMC Plus"); the test channel (fix302) is 00010001-WMCT:
+# WIIMC_TITLE_ID=00010001574D4354, so it lives next to the real one
+NEW_TITLE_ID = os.environ.get("WIIMC_TITLE_ID", "00010001574D4350")
 OLD_TITLE_ID = "0001000157494d43"   # 00010001-WIMC, the 2013 channel
 PROGRAM_INDEX = 2                    # content with the program in the old channel
 BANNER_INDEX = 0                     # content with the banner (opening.bnr)
@@ -139,7 +142,7 @@ def main():
     wad = title.dump_wad()
     open(out_wad, "wb").write(wad)
     replaced = f"contents {BANNER_INDEX} and {PROGRAM_INDEX}" if banner else f"content {PROGRAM_INDEX}"
-    print(f"written {out_wad}: title 00010001-WMCP, {replaced} replaced, "
+    print(f"written {out_wad}: title {NEW_TITLE_ID[:8]}-{bytes.fromhex(NEW_TITLE_ID[8:]).decode()}, {replaced} replaced, "
           f"{len(wad)} bytes (old {old_size}, room in the installer {INSTALLER_ROOM})")
     if len(wad) > INSTALLER_ROOM:
         print("WARNING: larger than the old channel: it does not fit in Tantric's "

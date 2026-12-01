@@ -1,18 +1,24 @@
-WiiMC+ 1.0.0 - media player for the Nintendo Wii (based on WiiMC 3.1.0)
+WiiMC+ 1.1.2 - media player for the Nintendo Wii (based on WiiMC 3.1.0)
 =======================================================================
 
-WiiMC+ is based on WiiMC 3.1.0 (version 3.1 by Passha64, made with the help
-of artificial intelligence), which is based on WiiMC by Tantric and rodries,
-and on WiiMC-SS by Diego A.
+WiiMC+ is made by Passha64 with the help of artificial intelligence. It is
+based on WiiMC 3.1.0 by Tantric and rodries, and on WiiMC-SS by Diego A.
+
+WiiMC+ is not related to the older "WIIMC+ Enhancement Pack" by cadbusca.
 
 Installation
 ------------
 Copy the "apps" folder to the root of your SD card or USB drive and start
-WiiMC+ from the Homebrew Channel. WiiMC+ lives in apps/wiimcplus, so it can
+WiiMC+ from the Homebrew Channel.
+
+Updating: copy the new "apps" folder over the old one. On a Mac, hold the
+Option key (⌥) while dragging and choose "Merge": "Replace" would delete
+your settings, lists and resume points. WiiMC+ lives in apps/wiimcplus, so it can
 stay next to an old WiiMC in apps/wiimc.
 
 The first time it starts, if it finds apps/wiimc on the same device, WiiMC+
-copies onlinemedia.xml and the lists folder from it to apps/wiimcplus.
+copies the lists folder from it to apps/wiimcplus. To keep the Online Media
+list of the old WiiMC, copy its onlinemedia.xml to apps/wiimcplus yourself.
 
 To start WiiMC+ from the Wii Menu, install the WiiMC+ channel with the
 "WiiMC+ Channel Installer". An old WiiMC channel can stay: it keeps opening
@@ -36,6 +42,18 @@ Notes
   service is the cause.
 * DVD playback is untested. It needs the Hollywood registers open, so start
   WiiMC+ from the WiiMC+ channel or from its Homebrew Channel entry.
+* USB network adapter together with a hard disk powered only by USB: not
+  supported when both are plugged in at start-up. The Wii's USB ports cannot
+  power both: black screen after the channel's "Loading", or network and
+  disk that do not work. Plug the hard disk in after WiiMC+ has started (it
+  is found within a few seconds), or power it from a powered USB hub or its
+  own power supply. USB sticks use little power and are fine. Wi-Fi works
+  too, but the cable is much steadier.
+* Black screen or problems with the theme? Hold B on the start screen:
+  WiiMC+ goes back to the default theme and to the Wii's own video mode
+  (576p off), and keeps them.
+* If WiiMC+ ever stays black while starting, send boot_log_prev.txt from
+  apps/wiimcplus (and wiimc_error_log.txt): it shows where it stopped.
 
 Files you can edit (in apps/wiimcplus)
 --------------------------------------
@@ -53,6 +71,14 @@ onlinemedia.default.xml
 
 Updating WiiMC+ never overwrites settings.xml or onlinemedia.xml.
 
+lists/
+    Your radio and TV lists (.m3u, .m3u8, .pls): they appear in Online
+    Media > My Lists. A list of anime and video game radios is included.
+
+themes/
+    Themes on the SD card or USB drive, chosen in Settings > Look > Theme.
+    The WiiMC Classic theme (the pictures of the old WiiMC) is included.
+
 fonts/ (cyr.ttf, jp.ttf, cjk.ttf)
     Fonts for Cyrillic (cyr: the Russian, Ukrainian and Bulgarian menu and
     names), Japanese (jp) and Japanese, Chinese and Korean (cjk) names and
@@ -61,13 +87,19 @@ fonts/ (cyr.ttf, jp.ttf, cjk.ttf)
     that is needed, only when something on screen needs it. Without them
     those characters are not shown.
 
+fonts/subtitles/
+    Fonts for the subtitles, one for each alphabet (Latin, Cyrillic, Greek,
+    Japanese, Simplified and Traditional Chinese, Korean, and a monospaced
+    one for closed captions; Noto, SIL Open Font License). Read from the
+    card only for the letters that are needed.
+
 cacert.pem
     Certificates of the authorities that vouch for https sites (Mozilla's
     list, LICENSE-cacert.txt). Read at the first https connection. Without
     it https still works, but no site can be checked. To update it, replace
     it with a newer cacert.pem (for example from curl.se/ca/cacert.pem).
-    Settings - Online Media and Radio - Check Certificates (advanced):
-    Off (default) opens a site whose certificate is not valid anyway, On
+    Settings > Online Media and Radio > Check the Certificates: Off
+    (default) opens a site whose certificate is not valid anyway, On
     refuses it.
 
 Licenses

@@ -1,0 +1,146 @@
+descrizione Salvataggi sicuri (docs/SAFE-SAVING.md): settings.xml salvato cambiando un'impostazione, poi la corrente "va via" a metà salvataggio (passo 4 e passo 1) e alla lettura si usa sempre una copia buona
+durata 200
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# Impostazioni > Puntatore
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 2
+aspetta 500
+premi A
+aspetta 2000
+# 1) Normale, B: salvataggio normale
+# Stabilità del puntatore (27/11: un pannello): su fino a Libero, poi Normale (antitremolio leggero = 1)
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1200
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi GIU
+aspetta 400
+premi A
+aspetta 1000
+premi B
+aspetta-log 8000 safesave: settings.xml saved
+leggi-salvato settings.xml pointerSteady" value="1"
+foto dopo-salvataggio
+# 2) Leggero -> Forte, la corrente va via dopo il passo 4 (il vecchio file è già .bak)
+punta-sezione 2
+aspetta 500
+premi A
+aspetta 2000
+taglia-salvataggio 4
+# Stabilità del puntatore (27/11: un pannello): su fino a Libero, poi Molto stabile (forte = 2)
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1200
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi GIU
+aspetta 400
+premi A
+aspetta 1000
+premi B
+aspetta-log 8000 cut after step 4
+aspetta 1500
+foto errore
+# Riprova / Annulla: Annulla, poi "impossibile salvare": OK
+punta-pulsante 2
+aspetta 500
+premi A
+aspetta 1500
+foto non-salvato
+punta-pulsante 1
+aspetta 500
+premi A
+aspetta 1500
+# all'avvio dopo questo taglio si usa .tmp (il salvataggio nuovo), rinominato
+leggi-salvato settings.xml pointerSteady" value="2"
+# 3) Forte -> Spento, la corrente va via mentre .tmp si scrive (passo 1)
+punta-sezione 2
+aspetta 500
+premi A
+aspetta 2000
+taglia-salvataggio 1
+# Stabilità del puntatore (27/11: un pannello): su fino a Libero, poi Libero (spento = 0)
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1200
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi A
+aspetta 1000
+premi B
+aspetta-log 8000 cut after step 1
+aspetta 1500
+punta-pulsante 2
+aspetta 500
+premi A
+aspetta 1500
+punta-pulsante 1
+aspetta 500
+premi A
+aspetta 1500
+# resta il file di prima, integro
+leggi-salvato settings.xml pointerSteady" value="2"
+# 4) Spento -> Leggero, salvataggio normale: il file nuovo, il precedente in .bak
+punta-sezione 2
+aspetta 500
+premi A
+aspetta 2000
+# Stabilità del puntatore (27/11: un pannello): su fino a Libero, poi Normale (1)
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1200
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi SU
+aspetta 400
+premi GIU
+aspetta 400
+premi A
+aspetta 1000
+premi B
+aspetta-log 8000 safesave: settings.xml saved
+leggi-salvato settings.xml pointerSteady" value="1"
+leggi-salvato settings.xml.bak pointerSteady" value="2"
+foto fine
+fine
+atteso safesave-test: settings.xml from the file, 17684 bytes, "pointerSteady" value="1"" found
+atteso safesave-test: settings.xml from .tmp, 17684 bytes, "pointerSteady" value="2"" found
+atteso safesave-test: settings.xml from the file, 17684 bytes, "pointerSteady" value="2"" found
+atteso safesave-test: settings.xml.bak from the file, 17684 bytes, "pointerSteady" value="2"" found
+atteso cut after step 1
+vietato " missing

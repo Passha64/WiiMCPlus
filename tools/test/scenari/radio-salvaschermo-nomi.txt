@@ -1,0 +1,33 @@
+descrizione Salvaschermo con una radio di una lista con indirizzi doppi (utente 25/11: "mi mostra la copertina e un nome che non ho messo io"): quali nomi e quale copertina mostra con "Tre" (stesso indirizzo di "Uno")
+durata 330
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-doppie.m3u lists/Doppie.m3u
+impostazione screensaverDelay 120
+impostazione screensaverArt 1
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+aspetta 3000
+foto riproduttore
+telecomando-spento
+aspetta 140000
+foto salvaschermo
+punta 300 300
+aspetta 4000
+foto risveglio
+fine

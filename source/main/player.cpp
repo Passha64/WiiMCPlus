@@ -11,10 +11,21 @@
 
 #include "wiimc.h"
 #include "player.h"
+#include "player_state.h" // PlayerState (Player_IsLive)
+#include "errors.h" // WII_ERROR_STUCK
 #include "player_internal.h"
 #include "player_events.h" // PlayerNetState (fix285)
 #include "utils/gettext.h"
+#include "browser/fileop.h" // IsWebAddress
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ogc/lwp.h>
+#include "threads.h"
+
+extern "C" void SaveDebugLog(const char *reason, const char *file); // wiimc.cpp
+extern "C" volatile unsigned wii_draw_count; // gx_supp.c: MPlayer drew a frame
+extern "C" char *current_module;              // mplayer.c: what MPlayer is doing
 
 #define STOP_POLL_USEC 200 // how often Player_WaitStopped() looks (as THREAD_SLEEP)
 
@@ -27,12 +38,16 @@ void Player_GotoGui() { wiiGotoGui(); }
 
 // check and change in one go: if the player handed control back to the menu
 // in between, its idle loop would take our "stop" for an old one and turn it
-// into "player has control", and the menu would wait for ever
+// into "player has control", and the menu would wait for ever.
+// Not once playback has started (wiiIsPlaying): the player draws then, the
+// file goes on and B in the player stops it. MPlayer sets "playing" before it
+// looks for this stop, so one of the two always sees the other (a stop seen
+// while drawing hung both threads: another video opened after B never started)
 bool Player_CancelOpening()
 {
 	bool done = false;
 	u32 level = IRQ_Disable();
-	if(controlledbygui == CONTROL_PLAYER)
+	if(controlledbygui == CONTROL_PLAYER && !wiiIsPlaying())
 	{
 		controlledbygui = CONTROL_STOP;
 		done = true;
@@ -61,6 +76,24 @@ bool Player_IsAudioOnly() { return wiiAudioOnly(); }
 
 double Player_GetDuration() { return wiiGetTimeLength(); }
 double Player_GetPosition() { return wiiGetTimePos(); }
+double Player_GetDownloadedEnd() { return wiiGetDownloadedEnd(); }
+
+bool Player_IsLive()
+{
+	// only once the file plays: while the next video of a list opens its
+	// length is not known yet, and for a moment it looked like a channel (TV
+	// buttons, LIVE pill; user 29/11, Online Media)
+	if(PlayerState() == PS_OPENING || Player_GetPosition() < 1.0)
+		return false;
+	return IsWebAddress(loadedFile) && Player_GetDuration() <= 0 && !wiiStreamHasEnd();
+}
+
+double Player_ShareOf(double at, double total)
+{
+	if(total <= 0 || at <= 0)
+		return 0;
+	return at >= total ? 1.0 : at / total;
+}
 
 // network state while playing (fix285): written by the MPlayer thread, read
 // by the GUI thread. Two plain numbers: a mismatched pair only lasts until
@@ -91,6 +124,9 @@ bool Player_NetStatusText(char *buf, int len, bool shortText)
 			return true;
 		case PLAYER_NET_NO_DATA:
 			snprintf(buf, len, "%s", gettext(shortText ? "No data" : "Server not responding"));
+			return true;
+		case PLAYER_NET_WAITING_NETWORK: // the user's words, 18/11
+			snprintf(buf, len, "%s", gettext(shortText ? "Connection lost" : "Connection lost: waiting for it to come back..."));
 			return true;
 	}
 	return false;
@@ -182,3 +218,108 @@ void Player_LoadFile(char *filename, char *partitionlabel) { wiiLoadFile(filenam
 bool Player_FindRestorePoint(char *filename, char *partitionlabel) { return wiiFindRestorePoint(filename, partitionlabel); }
 void Player_LoadRestorePoints(char *buffer, int size)              { wiiLoadRestorePoints(buffer, size); }
 char * Player_SaveRestorePoints(char *path)                        { return wiiSaveRestorePoints(path); }
+
+// --- video watchdog -------------------------------------------------------
+// A video on the screen: MPlayer has control and draws every frame (paused
+// and buffering too). 10 s without one drawing means it is stuck, and the
+// menu does not draw either: loading window closed, screen dimmed, pointer
+// frozen (user, 17 nov). Nothing was in the log; now the last messages are
+// saved with what MPlayer was doing. A task of the watch thread (threads.cpp): the GUI threads,
+// watchdog included, are stopped while a video plays.
+
+
+/****************************************************************************
+ * The supervisor of playback (docs/PLAYBACK.md). A task of the watch (main/threads.cpp), always on:
+ * the GUI threads are stopped while a video plays.
+ *  - a video (MPlayer drawing, menuMode 1) whose picture does not change for
+ *    10 s: the log is saved with what MPlayer was doing (fix337); for 20 s:
+ *    it is stopped, with a message (before: frozen screen, only a reset).
+ *    MPlayer draws while it waits for data (Buffering, Reconnecting), so no
+ *    frame for 20 s means it is stuck in a read or a call
+ *  - a stop not taken by MPlayer for 5 s (the menu waits for it): logged and
+ *    the network read stopped; logged again every 15 s
+ ***************************************************************************/
+extern bool menuMode;                                 // menu.cpp: 1 = MPlayer draws
+extern "C" volatile int wii_supervisor_stop;          // mplayer.c
+extern "C" int wii_error;                             // mplayer.c
+extern "C" void wii_stream_kick(void);                // stream.c
+#define WATCH_LOG_S   10
+#define WATCH_STOP_S  20
+#define STOP_SLOW_S    5
+
+// a task of the watch (main/threads.cpp), every 0.5 s
+static bool VideoWatchdog()
+{
+	static unsigned lastDraws = 0;
+	static int still = 0;   // half seconds without a frame
+	static int stopFor = 0; // half seconds of a stop not taken
+	static bool logged = false, stopped = false;
+
+	// 1) a video that does not draw
+	if(controlledbygui == CONTROL_PLAYER && menuMode == 1)
+	{
+		if(wii_draw_count != lastDraws)
+		{
+			lastDraws = wii_draw_count;
+			still = 0;
+			logged = stopped = false;
+		}
+		else
+		{
+			still++;
+			if(still >= WATCH_LOG_S * 2 && !logged)
+			{
+				char why[200];
+				snprintf(why, sizeof(why), "video stopped drawing for %d s (diagnostics): MPlayer in %s, at %.1f s%s",
+					WATCH_LOG_S, current_module ? current_module : "?", wiiGetTimePos(),
+					wiiIsPlaying() ? "" : ", not playing yet");
+				printf("%s\n", why);
+				SaveDebugLog(why, loadedFile);
+				logged = true;
+			}
+			if(still >= WATCH_STOP_S * 2 && !stopped)
+			{
+				printf("player: supervisor: no picture for %d s (MPlayer in %s): the video is stopped\n",
+					WATCH_STOP_S, current_module ? current_module : "?");
+				stopped = true;
+				wii_supervisor_stop = 1;
+				wii_error = WII_ERROR_STUCK; // the message (menu_errors.cpp, main/errors.h)
+				controlledbygui = CONTROL_STOP;
+				wii_stream_kick();
+			}
+		}
+	}
+	else
+	{
+		lastDraws = wii_draw_count;
+		still = 0;
+		logged = stopped = false;
+	}
+
+	// 2) a stop that MPlayer does not take (the menu waits for it)
+	if(controlledbygui == CONTROL_STOP)
+	{
+		stopFor++;
+		if(stopFor == STOP_SLOW_S * 2 || (stopFor > STOP_SLOW_S * 2 && stopFor % 30 == 0))
+		{
+			char why[200];
+			snprintf(why, sizeof(why), "stop not taken for %d s (diagnostics): MPlayer in %s",
+				stopFor / 2, current_module ? current_module : "?");
+			printf("%s\n", why);
+			if(stopFor == STOP_SLOW_S * 2)
+				SaveDebugLog(why, loadedFile);
+			wii_stream_kick();
+		}
+	}
+	else
+		stopFor = 0;
+	return true;
+}
+
+void Player_StartWatchdog()
+{
+	static bool started = false;
+	if(!started)
+		WatchAdd("playback", VideoWatchdog, 500);
+	started = true;
+}

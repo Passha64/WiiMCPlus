@@ -17,8 +17,18 @@
 #include <ogc/lwp_watchdog.h>
 
 #include "libwiigui/gui.h"
+#include "devices/dlna.h" // DLNA Folder Memory (fix322)
 #include "menu.h"
-#include "menu_internal.h" // names shared with the other menu files
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
+#include "menu_internal.h"
+#include "menu_userlists.h"
+#include "userlists.h"
+#include "look/look.h" // new look (docs/LOOK.md)
+#include "menu_letterjump.h" // the page pill: go to a letter
+#include "menu_pathline.h"   // the line under the bar of the areas
+#include "pointer.h" // fileBrowserRows: rows of the list on screen
+#include "player_state.h" // names shared with the other menu files
+#include "errors.h"       // WII_ERROR_*, WiiErrorStoppedPlayback (docs/ERRORS.md)
 #include "wiimc.h"
 #include "settings.h"
 #include "player.h"
@@ -26,6 +36,7 @@
 #include "fileop.h"
 #include "filebrowser.h"
 #include "musicplaylist.h"
+#include "menu_nonstop.h" // NonStopTakeStart
 #include "songtitles.h"
 #include "utils/gettext.h"
 #include "utils/http.h"
@@ -35,6 +46,9 @@
 extern "C" {
 #include "mplayer/stream/url.h"
 }
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "menu_screenarea.h"
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 // stack of the cover thread: only MenuBrowse() starts it
 #define THUMB_STACK (64*1024)
@@ -43,7 +57,7 @@ static u8 thumbstack[THUMB_STACK] ATTRIBUTE_ALIGN (32);
 extern bool isDynamic;
 extern int wii_error; // to display a specific error when loading fails
 
-static void CloseLoadedVideo();
+static void CloseLoadedVideo(const char *why);
 
 extern char onlinePLS[];
 
@@ -78,11 +92,14 @@ static bool MinusHeld()
 #define VOLUME_REPEAT_FIRST_MS 30
 #define VOLUME_REPEAT_MS       30
 #define VOLUME_BAR_SHOWN_MS    2000
+// PATHBAR_*, PILL_W: menu_pathline.h (the line with the path, Sort, page)
+#define B_HOLD_MS              700 // B held this long: back to the sources
+#define B_GAP_MS               150 // B not seen this long: released
 
 static void OnlineMediaVolumeKeys()
 {
-	static int heldDir = 0;      // +1 "+", -1 "-", 0 none
-	static u64 nextStep = 0;     // when the held key repeats
+	// a step at once, then one every 30 ms (the keys manager, keys.h)
+	static KeyRepeat rep = KEY_REPEAT(VOLUME_REPEAT_FIRST_MS, VOLUME_REPEAT_MS);
 	static u64 lastChange = 0;   // when the bar was last updated
 
 	int dir = 0;
@@ -93,21 +110,7 @@ static void OnlineMediaVolumeKeys()
 	}
 
 	u64 now = gettime();
-	bool step = false;
-	if(dir != heldDir)
-	{
-		heldDir = dir;
-		if(dir)
-		{
-			step = true;
-			nextStep = now + millisecs_to_ticks(VOLUME_REPEAT_FIRST_MS);
-		}
-	}
-	else if(dir && now >= nextStep)
-	{
-		step = true;
-		nextStep = now + millisecs_to_ticks(VOLUME_REPEAT_MS);
-	}
+	bool step = KeyRepeatUpdate(&rep, dir);
 
 	if(step)
 	{
@@ -115,7 +118,7 @@ static void OnlineMediaVolumeKeys()
 		if(WiiSettings.volume > 100) WiiSettings.volume = 100;
 		if(WiiSettings.volume < 0) WiiSettings.volume = 0;
 		Player_SetVolume(WiiSettings.volume);
-		ShowAudioVolumeLevelBar();
+		volumePopup->Show(WiiSettings.volume); // the window in the middle (look.h)
 		lastChange = now;
 	}
 	else if(lastChange && !dir && diff_usec(lastChange, now) > VOLUME_BAR_SHOWN_MS*1000)
@@ -159,8 +162,30 @@ static void ClearStationServers()
 	stationServerCount = 0;
 }
 
+// a server chosen in the list of one station on several servers (the list
+// is shown, user 24/11): it first, then the others in their order, kept in
+// case it does not answer
+static void StationServersFrom(BROWSERENTRY *chosen)
+{
+	ClearStationServers();
+	if(!chosen || !chosen->file)
+		return;
+	stationServers[stationServerCount++] = strdup(chosen->file);
+	for(BROWSERENTRY *e = browser.first; e && stationServerCount < MAX_STATION_SERVERS; e = e->next)
+	{
+		if(e == chosen || e->type != TYPE_FILE || !e->file || !IsWebAddress(e->file))
+			continue;
+		char *u = strdup(e->file);
+		if(u)
+			stationServers[stationServerCount++] = u;
+	}
+	if(!stationServers[0])
+		stationServerCount = 0;
+}
+
 int LoadNewFile()
 {
+	BrowserRememberView(); // the folder as it is now, for B out of the file
 	// debug level 3-4: MPlayer also writes its detailed messages (e.g. about
 	// the HTTP connection) into the log kept in memory for wiimc_error_log.txt
 	verbose = (WiiSettings.debug >= 3) ? 1 : 0;
@@ -173,7 +198,7 @@ int LoadNewFile()
 		char file[1024], display[128];
 		snprintf(file, sizeof(file), "%s", loadedFile);
 		snprintf(display, sizeof(display), "%s", loadedFileDisplay);
-		CloseLoadedVideo();
+		CloseLoadedVideo("another file opens");
 		snprintf(loadedFile, 1024, "%s", file);
 		snprintf(loadedFileDisplay, 128, "%s", display);
 	}
@@ -183,10 +208,17 @@ int LoadNewFile()
 
 	// a radio from Online Media: its picture in the music strip (fix266);
 	// the logo of the list entry when the song has no cover
-	if(menuCurrent == MENU_BROWSE_ONLINEMEDIA && IsWebAddress(loadedFile))
+	loadedNameFromList = false;
+	// the area of the list: from the player (a station changed there,
+	// StationStep) the one it was opened from
+	int fromArea = menuCurrent == MENU_PLAYER ? menuPrevious : menuCurrent;
+	if(fromArea == MENU_BROWSE_ONLINEMEDIA && IsWebAddress(loadedFile))
 	{
-		char logo[512] = "";
+		char logo[512] = "", list[USERLIST_NAME_LEN];
 		BrowserLock();
+		// from one of the user's lists: the name given there is shown, not
+		// the one the server sends (the user renamed it)
+		loadedNameFromList = UserListFromPath(browser.dir, list, sizeof(list)) && loadedFileDisplay[0];
 		if(browser.selIndex && browser.selIndex->file && browser.selIndex->image &&
 			strcmp(browser.selIndex->file, loadedFile) == 0 && IsWebAddress(browser.selIndex->image))
 			snprintf(logo, sizeof(logo), "%s", browser.selIndex->image);
@@ -199,7 +231,7 @@ int LoadNewFile()
 	if(!ChangeInterface(loadedFile, NOTSILENT))
 		return 0;
 
-	isLoadingFile = true;
+	PlayerOpeningBegin(fromArea); // player_state.cpp: the file is kept with the area it comes from
 
 	ResetVideos();
 	DisableVideoImg();
@@ -235,28 +267,29 @@ int LoadNewFile()
 			// stays loading left no trace, e.g. Pluto TV with fix268)
 			SaveDebugLog("opening cancelled with B", loadedFile);
 			CancelAction();
-			ResumeDeviceThread();
-			browserMusic.selIndex = NULL;
-			isLoadingFile = false;
+			PlayerHelpersResume(HELPER_DEVICE, "opening cancelled");
+			printf("gui: opening cancelled, back to the list\n");
+			MusicPlaylistForget("opening cancelled");
+			PlayerOpeningEnd("cancelled with B");
 			return 0;
 		}
 	}
 
 	if(guiShutdown)
 	{
-		browserMusic.selIndex = NULL;
+		MusicPlaylistForget("a video plays");
 		PopulateVideoPlaylist();
 		
-		isLoadingFile = false;
+		PlayerOpeningEnd("video");
 		return 1; // playing a video
 	}
 
 	// failed or we are playing audio
-	ResumeDeviceThread();
+	PlayerHelpersResume(HELPER_DEVICE, "the menu keeps the screen");
 
 	if(!Player_IsAudioOnly())
 	{
-		browserMusic.selIndex = NULL;
+		MusicPlaylistForget("the file did not open as audio");
 		loadServerFailed = true;
 
 		if(quietLoadError) // another server of the same station follows (fix262)
@@ -267,10 +300,10 @@ int LoadNewFile()
 		else if(!ShowVideoError())
 		{
 			SaveDebugLog("Error loading file! (no specific reason)", loadedFile[0] ? loadedFile : lastLoadFile);
-			ErrorPrompt("Error loading file!");
+			MessageShow(MSG_FILE_LOAD);
 		}
 
-		isLoadingFile = false;
+		PlayerOpeningEnd("failed");
 		return 0;
 	}
 
@@ -289,9 +322,9 @@ int LoadNewFile()
 			Player_Stop();
 			Player_WaitStopped();
 
-			browserMusic.selIndex = NULL;
+			MusicPlaylistForget("video codec not supported");
 			ShowVideoCodecError();
-			isLoadingFile = false;
+			PlayerOpeningEnd("video codec not supported");
 			return 0;
 		}
 	}
@@ -337,12 +370,13 @@ int LoadNewFile()
 		audiobarProgressLineImg->SetVisible(false);
 		audiobarProgressRightImg->SetVisible(false);
 	}
-	isLoadingFile = false;
+	PlayerOpeningEnd("audio");
 	return 2; // playing audio
 }
 
 
 static GuiFileBrowser *fileBrowser = NULL;
+bool loadedNameFromList = false; // menu_internal.h
 
 void UpdateBrowser()
 {
@@ -374,6 +408,7 @@ static bool ClearPlayIcons()
 		i->icon = ICON_NONE;
 		if(menuCurrent == MENU_BROWSE_VIDEOS && i->type == TYPE_FILE)
 		{
+			i->icon = ICON_VIDEO; // new look
 			GetFullPath(i, path);
 			if(Player_FindRestorePoint(path, GetPartitionLabel(path)))
 				i->icon = ICON_CHECK;
@@ -409,19 +444,12 @@ static void ForgetFinishedVideo()
 		UpdateBrowser();
 }
 
-static void CloseLoadedVideo()
+static void CloseLoadedVideo(const char *why)
 {
-	if(!VideoImgVisible())
+	if(!PlayerCloseVideo(why)) // player_state.cpp
 		return;
 
-	Player_Stop();
-	Player_WaitStopped();
-
-	DisableVideoImg();
-	loadedFile[0] = 0;
-	loadedFileDisplay[0] = 0;
 	nowPlaying->SetVisible(false);
-	ResetVideos();
 
 	// the green "playing" icon stayed next to the closed video
 	ClearPlayIcons();
@@ -435,20 +463,11 @@ void MenuBrowse(int menu)
 	CancelParse(); // a paused folder must not be read on into the emptied list
 	ResetFiles();
 
-	switch(menu)
-	{
-		case MENU_BROWSE_VIDEOS:
-			strcpy(browser.dir, WiiSettings.videosFolder);
-			break;
-		case MENU_BROWSE_MUSIC:
-			strcpy(browser.dir, WiiSettings.musicFolder);
-			break;
-		case MENU_BROWSE_ONLINEMEDIA:
-			strcpy(browser.dir, WiiSettings.onlinemediaFolder);
-			break;
-		default:
-			return;
-	}
+	// the folder this area was left in (filebrowser.cpp, docs/NAVIGATION.md)
+	const char *areaFolder = AreaFolderToOpen(menu); // not a network folder without network
+	if(!areaFolder)
+		return;
+	strcpy(browser.dir, areaFolder);
 
 	browser.menu = menu;
 
@@ -461,6 +480,26 @@ void MenuBrowse(int menu)
 	GuiButton upOneLevelBtn(0,0);
 	upOneLevelBtn.SetTrigger(trigB);
 	upOneLevelBtn.SetSelectable(false);
+
+	// fix321: a line above the list says where it is ("SMB: Casa > Serie"),
+	// with a big Sources button; B held down does the same. Videos and Music
+	// (the user's choice: comfort before the number of rows)
+	bool showPath = (menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_MUSIC || menu == MENU_BROWSE_ONLINEMEDIA);
+	const int listTop = showPath ? PATHBAR_Y + PATHBAR_H + 10 : PATHBAR_Y; // 120: the first row as in the drafts
+	GuiImage pathBg; // new look: no band behind the path, nothing drawn
+	char pathText[300] = "";
+	char pathShownFor[MAXPATHLEN] = "\x01"; // never a path: the first check fills it
+	// the line under the bar of the areas: path, Sort, page (menu_pathline.cpp,
+	// shared with the simulator)
+	PathLine pl(menu);
+	GuiButton &sourcesBtn = pl.sourcesBtn;
+	GuiButton &sortBtn = pl.sortBtn;
+	GuiButton &pageBtn = pl.pageBtn;
+	// B held down: back to the sources. The state of the buttons is read in
+	// more than one place, and a held button can look released for a
+	// moment: released only after B_GAP_MS without it (keys.h)
+	KeyHold bHold = KEY_HOLD_GAP(B_HOLD_MS, B_GAP_MS, "B (back to the sources)");
+	int dlnaChangesSeen = DLNAListChanges(); // DLNA Folder Memory (fix322)
 
 	if(isDynamic) {
 		ApplyTheme(); // theme=dynamic: another theme
@@ -476,41 +515,56 @@ void MenuBrowse(int menu)
 	//   backBtn       over picture and title: resume (lights up when pointed)
 	//   resumePlayBtn the Play icon: resume
 	//   closeVideoBtn the X: close the video
-	#define VSTRIP_W 560 // multiples of 4 (colour blocks of GuiImage: fix198)
-	#define VSTRIP_H 64
+	// the new look: as the music strip of the drafts (pl-Mini): 568x60, 30
+	// px from the bottom; the frame 44 high, the title, under it the time,
+	// the line (6 px) and the length; play (44) and X (36) on the right
+	#define VSTRIP_W (screenwidth - 2 * LOOK_MARGIN) // 568 in 4:3; in 16:9 as wide as the list (user 26/11)
+	#define VSTRIP_H 60
 	#define VSTRIP_THUMB_H 44
+	#define VSTRIP_TEXT_END (VSTRIP_W - 12 - 36 - 10 - 44 - 10)
 	const int vstripThumbW = screenwidth > 640 ? 76 : 56; // 16:9 or 4:3, multiple of 4
-	const int vstripTextX = 8 + vstripThumbW + 10;
+	const int vstripTextX = 12 + vstripThumbW + 10;
 	GuiWindow resumeBar(VSTRIP_W, VSTRIP_H);
 	resumeBar.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-	resumeBar.SetPosition(0, -36); // where the music strip goes
-	GuiImage vstripEdge(VSTRIP_W, VSTRIP_H, (GXColor){90, 100, 130, 255});
-	GuiImage vstripBg(VSTRIP_W - 4, VSTRIP_H - 4, (GXColor){10, 12, 20, 225});
-	vstripBg.SetPosition(2, 2);
-	GuiImage vstripHover(VSTRIP_W - 4 - 96, VSTRIP_H - 4, (GXColor){45, 55, 80, 230});
-	vstripHover.SetPosition(2, 2);
+	resumeBar.SetPosition(0, -30); // where the music strip goes
+	// never in focus: the main window gave it the focus and its arrow
+	// navigation used up the repeat of a held up/down (static timers of
+	// GuiTrigger), so the list moved one row per press while a video was
+	// paused (as audiobar->SetFocus(-1) in the music player)
+	resumeBar.SetFocus(-1);
+	// new look (docs/LOOK.md): a drawn panel of the theme with a ring
+	LookBox vstripEdge(VSTRIP_W, VSTRIP_H, look.strip, 12);
+	vstripEdge.SetRing(look.panelRing, 3); // as the music's mini player (27/11)
+	GuiImage vstripBg; // nothing: the panel above is the whole strip
+	LookBox vstripHover(VSTRIP_TEXT_END + 4, VSTRIP_H - 6, look.stripHover, 10);
+	vstripHover.SetPosition(3, 3);
+	vstripHover.SetCorners(LOOK_CORNERS_LEFT); // round as the strip on the left only (user 27/11)
 	// the paused frame (the picture behind the menu, video.cpp TakeScreenshot)
 	// drawn small: same texture, scaled
 	GuiImage vstripThumb;
 	vstripThumb.SetImage(videoScreenshot, vmode->fbWidth, vmode->efbHeight);
 	vstripThumb.SetScaleX(vstripThumbW / (float)vmode->fbWidth);
 	vstripThumb.SetScaleY(VSTRIP_THUMB_H / (float)vmode->efbHeight);
-	vstripThumb.SetPosition(8, (VSTRIP_H - VSTRIP_THUMB_H) / 2);
+	vstripThumb.SetPosition(12, (VSTRIP_H - VSTRIP_THUMB_H) / 2);
 	char vstripTitleText[128] = "";
-	GuiText vstripTitle(NULL, 18, (GXColor){255, 255, 255, 255});
+	GuiText vstripTitle(NULL, 18, look.text);
 	vstripTitle.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	vstripTitle.SetPosition(vstripTextX, 10);
-	vstripTitle.SetMaxWidth(VSTRIP_W - vstripTextX - 100);
-	GuiText vstripTime(NULL, 14, (GXColor){190, 190, 190, 255});
+	vstripTitle.SetPosition(vstripTextX, 6);
+	vstripTitle.SetMaxWidth(VSTRIP_TEXT_END - vstripTextX);
+	GuiText vstripTime(NULL, LOOK_TEXT2, look.text2);   // "0:25" left of the line
 	vstripTime.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	vstripTime.SetPosition(vstripTextX, 36);
-	#define VSTRIP_LINE_TILES ((VSTRIP_W - 16) / 4)
-	GuiImage vstripLineBg(4, 4, (GXColor){0, 0, 0, 160});
-	vstripLineBg.SetTile(VSTRIP_LINE_TILES);
-	vstripLineBg.SetPosition(8, VSTRIP_H - 8);
-	GuiImage vstripLineFill(4, 4, (GXColor){120, 200, 255, 255});
-	vstripLineFill.SetTile(0);
-	vstripLineFill.SetPosition(8, VSTRIP_H - 8);
+	vstripTime.SetPosition(vstripTextX, 30);
+	GuiText vstripLen(NULL, LOOK_TEXT2, look.text2);    // "5:00" right of it
+	vstripLen.SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
+	vstripLen.SetPosition(VSTRIP_TEXT_END - VSTRIP_W, 30);
+	// the line: as long as the room between the times ("1:02:03" fits)
+	#define VSTRIP_LINE_X (vstripTextX + 44)
+	#define VSTRIP_LINE_W (VSTRIP_TEXT_END - 44 - VSTRIP_LINE_X)
+	LookBox vstripLineBg(VSTRIP_LINE_W, 6, look.track, 3);
+	vstripLineBg.SetPosition(VSTRIP_LINE_X, 39);
+	LookBox vstripLineFill(6, 6, look.fill, 3);
+	vstripLineFill.SetPosition(VSTRIP_LINE_X, 39);
+	vstripLineFill.SetVisible(false);
 	char vstripTimeShown[48] = "";
 	u64 vstripTimeAt = 0;
 
@@ -520,32 +574,43 @@ void MenuBrowse(int menu)
 	backBtn.SetTrigger(trigA);
 	backBtn.SetSelectable(false);
 
-	GuiImage resumePlayImg(actionbarPlay);
+	// the drafts: round buttons (play in the colour of the chosen row)
+	GuiImageData resumePlayData(look_plm_play_png); // the mini player's (24 px)
+	GuiImage resumePlayImg(&resumePlayData);
 	resumePlayImg.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+	resumePlayImg.SetTint(look.text);
+	LookBox resumePlayBox(44, 44, look.button, 22);
+	resumePlayBox.SetRing(look.mainRing, 3); // the main button, as Pause (none in the built-in themes)
+	LookBox resumePlayOver(44, 44, look.button, 22);
+	resumePlayOver.SetRing(look.mainRingOn, 2);
 	GuiTooltip resumePlayTip("Resume");
 	resumePlayTip.SetAbove(true);
-	GuiButton resumePlayBtn(40, 40);
-	resumePlayBtn.SetPosition(VSTRIP_W - 10 - 40 - 40, (VSTRIP_H - 40) / 2 - 2);
-	resumePlayBtn.SetImage(&resumePlayImg);
+	GuiButton resumePlayBtn(44, 44);
+	resumePlayBtn.SetPosition(VSTRIP_W - 12 - 36 - 10 - 44, (VSTRIP_H - 44) / 2);
+	resumePlayBtn.SetImage(&resumePlayBox);
+	resumePlayBtn.SetImageOver(&resumePlayOver);
+	resumePlayBtn.SetIcon(&resumePlayImg);
 	resumePlayBtn.SetTooltip(&resumePlayTip);
 	resumePlayBtn.SetTrigger(trigA);
 	resumePlayBtn.SetSelectable(false);
 	resumePlayBtn.SetEffectGrow();
 
-	GuiImageData closeSmall(close_small_png);
-	GuiImage closeVideoImg(&closeSmall);
+	// the x of the drafts, 16 px, not scaled: in the middle (photo of the
+	// user 21/11: actionbar_close scaled by 0.55 was off centre)
+	GuiImageData closeVideoData(look_x_png);
+	GuiImage closeVideoImg(&closeVideoData);
 	closeVideoImg.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	// pointed at: a larger X drawn at full quality (the generic grow effect
-	// was barely visible on a 16px icon)
-	GuiImageData closeSmallOver(close_small_over_png);
-	GuiImage closeVideoImgOver(&closeSmallOver);
-	closeVideoImgOver.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+	closeVideoImg.SetTint(look.text);
+	LookBox closeVideoBox(36, 36, look.roundButton, 18);
+	LookBox closeVideoImgOver(36, 36, look.roundOn, 18); // pointed at: roundOn (27/11, WiiMC Classic's halo)
+	closeVideoImgOver.SetRing(look.ring, 2);
 	GuiTooltip closeVideoTip("Close video");
 	closeVideoTip.SetAbove(true);
-	GuiButton closeVideoBtn(40, 40);
-	closeVideoBtn.SetPosition(VSTRIP_W - 10 - 40, (VSTRIP_H - 40) / 2 - 2);
-	closeVideoBtn.SetImage(&closeVideoImg);
+	GuiButton closeVideoBtn(36, 36);
+	closeVideoBtn.SetPosition(VSTRIP_W - 12 - 36, (VSTRIP_H - 36) / 2);
+	closeVideoBtn.SetImage(&closeVideoBox);
 	closeVideoBtn.SetImageOver(&closeVideoImgOver);
+	closeVideoBtn.SetIcon(&closeVideoImg);
 	closeVideoBtn.SetTooltip(&closeVideoTip);
 	closeVideoBtn.SetTrigger(trigA);
 	closeVideoBtn.SetSelectable(false);
@@ -556,12 +621,14 @@ void MenuBrowse(int menu)
 	resumeBar.Append(&vstripThumb);
 	resumeBar.Append(&vstripTitle);
 	resumeBar.Append(&vstripTime);
+	resumeBar.Append(&vstripLen);
 	resumeBar.Append(&vstripLineBg);
 	resumeBar.Append(&vstripLineFill);
 	resumeBar.Append(&resumePlayBtn);
 	resumeBar.Append(&closeVideoBtn);
-	bool videoStripShown = false;
-	closeVideoRequested = false;
+	BrowseStrips strips; // the strip under the list (menu_strips.cpp)
+	strips.Begin(menu, &resumeBar, showPath);
+	PlayerRequestTake(PLAYER_REQ_CLOSE_VIDEO); // an old Home press is not for this list
 	browseEnterTime = gettime();
 
 	// the Sort icon: top right, before the logo (fix203: an icon with a menu
@@ -569,36 +636,17 @@ void MenuBrowse(int menu)
 	// Only for folders of files: Videos, Music. The arrow shows the direction,
 	// the tooltip the order
 	bool showSort = (menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_MUSIC);
-	GuiImageData sortAsc(nav_sort_asc_png), sortAscOver(nav_sort_asc_over_png);
-	GuiImageData sortDesc(nav_sort_desc_png), sortDescOver(nav_sort_desc_over_png);
-	GuiImage sortImg(&sortAsc), sortImgOver(&sortAscOver);
-	GuiTooltip sortTip("Sort");
-	GuiButton sortBtn(sortImg.GetWidth(), sortImg.GetHeight());
-	sortBtn.SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	sortBtn.SetPosition(-243, 30); // left of the logo, 16 px apart (fix245: logo 180 px wide with the +)
-	sortBtn.SetImage(&sortImg);
-	sortBtn.SetImageOver(&sortImgOver);
-	sortBtn.SetTooltip(&sortTip);
-	sortBtn.SetTrigger(trigA);
-	sortBtn.SetSelectable(false);
-	sortBtn.SetEffectGrow();
-	UpdateSortButton(menu, &sortImg, &sortImgOver, &sortTip, &sortAsc, &sortAscOver, &sortDesc, &sortDescOver);
 
 	int play = -1;
-	int pagesize = 11;
 	char origname[1024]; // store original filename when performing searches
-
-	if(VideoImgVisible() && menu != MENU_BROWSE_MUSIC)
-		pagesize = 9; // above the strip of the paused video (fix287; 10 above the old bar)
-	else if(menu == MENU_BROWSE_MUSIC || (menu == MENU_BROWSE_ONLINEMEDIA && Player_IsAudioOnly()))
-		pagesize = 9; // above the music strip (fix197: 8 above the old bar)
+	int pagesize = strips.RowsFor(strips.Initial());
 
 	if(menu == MENU_BROWSE_ONLINEMEDIA || (WiiSettings.artwork && (menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_MUSIC)))
 	{
 		fileBrowser = new GuiFileBrowser(screenwidth-200, pagesize);
 		fileBrowser->SetRightCutoff();
 		thumbThreadHalt = 0; // before starting: the thread used to clear it itself and could miss a quick exit
-		LWP_CreateThread (&thumbthread, ThumbThread, NULL, thumbstack, THUMB_STACK, 60); // was the 8 KB default stack
+		ThreadStart(&thumbthread, "ThumbThread", ThumbThread, NULL, thumbstack, THUMB_STACK, 60); // was the 8 KB default stack
 	}
 	else
 	{
@@ -606,7 +654,7 @@ void MenuBrowse(int menu)
 	}
 
 	fileBrowser->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	fileBrowser->SetPosition(0, 90);
+	fileBrowser->SetPosition(0, listTop);
 
 	if(menu == MENU_BROWSE_MUSIC)
 		StartSongTitles(); // titles from the tags, if Song Names is Song Title
@@ -620,7 +668,8 @@ void MenuBrowse(int menu)
 	playlistResetBtn.SetSelectable(false);
 
 	// "+" pressed and not yet handled (fix172): 0, or when it went down
-	u64 plusDownAt = 0;
+	// "+": a short press or held (keys.h)
+	KeyHold plusHold = KEY_HOLD(PLUS_HOLD_MS, "+ (the whole folder to the playlist)");
 
 	BROWSERENTRY *currentIndex = NULL;
 
@@ -631,15 +680,22 @@ void MenuBrowse(int menu)
 			// check if file exists
 			struct stat buf;
 			char filepath[1024];
-			sprintf(filepath, "%s/onlinemedia.xml", appPath);
+			AppFilePath(APPFILE_ONLINEMEDIA, filepath, sizeof(filepath));
 
 			if(stat(filepath, &buf) == 0)
-				ErrorPrompt("Online media file is invalid.");
+				MessageShow(MSG_ONLINE_FILE_INVALID);
 			//else
 			//	ErrorPrompt("Online media file not found.");
 
-			sprintf(filepath, "%s", onlinePLS);
-			strcpy(browser.dir, filepath);
+			// the fallback list, unless the area opens on one of the user's
+			// lists (they are on the card, not in onlinemedia.xml: Non-stop
+			// music opens the favourite radios, user 25/11)
+			char list[USERLIST_NAME_LEN];
+			if(!UserListFromPath(browser.dir, list, sizeof(list)))
+			{
+				sprintf(filepath, "%s", onlinePLS);
+				strcpy(browser.dir, filepath);
+			}
 			hide_onlinemediafolder = true;
 			
 		//	if(menuPrevious == MENU_BROWSE_ONLINEMEDIA)
@@ -649,9 +705,9 @@ void MenuBrowse(int menu)
 		}
 
 		thumbImg = new GuiImage;
-		thumbImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
+		thumbImg->Watch("panel cover"); // the flashes seen on the Wii (21/11)
 		thumbImg->SetVisible(false);
-		thumbImg->SetPosition(-34, 91);
+		ArtworkPanelPlace(-34, listTop + 1); // under the path line (menu_artwork.cpp)
 		mainWindow->Append(thumbImg);
 		
 		// PLX desc/year
@@ -659,7 +715,7 @@ void MenuBrowse(int menu)
 		fileYear->SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
 		fileYear->SetPosition(-26, -107);
 		
-		fileInfo = new GuiText(NULL, 14, (GXColor){255, 255, 255, 255});
+		fileInfo = new GuiText(NULL, 14, look.text);
 		fileInfo->SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
 		fileInfo->SetPosition(CONF_GetAspectRatio() == CONF_ASPECT_16_9 ? 608 : 396, -92);
 		fileInfo->SetWrap(true, 230);
@@ -667,9 +723,9 @@ void MenuBrowse(int menu)
 		mainWindow->Append(fileYear);
 	} else if ((menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_MUSIC) && WiiSettings.artwork) {
 		thumbImg = new GuiImage;
-		thumbImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
+		thumbImg->Watch("panel cover"); // the flashes seen on the Wii (21/11)
 		thumbImg->SetVisible(false);
-		thumbImg->SetPosition(-34, 91);
+		ArtworkPanelPlace(-34, listTop + 1); // under the path line (menu_artwork.cpp)
 		mainWindow->Append(thumbImg);
 		
 		fileYear = new GuiText(NULL, 16, (GXColor){200, 200, 200, 255});
@@ -677,7 +733,7 @@ void MenuBrowse(int menu)
 	//	fileYear->SetVisible(false);
 		fileYear->SetPosition(-26, -107);
 		// description
-		fileInfo = new GuiText(NULL, 14, (GXColor){255, 255, 255, 255});
+		fileInfo = new GuiText(NULL, 14, look.text);
 		fileInfo->SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
 	//	fileInfo->SetVisible(false);
 		fileInfo->SetPosition(CONF_GetAspectRatio() == CONF_ASPECT_16_9 ? 608 : 396, -92);
@@ -686,7 +742,9 @@ void MenuBrowse(int menu)
 		mainWindow->Append(fileYear);
 	}
 
-	if(VideoImgVisible() && menu != MENU_BROWSE_MUSIC) // a video is loaded
+	strips.SetList(fileBrowser);
+
+	if(strips.Initial() == STRIP_VIDEO) // a video is loaded
 	{
 		if(!nowPlaying->IsVisible())
 		{
@@ -701,8 +759,7 @@ void MenuBrowse(int menu)
 		// the strip of the paused video (fix287)
 		snprintf(vstripTitleText, sizeof(vstripTitleText), "%s", loadedFileDisplay);
 		vstripTitle.SetText(vstripTitleText);
-		mainWindow->Append(&resumeBar);
-		videoStripShown = true;
+		mainWindow->Append(&resumeBar); // the strip it begins with (BrowseStrips)
 	}
 	ResumeGui();
 
@@ -731,26 +788,38 @@ void MenuBrowse(int menu)
 			mainWindow->Append(disabled);
 			mainWindow->SetState(STATE_DISABLED);
 			ShowAction("Loading...");
+			SetLoadingCancelable(3); // B: stop waiting, show the sources (fix299)
 			u64 start = gettime();
 			usleep(THREAD_SLEEP);
 
-			while(diff_sec(start, gettime()) < 8 && !guiShutdown)
+			while(diff_sec(start, gettime()) < 8 && !guiShutdown && !LoadingCancelled())
 			{
 				if(ChangeInterface(browser.dir, false))
 					break;
 				usleep(THREAD_SLEEP);
 			}
+			SetLoadingCancelable(0);
+			if(LoadingCancelled())
+				browser.dir[0] = 0; // the list of sources
 		}
 	}
 
-	if(IsWebAddress(browser.dir))
+	bool webStart = IsWebAddress(browser.dir);
+	if(webStart)
 	{
 		mainWindow->Append(disabled);
 		mainWindow->SetState(STATE_DISABLED);
 		ShowAction("Loading...");
+		SetLoadingCancelable(1); // B stops the web requests (fix299, as fix207)
 	}
 
 	BrowserChangeFolder(false);
+
+	if(webStart)
+	{
+		SetLoadingCancelable(0);
+		http_cancel = false; // set by B, if pressed: the next requests must work
+	}
 
 	if(mainWindow->Find(disabled))
 	{
@@ -765,14 +834,51 @@ void MenuBrowse(int menu)
 		fileBrowser->TriggerUpdate();
 	}
 
+	// Non-stop music (menu_nonstop.cpp): the favourite radios opened for its
+	// radio, which starts here, selected, as if chosen in the list
+	bool nonStopHere = false;
+	char nonStopUrl[512], nonStopName[128];
+	if(menu == MENU_BROWSE_ONLINEMEDIA && NonStopTakeStart(nonStopUrl, sizeof(nonStopUrl), nonStopName, sizeof(nonStopName)))
+	{
+		char full[MAXPATHLEN];
+		int n = 0;
+		BrowserLock();
+		for(BROWSERENTRY *e = browser.first; e; e = e->next, n++)
+		{
+			if(e->type != TYPE_FILE || !e->file)
+				continue;
+			GetFullPath(e, full);
+			if(strcmp(full, nonStopUrl) == 0 || strcmp(e->file, nonStopUrl) == 0)
+			{
+				browser.selIndex = e;
+				nonStopHere = true;
+				break;
+			}
+		}
+		BrowserUnlock();
+		if(!nonStopHere)
+			printf("non-stop: %d entries in %s\n", n, browser.dir);
+		fileBrowser->TriggerUpdate();
+		printf("non-stop: %s %s in the list\n", nonStopName, nonStopHere ? "selected" : "not found");
+	}
+
 	SuspendGui();
 	mainWindow->Append(fileBrowser);
 	mainWindow->Append(&upOneLevelBtn);
-	if(showSort)
+	if(showPath)
+	{
+		mainWindow->Append(&pathBg);
+		pl.AppendTo(mainWindow, showSort);
+	}
+	else if(showSort)
 		mainWindow->Append(&sortBtn);
 	ResumeGui();
 
-	if(menu == MENU_BROWSE_MUSIC || menu == MENU_BROWSE_ONLINEMEDIA)
+	// the music strip is made ready in every area with a list: Music has it
+	// always, Online Media and Videos while music plays (PlayerStripFor), and a
+	// song may start later (before fix363 Videos skipped this and a song
+	// started there showed the bar as the last area had left it)
+	if(menu == MENU_BROWSE_MUSIC || menu == MENU_BROWSE_ONLINEMEDIA || menu == MENU_BROWSE_VIDEOS)
 	{
 		SuspendGui();
 		audiobar->SetState(STATE_DEFAULT);
@@ -780,27 +886,16 @@ void MenuBrowse(int menu)
 
 		if(menu == MENU_BROWSE_MUSIC) // add playlist functionality
 		{
-			audiobarModeBtn->SetVisible(true);
-			audiobarBackwardBtn->SetVisible(true);
-			audiobarForwardBtn->SetVisible(true);
-			audiobarModeBtn->SetState(STATE_DEFAULT);
-			audiobarBackwardBtn->SetState(STATE_DEFAULT);
-			audiobarForwardBtn->SetState(STATE_DEFAULT);
+			AudiobarPlaylistButtons(true);
 			mainWindow->Append(&playlistAddBtn);
 			mainWindow->Append(&playlistResetBtn);
-			UpdateAudiobarModeBtn();
 			mainWindow->Append(audiobar);
 		}
-		else // hide playlist functionality for online media area
+		else // Online Media, Videos: the playlist buttons only with a song of the playlist (fix364)
 		{
-			audiobarModeBtn->SetVisible(false);
-			audiobarBackwardBtn->SetVisible(false);
-			audiobarForwardBtn->SetVisible(false);
-			audiobarModeBtn->SetState(STATE_DISABLED);
-			audiobarBackwardBtn->SetState(STATE_DISABLED);
-			audiobarForwardBtn->SetState(STATE_DISABLED);
+			AudiobarPlaylistButtons(PlayerPlaylistPlaying());
 
-			if(Player_IsAudioOnly())
+			if(strips.Initial() == STRIP_MUSIC) // the strip it begins with (BrowseStrips)
 				mainWindow->Append(audiobar);
 		}
 		SetAudiobarWide(false); // the strip, with the buttons shown packed on the right
@@ -815,17 +910,111 @@ void MenuBrowse(int menu)
 		ResumeGui();
 	}
 
+	if(nonStopHere && StartStation(nonStopUrl, nonStopName, true))
+		ChangeMenu(MENU_PLAYER); // the big player, as a radio chosen here (fix447)
+
 	while(menuCurrent == menu && !guiShutdown)
 	{
 		CheckFontLevel(); // names or titles in Japanese/Chinese/Korean: load the font for them
 		UpdateNotice(); // takes the notice of "+" held down when its time is over
 		usleep(THREAD_SLEEP);
 
+		// DLNA Folder Memory (fix322): the folder shown is read again in the
+		// background; when it came back different, the list is made again
+		// from memory, the same entry selected
+		if(WiiSettings.dlnaFolderMemory && strncmp(browser.dir, "dlna:", 5) == 0)
+		{
+			DLNAKeepFresh(browser.dir);
+			int changes = DLNAListChanges();
+			if(changes != dlnaChangesSeen && fileBrowser->GetState() != STATE_DISABLED &&
+				!(userInput[0].wpad->btns_h & WPAD_BUTTON_A))
+			{
+				dlnaChangesSeen = changes;
+				char keep[MAXPATHLEN] = "";
+				if(browser.selIndex && browser.selIndex->file)
+					snprintf(keep, sizeof(keep), "%s", browser.selIndex->file);
+				printf("browser: %s changed on the server, listed again\n", browser.dir);
+				snprintf(browser.lastdir, sizeof(browser.lastdir), "%s", keep);
+				BrowserChangeFolder(false);
+				fileBrowser->TriggerUpdate();
+			}
+		}
+		else
+			dlnaChangesSeen = DLNAListChanges();
+
+		if(showPath)
+		{
+			// the line with the path follows the list (fix321)
+			if(strcmp(pathShownFor, browser.dir) != 0)
+			{
+				snprintf(pathShownFor, sizeof(pathShownFor), "%s", browser.dir);
+				if(menu == MENU_BROWSE_ONLINEMEDIA)
+					BrowserPathLabelOnline(pathText, sizeof(pathText)); // "Online Media > Radio > ..."
+				else
+					BrowserPathLabel(pathText, sizeof(pathText));
+				bool inSource = browser.dir[0] != 0;
+				pl.SetPath(inSource ? pathText : gettext(menu == MENU_BROWSE_ONLINEMEDIA ? "Online Media" : "Sources"), inSource);
+				// the drafts (tema-Sorgenti): no Sort on the list of the sources
+				// (taken out of the window: SetVisible(true) on the window would show it again)
+				if(showSort && inSource != mainWindow->Find(&sortBtn))
+				{
+					SuspendGui();
+					if(inSource)
+						mainWindow->Append(&sortBtn);
+					else
+						mainWindow->Remove(&sortBtn);
+					ResumeGui();
+				}
+			}
+
+			// the page of the list (new look): "2/5", only text that changed
+			{
+				char p[16] = "";
+				int rows = fileBrowserRows > 0 ? fileBrowserRows : 1;
+				int n = browser.numEntries;
+				if(n > rows)
+				{
+					int pages = (n + rows - 1) / rows;
+					int cur = (browser.pageIndex + rows - 1) / rows + 1;
+					if(cur > pages) cur = pages;
+					snprintf(p, sizeof(p), "%d/%d", cur, pages);
+				}
+				pl.SetPage(p);
+			}
+
+			// B held down: back to the sources. The press itself already went
+			// up one folder, as before
+			bool bHeld = (userInput[0].wpad->btns_h & (WPAD_BUTTON_B | WPAD_CLASSIC_BUTTON_B)) ||
+				(userInput[0].pad.btns_h & PAD_BUTTON_B);
+			bool goSources = false;
+			if(KeyHoldUpdate(&bHold, bHeld) == KEY_LONG)
+				goSources = browser.dir[0] != 0;
+			if(sourcesBtn.GetState() == STATE_CLICKED)
+			{
+				sourcesBtn.ResetState();
+				goSources = browser.dir[0] != 0;
+			}
+			if(goSources)
+			{
+				fileBrowser->SetState(STATE_DISABLED);
+				BrowserBackToSources(menu); // filebrowser.cpp
+				fileBrowser->ResetState();
+				fileBrowser->TriggerUpdate();
+			}
+		}
+
 		// a video was stopped by MPlayer (e.g. too heavy) - tell the user why.
 		// Also in Online Media (fix217: a channel stopped as too heavy, or
-		// whose stream was lost, closed without a word); 8 = channel lost
-		if((wii_error == 1 || wii_error == 2 || wii_error == 8) &&
-			(menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_ONLINEMEDIA) && !isLoadingFile)
+		// whose stream was lost, closed without a word). Which errors: the
+		// catalogue (main/errors.cpp, docs/ERRORS.md)
+		if(WiiErrorStoppedPlayback(wii_error) &&
+			(menu == MENU_BROWSE_VIDEOS || menu == MENU_BROWSE_ONLINEMEDIA) && !PlayerIsOpening())
+			ShowVideoError();
+		// the network failed while something played (a radio that stopped
+		// answering for 30 s, a song or video whose server was gone): say so
+		// in every list, the music one too (docs/NETWORK.md). Before, a radio
+		// closed without a word
+		else if(wii_error == WII_ERROR_NET && !PlayerIsOpening() && !wiiIsPlaying())
 			ShowVideoError();
 
 		ForgetFinishedVideo();
@@ -833,13 +1022,29 @@ void MenuBrowse(int menu)
 		if(menu == MENU_BROWSE_ONLINEMEDIA)
 			OnlineMediaVolumeKeys();
 
+		// the page pill: go to a letter
+		if(pageBtn.GetState() == STATE_CLICKED)
+		{
+			pageBtn.ResetState();
+			int letter = LetterJumpAsk(fileBrowserRows > 0 ? fileBrowserRows : pagesize);
+			// the rows may have taken the A of the window as a click (the
+			// row under the pointer opened, bench): forget it, as Sort does.
+			// The new selection is set with the GUI stopped: the list puts
+			// back the one of its highlighted row otherwise (bench)
+			SuspendGui();
+			fileBrowser->ResetState();
+			LetterJumpApply(letter, fileBrowserRows > 0 ? fileBrowserRows : pagesize);
+			fileBrowser->TriggerUpdate();
+			ResumeGui();
+		}
+
 		// the order of the folder: the Sort menu (fix203)
 		if(sortBtn.GetState() == STATE_CLICKED)
 		{
 			sortBtn.ResetState();
 			bool changed = SortMenu(menu, &sortBtn);
 			SuspendGui(); // the list is reordered: the GUI must not draw it meanwhile
-			UpdateSortButton(menu, &sortImg, &sortImgOver, &sortTip, &sortAsc, &sortAscOver, &sortDesc, &sortDescOver);
+			pl.SortChanged();
 			if(changed)
 			{
 				ResortBrowser();
@@ -859,22 +1064,16 @@ void MenuBrowse(int menu)
 		    (WiiSettings.musicSortMode == SORT_NAME && WiiSettings.songNames == SONG_NAMES_TITLE)))
 		{
 			SuspendGui(); // the list is reordered: the GUI must not draw it meanwhile
-			ResortBrowserKeepCursor(pagesize);
+			ResortBrowserKeepCursor(fileBrowser->GetRows());
 			fileBrowser->TriggerUpdate();
 			ResumeGui();
 		}
 
 		// Home while music plays: stop it (pressing Home again exits)
-		if(stopAudioRequested)
+		if(PlayerRequestTake(PLAYER_REQ_STOP_AUDIO))
 		{
-			stopAudioRequested = false;
-			if(Player_IsPlaying() && Player_IsAudioOnly())
+			if(PlayerStopAudio("Home")) // player_state.cpp
 			{
-				browserMusic.selIndex = NULL; // no next song
-				Player_Stop();
-				Player_WaitStopped();
-				loadedFile[0] = 0;
-				loadedFileDisplay[0] = 0;
 				SuspendGui();
 				SetNowPlayingLine(1, NULL);
 				SetNowPlayingLine(2, NULL);
@@ -890,38 +1089,26 @@ void MenuBrowse(int menu)
 						i->icon = ICON_NONE;
 				}
 				BrowserUnlock();
-				// Online Media: the player bar goes away and the list gets its space
-				// back (in the Music area the bar stays: it holds the playlist)
-				if(menu == MENU_BROWSE_ONLINEMEDIA && pagesize == 8)
-				{
-					pagesize = 11;
-					fileBrowser->ChangeSize(pagesize);
-					mainWindow->Remove(audiobar);
-				}
+				// Online Media, Videos: the player bar goes away and the list gets
+				// its space back (in the Music area the bar stays: it holds the playlist)
+				if(menu != MENU_BROWSE_MUSIC && strips.Shown() == STRIP_MUSIC)
+					strips.Show(STRIP_NONE, true);
 				ResumeGui();
 				fileBrowser->TriggerUpdate();
 			}
 		}
 
 		// close the paused video: X on the Resume bar or Home
-		if(closeVideoBtn.GetState() == STATE_CLICKED || closeVideoRequested)
+		bool closeClicked = (closeVideoBtn.GetState() == STATE_CLICKED);
+		if(closeClicked || PlayerRequestTake(PLAYER_REQ_CLOSE_VIDEO))
 		{
 			closeVideoBtn.ResetState();
-			closeVideoRequested = false;
 
-			if(VideoImgVisible()) // also from the Music area (the video stays loaded there)
+			// also from the Music area (the video stays loaded there)
+			if(VideoImgVisible())
 			{
-				CloseLoadedVideo();
-
-				SuspendGui();
-				mainWindow->Remove(&resumeBar);
-				if(videoStripShown)
-				{
-					videoStripShown = false;
-					pagesize = 11;
-					fileBrowser->ChangeSize(pagesize);
-				}
-				ResumeGui();
+				CloseLoadedVideo(closeClicked ? "X on its strip" : "Home");
+				strips.DropVideoIfGone(false);
 				fileBrowser->TriggerUpdate();
 			}
 		}
@@ -937,16 +1124,19 @@ void MenuBrowse(int menu)
 		{
 			devicesChanged = false;
 
-			// video is no longer loaded - remove back button
-			if(videoStripShown && !VideoImgVisible())
+			if(appDeviceGoneTell) // docs/DEVICES.md: told once
 			{
-				videoStripShown = false;
-				pagesize = 11;
-				SuspendGui();
-				fileBrowser->ChangeSize(pagesize);
-				mainWindow->Remove(&resumeBar);
-				ResumeGui();
+				appDeviceGoneTell = false;
+				MessageShow(MSG_APP_DEVICE_GONE);
 			}
+			if(usbNotAnswering) // fix305: told once per drive
+			{
+				usbNotAnswering = false;
+				MessageShow(MSG_USB_NOT_ANSWERING);
+			}
+
+			// video is no longer loaded - remove its strip
+			strips.DropVideoIfGone(false);
 
 			if(!ChangeInterface(browser.dir, SILENT))
 			{
@@ -990,11 +1180,28 @@ void MenuBrowse(int menu)
 
 		// update file browser based on arrow buttons
 		// request guiShutdown if A button pressed on a file
-		for(int i=0; i<pagesize; i++)
+		for(int i=0; i<fileBrowser->GetRows(); i++) // fewer with a bigger Row Size (fix322)
 		{
 			if(fileBrowser->fileList[i]->GetState() == STATE_CLICKED)
 			{
 				fileBrowser->fileList[i]->ResetState();
+
+				// the row pressed is the one to open: the selection may already
+				// have moved to the row the pointer went to next (fix308)
+				BrowserLock();
+				BROWSERENTRY *clicked = PositionToEntry(&browser, browser.pageIndex + i);
+				if(clicked)
+					browser.selIndex = clicked;
+				BrowserUnlock();
+
+				// a station or a list of My Lists: A held opens its
+				// options, a press opens it (menu_userlists.cpp)
+				if(UserListsHoldA(fileBrowser->fileList[i]->GetTop() - 24, fileBrowser->GetRows()))
+				{
+					fileBrowser->ResetState();
+					fileBrowser->TriggerUpdate(); // the row chosen by the options, not the first
+					continue;
+				}
 
 				// check corresponding browser entry
 				if(!browser.selIndex || !browser.selIndex->file || browser.selIndex->type == TYPE_FOLDER)
@@ -1070,13 +1277,13 @@ void MenuBrowse(int menu)
 					CancelAction();
 					mainWindow->Remove(disabled);
 					mainWindow->SetState(STATE_DEFAULT);
-					ErrorPrompt("Error loading YouTube file!");
+					MessageShow(MSG_YOUTUBE_LOAD);
 					continue;
 				}*/
 
 				// identified as a playlist, or file is an unrecognized audio or video extension or allowed protocol
 				// parse as a playlist
-				if(!IsAllowedExt(ext) && 
+				if(!IsAllowedExt(ext) && !browser.selIndex->media &&
 					(browser.selIndex->type == TYPE_PLAYLIST ||
 					IsPlaylistExt(ext) || 
 					!IsAllowedProtocol(browser.selIndex->file) || 
@@ -1122,8 +1329,12 @@ void MenuBrowse(int menu)
 						// (it waits for the parse thread) without it
 						BrowserLock();
 						GetExt(browser.first->next->file, ext2);
-						// let's load this one file
-						if(numItems == 2 && IsPlaylistExt(ext) && !IsPlaylistExt(ext2))
+						// a list opens as a list, also with one radio in it
+						// (user 24/11: "never start a radio before the list
+						// opens"); only a web address of a list (a station of
+						// Online Media, the globe) still plays at once:
+						// its one file...
+						if(web && numItems == 2 && IsPlaylistExt(ext) && !IsPlaylistExt(ext2))
 						{
 							singleFile = true;
 							snprintf(loadedFile, sizeof(loadedFile), "%s", browser.first->next->file);
@@ -1132,7 +1343,7 @@ void MenuBrowse(int menu)
 						// one station on several servers (fix262): it plays at
 						// once from the first server, the others are kept in
 						// case it does not answer
-						else if(IsPlaylistExt(ext) && PlaylistIsOneStation())
+						else if(web && IsPlaylistExt(ext) && PlaylistIsOneStation())
 						{
 							singleFile = true;
 							ClearStationServers();
@@ -1174,7 +1385,7 @@ void MenuBrowse(int menu)
 						if(browser.selIndex->type == TYPE_SEARCH)
 						{
 							strcpy(browser.selIndex->file, origname); // restore original URL
-							InfoPrompt("No Results Found", "Your search did not match any media files.");
+							MessageShow(MSG_SEARCH_NONE);
 						}
 						fileBrowser->ResetState();
 						continue;
@@ -1216,6 +1427,22 @@ void MenuBrowse(int menu)
 					GetFullPath(browser.selIndex, loadedFile);
 					GetDisplay(browser.selIndex, loadedFileDisplay, 128);
 
+					// a server of one station on several servers, chosen in
+					// its list (fix262): the others are kept in case it does
+					// not answer
+					{
+						char dext[7];
+						GetExt(browser.dir, dext);
+						if(IsPlaylistExt(dext) && PlaylistIsOneStation() && IsWebAddress(loadedFile))
+						{
+							BrowserLock();
+							StationServersFrom(browser.selIndex);
+							BrowserUnlock();
+							if(PlaylistStationTitle()[0])
+								snprintf(loadedFileDisplay, sizeof(loadedFileDisplay), "%s", PlaylistStationTitle());
+						}
+					}
+
 					// a song started from the Music list joins the playlist,
 					// like with +: the player shows it, and songs added
 					// afterwards play after it
@@ -1228,7 +1455,7 @@ void MenuBrowse(int menu)
 					}
 				}
 
-				browserMusic.selIndex = MusicPlaylistFindIndex(loadedFile);
+				MusicPlaylistFollow(loadedFile, "opened from the list");
 
 				if(!mainWindow->Find(disabled))
 					mainWindow->Append(disabled);
@@ -1270,45 +1497,28 @@ void MenuBrowse(int menu)
 					selectLoadedFile = true;
 					FindFile();
 
-					// a song from the Music area: the player screen opens
-					if(menu == MENU_BROWSE_MUSIC)
+					// a song from the Music area: the player screen opens.
+					// A radio too, from any area (user 25/11, choice 1: so
+					// one knows the big player is there; B goes back to the
+					// list with the strip, the player's arrows change station)
+					if(menu == MENU_BROWSE_MUSIC || IsWebAddress(loadedFile))
 					{
+						printf("browser: %s started: the player opens\n", menu == MENU_BROWSE_MUSIC ? "a song" : "a radio");
 						ChangeMenu(MENU_PLAYER);
 						break;
 					}
 
-					// re-adjust for audio bar, if necessary
-					if(pagesize != 8)
-					{
-						pagesize = 8;
-						SuspendGui();
-						fileBrowser->ChangeSize(pagesize);
-						// the strip of the closed video: it stayed behind the music player
-						mainWindow->Remove(&resumeBar);
-						videoStripShown = false;
-						mainWindow->Append(audiobar);
-						
-				// Trigger a refresh to avoid audiobar clipping some files.
-				//ChangeMenuNoHistory(MENU_BROWSE_ONLINEMEDIA);
-				//selectLoadedFile = true;
-				//FindFile();
-				//UpdateBrowser();
-						
-						ResumeGui();
+					// the music strip in place of what is at the bottom. Decided
+					// by what is shown, not by the list's size: since the line
+					// with the path both strips leave 8 rows, so a radio started
+					// after a TV channel kept the channel's strip, which could
+					// not be closed, and no music strip (user, 17/11)
+					// (the strip of a closed video goes: it stayed behind the music player)
+					if(strips.Show(STRIP_MUSIC, false))
 						break;
-					}
 				}
-				else if(videoStripShown && !VideoImgVisible()) // video is no longer loaded
-				{
-					// remove the strip of the paused video
-					videoStripShown = false;
-					pagesize = 11;
-					SuspendGui();
-					fileBrowser->ChangeSize(pagesize);
-					mainWindow->Remove(&resumeBar);
-					ResumeGui();
+				else if(strips.DropVideoIfGone(false)) // video is no longer loaded
 					break;
-				}
 			}
 
 			if((menu == MENU_BROWSE_ONLINEMEDIA && browser.selIndex != currentIndex)
@@ -1336,25 +1546,42 @@ void MenuBrowse(int menu)
 		
 
 		// the time and the line of the paused video's strip, once a second
-		if(videoStripShown && (!vstripTimeAt || diff_usec(vstripTimeAt, gettime()) > 1000000))
+		if(strips.Shown() == STRIP_VIDEO && (!vstripTimeAt || diff_usec(vstripTimeAt, gettime()) > 1000000))
 		{
 			vstripTimeAt = gettime();
-			char t[48] = "";
+			char t[48] = "", l[24] = "";
 			int len = (int)Player_GetDuration();
 			int pos = (int)Player_GetPosition();
 			if(pos < 0) pos = 0;
 			if(len > 0 && pos > len) pos = len;
 			if(len > 0 && len >= 3600)
-				snprintf(t, sizeof(t), "%d:%02d:%02d / %d:%02d:%02d", pos/3600, (pos/60)%60, pos%60, len/3600, (len/60)%60, len%60);
+			{
+				snprintf(t, sizeof(t), "%d:%02d:%02d", pos/3600, (pos/60)%60, pos%60);
+				snprintf(l, sizeof(l), "%d:%02d:%02d", len/3600, (len/60)%60, len%60);
+			}
 			else if(len > 0)
-				snprintf(t, sizeof(t), "%d:%02d / %d:%02d", pos/60, pos%60, len/60, len%60);
+			{
+				snprintf(t, sizeof(t), "%d:%02d", pos/60, pos%60);
+				snprintf(l, sizeof(l), "%d:%02d", len/60, len%60);
+			}
 			if(strcmp(t, vstripTimeShown) != 0)
 			{
 				snprintf(vstripTimeShown, sizeof(vstripTimeShown), "%s", t);
 				vstripTime.SetText(vstripTimeShown[0] ? vstripTimeShown : NULL);
+				vstripLen.SetText(l[0] ? l : NULL);
+				// the line between the times as they are now: with the hours
+				// ("1:02:10") they covered its ends (user 29/11)
+				int x0 = VSTRIP_LINE_X, x1 = VSTRIP_LINE_X + VSTRIP_LINE_W;
+				if(strlen(t) > 5) { int x = vstripTextX + vstripTime.GetTextWidth() + 8; if(x > x0) x0 = x; }
+				if(strlen(l) > 5) { int x = VSTRIP_TEXT_END - vstripLen.GetTextWidth() - 8; if(x < x1) x1 = x; }
+				vstripLineBg.SetSize(x1 - x0, 6);
+				vstripLineBg.SetPosition(x0, 39);
+				vstripLineFill.SetPosition(x0, 39);
 				// a channel or a web video without a length: no line
 				vstripLineBg.SetVisible(len > 0);
-				vstripLineFill.SetTile(len > 0 ? (int)((long long)VSTRIP_LINE_TILES * pos / len) : 0);
+				int fw = len > 0 ? (int)((long long)(x1 - x0) * pos / len) : 0;
+				vstripLineFill.SetSize(fw < 6 ? 6 : fw, 6);
+				vstripLineFill.SetVisible(len > 0 && fw > 0);
 			}
 		}
 
@@ -1375,14 +1602,13 @@ void MenuBrowse(int menu)
 		if(playlistAddBtn.GetState() == STATE_CLICKED)
 		{
 			playlistAddBtn.ResetState();
-			plusDownAt = gettime();
+			KeyHoldDown(&plusHold);
 		}
 
-		if(plusDownAt && PlusHeld())
+		if(KeyHoldIsDown(&plusHold) && PlusHeld())
 		{
-			if(diff_usec(plusDownAt, gettime()) >= PLUS_HOLD_MS*1000)
+			if(KeyHoldLong(&plusHold))
 			{
-				plusDownAt = 0;
 				if(!ViewingPlaylist()) // there every song is in it already
 				{
 					int songs = 0;
@@ -1404,9 +1630,9 @@ void MenuBrowse(int menu)
 				}
 			}
 		}
-		else if(plusDownAt) // released before PLUS_HOLD_MS: one song
+		// released before PLUS_HOLD_MS: one song (after the long action: nothing)
+		else if(KeyHoldIsDown(&plusHold) && KeyHoldUp(&plusHold))
 		{
-			plusDownAt = 0;
 			BROWSERENTRY *addIndex = browser.selIndex;
 
 			if(addIndex && addIndex != browser.first)
@@ -1478,6 +1704,7 @@ void MenuBrowse(int menu)
 			continue; // updating audio bar elements is not required
 
 		UpdateAudiobarPlay(menu, &play); // menu_audiobar.cpp
+		strips.UpdatePlaylistButtons();   // outside Music: with a song of the playlist (fix364)
 
 		// X of the Classic Controller, Z of the GameCube pad: back to the music
 		// player from anywhere in the Music list (fix186, user's choice; no
@@ -1494,12 +1721,20 @@ void MenuBrowse(int menu)
 				ChangeMenu(MENU_PLAYER);
 		}
 
-		// the title of the song playing, on the bar: back to the music player
-		if(audiobarNowPlayingBtn->GetState() == STATE_CLICKED)
+		// the title of the song playing, on the bar: back to the music player.
+		// From any area, a radio or a song (the player shows a radio as a
+		// radio, menu_player.cpp; user 19/11 and 25/11). The strip says so
+		// under the pointer and with its enlarge button
 		{
-			audiobarNowPlayingBtn->ResetState();
-			if(menu == MENU_BROWSE_MUSIC && Player_IsAudioOnly())
+			// any area (user 25/11: in Videos and Online Media the strip of a
+			// song did not light up nor open the player, unlike in Music)
+			bool leads = Player_IsAudioOnly();
+			AudiobarPlayerLink(leads);
+			if(AudiobarPlayerAsked())
+			{
+				printf("browser: the strip opens the player\n");
 				ChangeMenu(MENU_PLAYER);
+			}
 		}
 
 		if(menu == MENU_BROWSE_ONLINEMEDIA)
@@ -1518,10 +1753,9 @@ done:
 		thumbThreadHalt = 1;
 		http_cancel = true; // don't wait for a cover still downloading from a slow server
 		if(ExitRequested) ExitLog("browse: stopping cover thread");
-		LWP_JoinThread(thumbthread, NULL);
+		ThreadJoin(&thumbthread);
 		if(ExitRequested) ExitLog("browse: cover thread stopped");
 		http_cancel = false;
-		thumbthread = LWP_THREAD_NULL;
 	}
 	HideNotice(); // before SuspendGui: it suspends the drawing by itself
 	SuspendGui();
@@ -1540,6 +1774,8 @@ done:
 	}
 	mainWindow->Remove(fileBrowser);
 	mainWindow->Remove(&upOneLevelBtn);
+	mainWindow->Remove(&pathBg);
+	pl.RemoveFrom(mainWindow);
 	delete fileBrowser;
 	fileBrowser = NULL;
 
@@ -1550,11 +1786,8 @@ done:
 	// memory: Program exception in GuiButton::Draw (fix222, crash video
 	// 23:03: B on a channel reopened after it had been stopped)
 	mainWindow->Remove(&sortBtn);
-	mainWindow->Remove(&resumeBar); // with its buttons (backBtn, Play, X: fix287)
-	closeVideoRequested = false;
-
-	if(menu == MENU_BROWSE_MUSIC || menu == MENU_BROWSE_ONLINEMEDIA)
-		mainWindow->Remove(audiobar);
+	strips.End(); // the strips, resumeBar with its buttons (backBtn, Play, X: fix287)
+	PlayerRequestTake(PLAYER_REQ_CLOSE_VIDEO);
 
 	if(menu == MENU_BROWSE_MUSIC) // remove playlist functionality
 	{
@@ -1625,30 +1858,12 @@ void MenuDVD()
 			UndoChangeMenu(); // go back to last menu
 			mainWindow->Remove(disabled);
 			mainWindow->SetState(STATE_DEFAULT);
-			ErrorPrompt("Unrecognized DVD format!");
+			MessageShow(MSG_DVD_FORMAT);
 		}
 	}
 	else
 	{
-		GuiText backBtnTxt("Resume", 18, (GXColor){255, 255, 255, 255});
-		backBtnTxt.SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-		backBtnTxt.SetPosition(-74, 10);
-		GuiImage backBtnImg(btnBottom);
-		GuiImage backBtnImgOver(btnBottomOver);
-		if(screenwidth > 640) {
-			backBtnImg.SetScaleX(1.112f);
-			backBtnImgOver.SetScaleX(1.112f);
-		}
-		GuiImage backBtnArrow(arrowRightSmall);
-		backBtnArrow.SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-		backBtnArrow.SetPosition(-54, 11);
-		GuiButton backBtn(screenwidth, btnBottom->GetHeight());
-		backBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-		backBtn.SetPosition(0, 0);
-		backBtn.SetLabel(&backBtnTxt);
-		backBtn.SetImage(&backBtnImg);
-		backBtn.SetImageOver(&backBtnImgOver);
-		backBtn.SetIcon(&backBtnArrow);
+		LookBackBar backBtn("Resume", true); // drawn, new look (docs/LOOK.md)
 		backBtn.SetTrigger(trigA);
 
 		SuspendGui();
@@ -1674,4 +1889,98 @@ void MenuDVD()
 		SuspendGui();
 		mainWindow->Remove(&backBtn);
 	}
+}
+
+// A station started from here, not from the list on the screen (the one
+// before / after, StationStep; the radio of Non-stop music, menu_nonstop.cpp):
+// what plays ends, the station loads as from the list; name: its name in
+// the list; nameWins: shown in place of the server's (a station of the
+// user's favourites, as LoadNewFile does for the lists of the user). Menu
+// thread. True: it plays
+bool StartStation(const char *url, const char *name, bool nameWins)
+{
+	char file[MAXPATHLEN], display[128];
+	snprintf(file, sizeof(file), "%s", url);
+	snprintf(display, sizeof(display), "%s", name && name[0] ? name : url);
+	if(Player_IsPlaying())
+	{
+		Player_Stop(); // the one playing ends
+		Player_WaitStopped();
+	}
+	snprintf(loadedFile, sizeof(loadedFile), "%s", file);
+	snprintf(loadedFileDisplay, sizeof(loadedFileDisplay), "%s", display);
+
+	if(!mainWindow->Find(disabled))
+		mainWindow->Append(disabled);
+	mainWindow->SetState(STATE_DISABLED);
+	ShowAction("Loading...");
+	ClearStationServers();
+	int res = LoadNewFile();
+	CancelAction();
+	mainWindow->Remove(disabled);
+	mainWindow->SetState(STATE_DEFAULT);
+	if(res == 2)
+	{
+		selectLoadedFile = true;
+		FindFile();
+		if(nameWins && name && name[0])
+			NowPlayingRenamed(file, name); // its name, not the server's
+	}
+	return res == 2;
+}
+
+// A radio of a list playing: the station before (-1) or after (1) in that
+// list, as the arrows of the TV channels (user 25/11: the player promised
+// "previous / next station" and >> started the album played before).
+// False: not a radio of the list on the screen (a song, a radio of the
+// playlist): the caller does what it did. True: done, or nothing after it
+bool StationStep(int dir)
+{
+	if(!IsWebAddress(loadedFile) || !Player_IsAudioOnly() || Player_GetDuration() > 0)
+		return false;
+	if(MusicPlaylistFindIndex(loadedFile))
+		return false; // in the playlist: the playlist's order
+	char path[MAXPATHLEN];
+	BrowserLock();
+	BROWSERENTRY *cur = NULL;
+	// the one chosen in the list first: the same address can be there twice
+	// (a list of the user with copies: from the copy, not from the first one)
+	if(browser.selIndex && browser.selIndex->type == TYPE_FILE && browser.selIndex->file)
+	{
+		GetFullPath(browser.selIndex, path);
+		if(strcmp(path, loadedFile) == 0)
+			cur = browser.selIndex;
+	}
+	for(BROWSERENTRY *e = browser.first; e && !cur; e = e->next)
+	{
+		if(e->type != TYPE_FILE || !e->file)
+			continue;
+		GetFullPath(e, path);
+		if(strcmp(path, loadedFile) == 0) { cur = e; break; }
+	}
+	// a station on several servers plays one of them: the one chosen
+	if(!cur && browser.selIndex && browser.selIndex->type == TYPE_FILE &&
+		browser.selIndex->file && IsWebAddress(browser.selIndex->file))
+		cur = browser.selIndex;
+	BROWSERENTRY *next = NULL;
+	if(cur)
+		for(BROWSERENTRY *e = dir > 0 ? cur->next : cur->prior; e; e = dir > 0 ? e->next : e->prior)
+			if(e->type == TYPE_FILE && e->file && IsWebAddress(e->file)) { next = e; break; }
+	if(!next)
+	{
+		BrowserUnlock();
+		printf("radio: no station %s this one in the list\n", dir > 0 ? "after" : "before");
+		return cur != NULL; // the first / last one: nothing (not the album)
+	}
+	browser.selIndex = next; // highlighted when we go back to the list
+	GetFullPath(next, loadedFile);
+	GetDisplay(next, loadedFileDisplay, 128);
+	BrowserUnlock();
+	printf("radio: the station %s: %s\n", dir > 0 ? "after" : "before", loadedFileDisplay);
+
+	char file[MAXPATHLEN], display[128];
+	snprintf(file, sizeof(file), "%s", loadedFile);
+	snprintf(display, sizeof(display), "%s", loadedFileDisplay);
+	StartStation(file, display, false); // LoadNewFile knows if the list is the user's
+	return true;
 }

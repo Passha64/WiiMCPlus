@@ -1,0 +1,83 @@
+descrizione Preferiti della radio (24/11, bozze r1-r6): dalla radio di una lista (stella già piena: è in una lista) la stella apre "Salva in una lista"; A su Preferiti la mette (Favourites.m3u) e il pannello resta aperto; A tenuto su Radio Uno apre Opzioni; Sposta giù la mette sotto Radio Due e il pannello resta; Togli dalla lista la toglie; Mie liste ha Preferiti in cima con la stella
+durata 240
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/preferiti-lista.m3u lists/Prova logo.m3u
+aspetta 20000
+punta-area online
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 4000
+foto mie-liste-prima
+punta-riga 2
+aspetta 500
+premi A
+aspetta 5000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+aspetta 4000
+punta 200 420
+aspetta 500
+premi A
+aspetta 3000
+puntatore-via
+aspetta 1500
+foto riproduttore
+punta 586 94
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+aspetta 500
+foto salva-in-una-lista
+premi A
+aspetta 1500
+foto preferiti-messa
+premi B
+aspetta 1500
+foto stella
+leggi-salvato lists/Favourites.m3u Radio Uno
+premi B
+aspetta 4000
+foto lista
+punta-riga 1
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+aspetta 500
+foto opzioni
+# righe: Salva in una lista..., Rinomina, Togli, Sposta su, Sposta giu'
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi A
+aspetta 2000
+foto spostata-giu
+premi SU
+aspetta 300
+premi SU
+aspetta 300
+premi A
+aspetta 2500
+foto tolta
+premi B
+aspetta 4000
+foto mie-liste-dopo
+fine
+atteso userlists: Favourites saved (1 entries)
+atteso lists: options of
+atteso userlists: Prova logo saved (3 entries)
+atteso userlists: Prova logo saved (2 entries)
+vietato FAILED

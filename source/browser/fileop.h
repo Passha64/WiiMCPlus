@@ -17,6 +17,7 @@
 #include <ogcsys.h>
 #include <unistd.h>
 #include "filebrowser.h"
+#include "utils/safesave.h" // SafeFrom
 
 
 #define MAX_DEVICES 10
@@ -40,15 +41,25 @@ bool IsOnlineMediaPath(char *path);
 void CleanupPath(char * path);
 char *GetPartitionLabel(char *path);
 void GetFullPath(BROWSERENTRY *entry, char *path);
-void FindAppPath();
+void SetStartPath(const char *argv0); // where the loader started WiiMC+ from (docs/DEVICES.md)
+void FindAppPathSD();                 // the SD card, right after the IOS
+void FindAppPath();                   // then the USB drive if needed
+extern volatile bool appDeviceGone;     // WiiMC+'s folder is on a device taken out
+extern volatile bool appDeviceGoneTell; // the menu says so once
 void UnmountAllDevices();
 bool CheckMount(int device, int devnum);
 bool ChangeInterface(int device, int devnum, bool silent);
 bool ChangeInterface(char * filepath, bool silent);
+// for the start-up diary: why a file on SD/USB could not be read or saved
+void NoteLocalFile(const char *what, char *filepath);
+// the USB drive at work (path on usb...): begin and end of a read or save
+void DeviceUSBUse(const char *path, bool begin);
+bool DeviceUSBBusy();
 void CreateLoadPath(char * origpath);
 bool Remount(int device, int silent); // mount a device again, after a removal
 extern DEVICE_STRUCT part[2][MAX_DEVICES];
 extern bool devicesChanged;
+extern volatile bool usbNotAnswering; // fix305: a USB drive is there but cannot be read (devices.cpp)
 extern bool isInserted[];
 extern u64 dvdLastUsed;
 
@@ -89,6 +100,8 @@ int ParseDirectory(bool waitParse = false);
 int ParseJPEG();
 size_t LoadFile (char * buffer, size_t buffersize, char *filepath, bool silent);
 size_t SaveFile (char * buffer, char *filepath, size_t datasize, bool silent);
+// settings.xml, restore_points: the best copy after a power cut (docs/SAFE-SAVING.md)
+size_t LoadSavedFile(char *buffer, size_t buffersize, char *filepath, SafeFrom *from);
 extern int findLoadedFile;
 extern bool selectLoadedFile;
 extern bool foundArt;

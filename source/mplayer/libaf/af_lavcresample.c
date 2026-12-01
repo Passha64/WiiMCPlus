@@ -152,10 +152,20 @@ static af_data_t* play(struct af_instance_s* af, af_data_t* data)
   }
 
   if(s->in_alloc < in_len + s->index){
-      s->in_alloc= in_len + s->index;
+      // fix296: the Wii can run out of memory here (a 720p H.264 video
+      // fills it); the result of realloc() was used unchecked and the
+      // console crashed writing near address 0. Now the old buffers are
+      // kept, MPlayer is told (wii_nomem) and stops with a message
+      extern int wii_nomem;
       for(i=0; i<chans; i++){
-          s->in[i]= realloc(s->in[i], s->in_alloc*sizeof(int16_t));
+          int16_t *p = realloc(s->in[i], (in_len + s->index)*sizeof(int16_t));
+          if(!p){
+              wii_nomem = 1;
+              return NULL;
+          }
+          s->in[i] = p;
       }
+      s->in_alloc= in_len + s->index;
   }
 
   if(chans==1){

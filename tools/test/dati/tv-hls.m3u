@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1,Canale HLS di prova
+http://@HOST@:8080/extra/hls/index.m3u8

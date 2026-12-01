@@ -1,0 +1,69 @@
+descrizione Tema "WiiMC Classic" con le varianti (utente 26/11, scelta 3): nella lista dei temi "WiiMC Classic", "WiiMC Classic Blue"... ognuna coi suoi quadratini; A mette la variante (sfondo e colori suoi, icone del tema)
+durata 120
+file-sd themes/classic themes/classic
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 1
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+# il puntatore via prima di aprire la lista: il cursore parte dal tema in uso
+# (Wii nera), non dalla riga sotto il puntatore
+puntatore-via
+aspetta 300
+premi A
+aspetta 2000
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+aspetta 300
+foto lista
+premi A
+aspetta 2500
+foto blue
+premi GIU
+aspetta 700
+premi GIU
+aspetta 700
+premi GIU
+aspetta 700
+premi GIU
+aspetta 700
+premi A
+aspetta 2500
+foto red
+premi B
+aspetta 1500
+foto chiusa
+fine
+
+
+
+atteso theme: chosen in the list: classic/Red
+atteso theme: "WiiMC Classic Red" from
+atteso theme: chosen in the list: classic/Blue
+atteso theme: "WiiMC Classic Blue" from
+atteso theme: background sd1:/apps/wiimcplus/themes/classic/background-blue.jpg

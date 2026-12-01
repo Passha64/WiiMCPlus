@@ -24,9 +24,12 @@
 #include "utils/gettext.h"
 #include "utils/mem2_manager.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "fileop.h"
 #include "filebrowser.h"   // the lists, the selection, FindFile
-#include "musicplaylist.h" // MusicPlaylistGetNextShuffle
+#include "musicplaylist.h" // MusicPlaylistAdvance
+extern "C" char wii_subfonts_dir[256]; // libass/ass_font.c: the folder of the subtitle fonts (fix495)
+#include "menu/menu_nonstop.h" // NonStopQueueOver
 #include "player_internal.h"
 #include "video.h"         // VIDEO_SetBlack
 #include "settings.h"
@@ -35,6 +38,11 @@
 #include "mplayer/input/input.h"
 #include "mplayer/osdep/gx_supp.h"
 #include "playback.h"
+#include "player_state.h"
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "menu/menu_screenarea.h"
+#include "utils/safedir.h" // SafeMkdir: mkdir crashes on a device not mounted
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 // Online Media videos (TV channels, web series): the Wii is at its limit
 // with H.264 at 480p (user's report: picture and pointer jerky, sound
@@ -44,7 +52,9 @@
 // (default On), Channel Quality (stream_hls.c), Stop Channels Too Heavy
 static bool IsOnlineVideo(const char *file)
 {
-	return menuCurrent == MENU_BROWSE_ONLINEMEDIA &&
+	// the area the file came from (the player keeps it), not the menu shown
+	// now: the next video of the list is chosen while any menu may be up
+	return PlayerFileArea() == MENU_BROWSE_ONLINEMEDIA &&
 		(strncmp(file, "http:", 5) == 0 || strncmp(file, "https:", 6) == 0 ||
 		 strncmp(file, "mms:", 4) == 0);
 }
@@ -137,17 +147,15 @@ bool InitMPlayer()
 	static bool init = false;
 	if(init) return true;
 
-	if(appPath[0] == 0)
+	if(!AppFolderKnown())
 	{
-		InfoPrompt("Unable to Initialize MPlayer", "Unable to find a valid working path");
+		MessageShow(MSG_MPLAYER_NO_PATH);
 		return false;
 	}
 
 	if(chdir(appPath) != 0)
 	{
-		wchar_t msg[512];
-		swprintf(msg, 512, L"%s %s", gettext("Unable to change path to"), appPath);
-		InfoPrompt("Unable to Initialize MPlayer", msg);
+		MessageShow(MSG_MPLAYER_CHDIR, appPath);
 		return false;
 	}
 
@@ -155,13 +163,31 @@ bool InitMPlayer()
 	struct stat st;
 	char filepath[1024];
 	char monopath[1024];
-	snprintf(filepath, sizeof(filepath), "%s/subfont.ttf", appPath);
-	snprintf(monopath, sizeof(monopath), "%s/monospace.ttf", appPath);
+	AppFilePath(APPFILE_SUBFONT, filepath, sizeof(filepath));
+	AppFilePath(APPFILE_MONOFONT, monopath, sizeof(monopath));
 
 	if(stat(filepath, &st) == 0)
 		subtitleFontFound = 1;
 	if(stat(monopath, &st) == 0)
 		have_mono = 1;
+
+	// the subtitle fonts, one per language (fix495, docs/SUBTITLES.md): only
+	// the folder, the files are read by FreeType while the video plays
+	{
+		char dir[1024];
+		wii_subfonts_dir[0] = 0;
+		AppFileIn(APPFILE_FONTS, "subtitles/latin.ttf", dir, sizeof(dir));
+		if(stat(dir, &st) == 0)
+		{
+			char *e = strrchr(dir, '/');
+			if(e && (size_t)(e - dir + 1) < sizeof(wii_subfonts_dir))
+			{
+				e[1] = 0;
+				strcpy(wii_subfonts_dir, dir);
+			}
+		}
+		printf("subs: subtitle fonts %s\n", wii_subfonts_dir[0] ? wii_subfonts_dir : "not found (the menu's font)");
+	}
 	
 	// Memory font
 	if(subtitleFontFound) {
@@ -207,10 +233,10 @@ bool InitMPlayer()
 	snprintf(MPLAYER_DATADIR, sizeof(MPLAYER_DATADIR), "%s", appPath);
 	snprintf(MPLAYER_CONFDIR, sizeof(MPLAYER_CONFDIR), "%s", appPath);
 	snprintf(MPLAYER_LIBDIR, sizeof(MPLAYER_LIBDIR), "%s", appPath);
-	snprintf(MPLAYER_CSSDIR, sizeof(MPLAYER_CSSDIR), "%s/css", appPath);
+	AppFilePath(APPFILE_CSS, MPLAYER_CSSDIR, sizeof(MPLAYER_CSSDIR));
 	DIR *dir = opendir(MPLAYER_CSSDIR);
 
-	if(!dir && mkdir(MPLAYER_CSSDIR, 0777) != 0)
+	if(!dir && SafeMkdir(MPLAYER_CSSDIR, 0777) != 0)
 		snprintf(MPLAYER_CSSDIR, sizeof(MPLAYER_CSSDIR), "off");
 	else
 		closedir(dir);
@@ -229,18 +255,64 @@ bool InitMPlayer()
 	// create mplayer thread
 	mplayerstack=(u8*)(memalign(32,MPLAYER_STACKSIZE*sizeof(u8)));
 	memset(mplayerstack,0,MPLAYER_STACKSIZE*sizeof(u8));
-	LWP_CreateThread (&mthread, mplayerthread, NULL, mplayerstack, MPLAYER_STACKSIZE, 68);
+	ThreadStart(&mthread, "mplayerthread", mplayerthread, NULL, mplayerstack, MPLAYER_STACKSIZE, 68);
 
 	init = true;
 	return true;
 }
 
+
+// the subtitles a DLNA server gives with this video (fix501), else none: MPlayer
+// does not look for subtitle files beside an http address
+static void SetExtraSubtitles(const char *file)
+{
+	char url[1024], ext[8], name[256];
+	if(DLNAGetSubUrl(file, url, sizeof(url), ext, sizeof(ext)))
+	{
+		const char *b = strrchr(file, '/');
+		snprintf(name, sizeof(name), "%s", b ? b + 1 : file);
+		char *dot = strrchr(name, '.');
+		if(dot) *dot = 0;
+		snprintf(name + strlen(name), sizeof(name) - strlen(name), ".%s", ext);
+		printf("subs: from the DLNA server: %s (%s)\n", name, url);
+		wiiSetExtraSub(url, name);
+	}
+	else
+		wiiSetExtraSub(NULL, NULL);
+}
+
+// the folder being read may hold the subtitles of the file: up to 5 s for it
+static void WaitParseForSubtitles()
+{
+	u64 start = gettime();
+	while(WiiSettings.subtitleVisibility && !ParseDone())
+	{
+		if(diff_msec(start, gettime()) >= 5000)
+		{
+			printf("player: the folder is still being read after 5 s: the file starts without waiting (subtitles found later are not used)\n");
+			return;
+		}
+		usleep(100);
+	}
+}
+
+extern "C" int wii_default_fit; // gx_supp.c
+// the length the web list gave for loadedFile (fix522), 0 = none: MPlayer
+// uses it only when the file tells none (RiiTube's fragmented MP4s). Set for
+// every file that opens, once the previous one has ended (its bar would show
+// it for a moment), so it never stays from another file
+extern "C" double wii_list_length; // libmpdemux/demuxer.c
+static void ListLengthForLoadedFile()
+{
+	wii_list_length = BrowserListSeconds(loadedFile);
+	if(wii_list_length > 0)
+		printf("player: the list gives the length: %d s (used if the file tells none)\n", (int)wii_list_length);
+}
+
 void LoadMPlayerFile()
 {
-	SuspendDeviceThread();
-
-	if(!WiiSettings.subtitleVisibility)
-		SuspendParseThread();
+	// the folder reading goes on when subtitles may be looked for in it
+	PlayerHelpersPause(WiiSettings.subtitleVisibility ? HELPER_DEVICE : HELPER_ALL, "a file opens"); // player_state.cpp
 
 	settingsSet = false;
 	nowPlayingSet = false;
@@ -250,6 +322,8 @@ void LoadMPlayerFile()
 	// wait for previous file to end
 	while(controlledbygui == CONTROL_STOP)
 		usleep(100);
+
+	ListLengthForLoadedFile();
 
 	char *partitionlabel;
 	char ext[7];
@@ -321,14 +395,24 @@ void LoadMPlayerFile()
 	//if(WiiSettings.nativeLoops > 0)
 		wiiSpecialLoops(WiiSettings.nativeLoops);
 
-	// wait for directory parsing to finish (to find subtitles)	
-	while(WiiSettings.subtitleVisibility && !ParseDone())
-		usleep(100);
+	// wait for directory parsing to finish (to find subtitles), at most 5 s
+	// (docs/WAITS.md): a huge or slow folder kept the file from starting
+	WaitParseForSubtitles();
 	
 	// set new file to load
 	{
 		// a file of a DLNA server: MPlayer streams its http address
 		char dlnaurl[1024];
+		// "Narrow Videos on 4:3 TV: Fill": every new file without side bands
+		{
+			wii_default_fit = (CONF_GetAspectRatio() != CONF_ASPECT_16_9 && WiiSettings.fillNarrow43) ? 1 : 0;
+		}
+		if(WiiSettings.force576p == 2 && !WiiSettings.doubleStrike)
+		{
+			int area = PlayerFileArea();
+			Video576pApply(area == MENU_BROWSE_VIDEOS || area == MENU_DVD);
+		}
+		SetExtraSubtitles(loadedFile);
 		if(DLNAGetUrl(loadedFile, dlnaurl, sizeof(dlnaurl)))
 			wiiLoadFile(dlnaurl, NULL);
 		else
@@ -342,8 +426,7 @@ void LoadMPlayerFile()
 void ResumeMPlayerFile()
 {
 	DisableRumble();
-	SuspendDeviceThread();
-	SuspendParseThread();
+	PlayerHelpersPause(HELPER_ALL, "back to the player");
 	settingsSet = false;
 	nowPlayingSet = false;
 	controlledbygui = CONTROL_PLAYER;
@@ -419,6 +502,8 @@ volatile bool musicSkipRequested = false; // set by ">>" on the music bar
 // browser lock held. False if nothing is to be played.
 static bool PickNextFile(bool load)
 {
+	// the Music list on the screen now: highlight the next song in it (what
+	// the screen shows, not a choice of the player)
 	if(menuMode == 0 && menuCurrent == MENU_BROWSE_MUSIC)
 	{
 		// go and highlight the file
@@ -496,14 +581,21 @@ static bool PickNextFile(bool load)
 			if(WiiSettings.autoPlayNextVideo == AUTOPLAY_CONTINUOUS && browserVideos.selIndex == NULL)
 				browserVideos.selIndex = browserVideos.first;
 
+			BROWSERENTRY *chosen = NULL; // the list's row: its name (below)
 			if(WiiSettings.autoPlayNextVideo != AUTOPLAY_SHUFFLE)
+			{
 				strcpy(loadedFile, browserVideos.selIndex->file);
+				chosen = browserVideos.selIndex;
+			}
 			browserVideos.selIndex = WiiSettings.autoPlayNextVideo == AUTOPLAY_SHUFFLE ?
 						VideoPlaylistGetNextShuffle() : browserVideos.selIndex->next;
 
 			// Lower this to get the second video shuffled, instead of the third
 			if(WiiSettings.autoPlayNextVideo == AUTOPLAY_SHUFFLE)
+			{
 				strcpy(loadedFile, browserVideos.selIndex->file);
+				chosen = browserVideos.selIndex;
+			}
 
 			char *start = strrchr(loadedFile,'/');
 			char ext[7];
@@ -530,8 +622,12 @@ static bool PickNextFile(bool load)
 			//if(WiiSettings.nativeLoops > 0)
 				wiiSpecialLoops(WiiSettings.nativeLoops);
 
+			// the name of the list's row, as the next button gives it (an episode
+			// of Online Media: before, the end of its address; user 29/11)
+			if(chosen && chosen->display && chosen->display[0])
+				snprintf(loadedFileDisplay, 127, "%s", chosen->display);
 			// use part after last / for display name, if it's not already the end of the string
-			if(start != NULL && start[1] != 0)
+			else if(start != NULL && start[1] != 0)
 			{
 				start++;
 				snprintf(loadedFileDisplay, 127, "%s", start);
@@ -548,41 +644,21 @@ static bool PickNextFile(bool load)
 		// stopped the song and then did nothing)
 		bool skip = musicSkipRequested;
 		musicSkipRequested = false;
-		int order = WiiSettings.playOrder;
-		if(skip && (order == PLAY_SINGLE || order == PLAY_LOOP))
-			order = PLAY_CONTINUOUS;
+		// Shuffle and Repeat, and "Stop after this song" (musicplaylist.cpp)
+		int order = MusicPlayOrder(skip);
 
-		if(browserMusic.numEntries == 0 || (order == PLAY_SINGLE && browserMusic.selIndex != NULL))
+		// the next song by the play order (musicplaylist.cpp)
+		BROWSERENTRY *was = MusicPlaylistCurrent();
+		BROWSERENTRY *next = MusicPlaylistAdvance(order);
+		if(!next)
 		{
-			browserMusic.selIndex = NULL;
+			// the queue played to its end (a song of it ended, Repeat off):
+			// Non-stop music, if it is on (menu_nonstop.cpp, user 25/11)
+			if(was && (order == PLAY_THROUGH || order == PLAY_SHUFFLE_THROUGH))
+				NonStopQueueOver();
 			return false;
 		}
-		if(order == PLAY_THROUGH)
-		{
-			if(browserMusic.selIndex == NULL)
-				return false;
-
-			browserMusic.selIndex = browserMusic.selIndex->next;
-
-			if(browserMusic.selIndex == NULL)
-				return false;
-		}
-		else if(browserMusic.selIndex == NULL)
-		{
-			browserMusic.selIndex = browserMusic.first;
-		}
-		else if(order == PLAY_CONTINUOUS)
-		{
-			browserMusic.selIndex = browserMusic.selIndex->next;
-
-			if(browserMusic.selIndex == NULL)
-				browserMusic.selIndex = browserMusic.first;
-		}
-		else if(order == PLAY_SHUFFLE)
-		{
-			browserMusic.selIndex = MusicPlaylistGetNextShuffle();
-		}
-		snprintf(loadedFile, sizeof(loadedFile), "%s", browserMusic.selIndex->file);
+		snprintf(loadedFile, sizeof(loadedFile), "%s", next->file);
 	}
 	return true;
 }
@@ -600,14 +676,14 @@ bool StartMusicPlaylist()
 	musicSkipRequested = false;
 	if(browserMusic.numEntries > 0 && browserMusic.first)
 	{
-		if(WiiSettings.playOrder == PLAY_SHUFFLE)
+		if(WiiSettings.musicShuffle)
 		{
-			browserMusic.selIndex = NULL; // none playing: any song can be first
+			MusicPlaylistForget("starting the playlist"); // none playing: any song can be first
 			e = MusicPlaylistGetNextShuffle();
 		}
 		if(!e)
 			e = browserMusic.first;
-		browserMusic.selIndex = e;
+		MusicPlaylistSetCurrent(e, "the playlist starts");
 		snprintf(loadedFile, sizeof(loadedFile), "%s", e->file);
 		GetDisplay(e, loadedFileDisplay, sizeof(loadedFileDisplay));
 	}
@@ -617,6 +693,13 @@ bool StartMusicPlaylist()
 		return false;
 	nowPlayingSet = false;
 	return true;
+}
+
+static volatile unsigned filesLoaded = 0; // FindNextFile(true) that found one
+
+unsigned PlayerFilesLoaded()
+{
+	return filesLoaded;
 }
 
 // Called when a file ends (MPlayer thread), by ">>"/"<<" on the music bar
@@ -636,16 +719,17 @@ extern "C" bool FindNextFile(bool load)
 
 	if(load)
 	{
-		// wait for directory parsing to finish (to find subtitles)
-		// Needs testing
-		while(WiiSettings.subtitleVisibility && !ParseDone())
-			usleep(100);
+		ListLengthForLoadedFile(); // the previous file has ended here
+		filesLoaded++; // loadedFile and loadedFileDisplay are the new file's now
+		// wait for directory parsing to finish (to find subtitles), at most 5 s
+		WaitParseForSubtitles();
 		
 	    char *partitionlabel = GetPartitionLabel(loadedFile);
 		char dlnaurl[1024];
 
 		// a file of a DLNA server (next/previous/auto-play): MPlayer streams
 		// its http address, like the first one (LoadMPlayerFile)
+		SetExtraSubtitles(loadedFile);
 		if(DLNAGetUrl(loadedFile, dlnaurl, sizeof(dlnaurl)))
 			wiiLoadFile(dlnaurl, NULL);
 		else
@@ -673,9 +757,7 @@ void wiiSetVidFull()
 	else
 		wiiSetScreenNorm();
 
-	GX_SetScreenPos(WiiSettings.videoXshift, WiiSettings.videoYshift, 
-		CONF_GetAspectRatio() == CONF_ASPECT_4_3 ? WiiSettings.videoFull ? WiiSettings.videoZoomHor * 1.335
-			: WiiSettings.videoZoomHor : WiiSettings.videoZoomHor, WiiSettings.videoZoomVert);
+	ScreenAreaVideo(); // the visible area, then Screen Zoom / Position (menu_screenarea.cpp)
 }
 
 void wiiSetDf()
@@ -693,8 +775,7 @@ void wiiSetVIscale()
 void wiiSetDoubleStrike()
 {
 	if (WiiSettings.doubleStrike == 1) {
-		SetDoubleStrike();
-		WiiSettings.videoDf = 0;
+		SetDoubleStrike(); // the deflicker is kept for when 240p is off (no deflicker in 240p)
 		if(WiiSettings.viWidth == 1)
 			SetVIscale();
 		else
@@ -712,6 +793,21 @@ void wiiSet576p()
 		else
 			SetVIscaleback();
 	}
+}
+
+// "European Videos at 576p: During Videos Only" (force576p 2, user 28/11):
+// a video of the Videos area or a DVD at 576p; the menu goes back to the
+// usual picture when nothing plays (menu.cpp, GuiThread)
+void Video576pApply(bool on)
+{
+	if(on == Video576pOn())
+		return;
+	if(on) Set576p(); else Set576pOff();
+	if(WiiSettings.viWidth == 1)
+		SetVIscale();
+	else
+		SetVIscaleback();
+	printf("video: 576p %s\n", on ? "on for the video" : "off, nothing plays");
 }
 
 void wiiSetAssOff()
@@ -744,14 +840,21 @@ void wiiBoldFont()
 		wiiForceBold();
 }
 
+// the monospaced font: chosen by the subtitles now (closed captions,
+// select_subtitle in mplayer.c; user 27/11: it was the setting Monospaced)
 void wiiExtraFont()
 {
-	if (WiiSettings.monofont == 1)
-		wiiUseAltFont();
+	wiiMainFont();
 }
 
 extern "C" {
 extern float movie_aspect; // MPlayer (libmpcodecs/vd.c): forced aspect, or <= -1 for the file's own
+
+// "Show subtitles" of the settings, read by MPlayer when a file opens
+int wiiSubsShow(void)
+{
+	return WiiSettings.subtitleVisibility;
+}
 
 void SetMPlayerSettings()
 {
@@ -776,6 +879,7 @@ void SetMPlayerSettings()
 	wiiBoldFont();
 	wiiExtraFont();
 	wiiSetCacheFill(WiiSettings.cacheFill);
+	wiiSetReserves(WiiSettings.videoReserve, WiiSettings.onlineReserve, WiiSettings.radioReserve);
 	wiiSetVolNorm();
 	wiiSetOnlineCacheFill(WiiSettings.onlineCacheFill);
 
@@ -804,7 +908,9 @@ void SetMPlayerSettings()
 	//if(!subtitleFontFound)
 		//wiiSetProperty(MP_CMD_SUB_VISIBILITY, 0);
 	//else
-		wiiSetProperty(MP_CMD_SUB_VISIBILITY, WiiSettings.subtitleVisibility);
+		// always visible: "Show subtitles" decides which track starts, and a
+		// forced track starts even when it is off (select_subtitle, mplayer.c)
+		wiiSetProperty(MP_CMD_SUB_VISIBILITY, 1);
 
 	wiiSetProperty(MP_CMD_SUB_DELAY, WiiSettings.subtitleDelay);
 	
@@ -847,5 +953,5 @@ void StartCacheThread()
 {
 	// mplayer cache thread
 	memset(cachestack,0,CACHE_STACKSIZE*sizeof(u8));
-	LWP_CreateThread(&cthread, mplayercachethread, NULL, cachestack, CACHE_STACKSIZE, 70);
+	ThreadStart(&cthread, "mplayercachethread", mplayercachethread, NULL, cachestack, CACHE_STACKSIZE, 70);
 }

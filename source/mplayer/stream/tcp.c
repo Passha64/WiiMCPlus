@@ -31,6 +31,7 @@
 #include <sys/time.h>
 #include <sys/types.h>
 
+#include "../../main/errors.h" // WII_NET_* (docs/ERRORS.md)
 #include "config.h"
 
 #include "mp_msg.h"
@@ -114,6 +115,7 @@ int wii_connect_cancelled(void)
 // for every file (mplayer.c)
 static char deadHost[256];
 static int deadPort = -1;
+extern volatile int stream_net_in_cache; // stream.c: the cache thread reads (the file plays)
 #endif
 
 static int
@@ -151,7 +153,8 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 #endif
 
 #ifdef GEKKO
-	if(wii_net_error == 2 && port == deadPort && strcmp(host, deadHost) == 0)
+	if(wii_net_error == WII_NET_NO_ANSWER && port == deadPort && strcmp(host, deadHost) == 0 &&
+	   !stream_net_in_cache) // while playing the rule of netretry.cpp decides
 	{
 		mp_msg(MSGT_NETWORK, MSGL_INFO, "%s:%d did not answer just before: not tried again\n", host, port);
 		return TCP_ERROR_PORT;
@@ -209,10 +212,28 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 #else
 		hp=(struct hostent*)gethostbyname( host );
 #endif
+#ifdef GEKKO
+		// no IP: the network, not the address. The manager starts it again,
+		// this waits for it (10 s, a stop given up at once), then once more
+		// (docs/NETWORK.md)
+		{
+			extern unsigned NetHostIP(void);
+			extern _Bool NetEnsureUp(int maxSec);
+			if(hp == NULL && NetHostIP() == 0 && NetEnsureUp(10))
+				hp=(struct hostent*)gethostbyname( host );
+		}
+#endif
 		if( hp==NULL ) {
 			if(verb) mp_msg(MSGT_NETWORK,MSGL_ERR,MSGTR_MPDEMUX_NW_CantResolv, af2String(af), host);
 #ifdef GEKKO
-			wii_net_error = 1; // address not found
+			wii_net_error = WII_NET_NOT_FOUND;
+			{
+				// the Wii may have lost its own network (after standby): if it
+				// has no IP the network is started again, so the next try
+				// works (fix306)
+				extern void CheckMplayerNetwork(void);
+				CheckMplayerNetwork();
+			}
 #endif
 			return TCP_ERROR_FATAL;
 		}
@@ -271,8 +292,12 @@ connect2Server_with_af(char *host, int port, int af,int verb) {
 	if(ret != -EISCONN)
 	{		
 		closesocket(socket_server_fd);
-		wii_net_error = 2; // server did not answer
-		if(!wii_connect_cancelled())
+		wii_net_error = WII_NET_NO_ANSWER;
+		// "not answering, don't try it again" (fix264) is for the opening of a
+		// file only (MPlayer's three tries of the same address). While a file
+		// plays, a reconnection that fails is the network manager's business:
+		// its rule waits and tries again (netretry.cpp; the user, 18/11)
+		if(!wii_connect_cancelled() && !stream_net_in_cache)
 		{
 			snprintf(deadHost, sizeof(deadHost), "%s", host);
 			deadPort = port;

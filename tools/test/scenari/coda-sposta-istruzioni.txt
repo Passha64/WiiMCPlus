@@ -1,0 +1,43 @@
+descrizione Coda del lettore, "Sposta" dal menu di una canzone: le istruzioni (Su/Giù sposta, A fatto, B annulla) sulla riga "QUEUE", non più coperte dalla pillola Queue (foto utente 26/11)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# Musica > SMB > Musica (righe: .., lista.m3u, tono-440, tono-880)
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+# "+" tenuto: tutta la cartella nella playlist, poi una canzone: il riproduttore grande con la coda
+punta-riga 2
+aspetta 500
+premi PIU 1200
+aspetta-log 5000 keys: + (the whole folder to the playlist) held
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 Starting playback
+aspetta 3000
+# A tenuto sulla prima canzone della coda: il suo menu; A sulla prima voce (Sposta)
+punta 300 280
+aspetta 1000
+premi A 1200
+aspetta-log 5000 keys: A on a song (its menu) held
+aspetta 1500
+puntatore-via
+foto menu-canzone
+premi A
+aspetta 1500
+foto sposta
+fine

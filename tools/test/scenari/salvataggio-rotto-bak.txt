@@ -1,0 +1,15 @@
+descrizione Salvataggi sicuri: settings.xml tagliato a metà (come dopo un vecchio salvataggio interrotto) e settings.xml.bak buono in italiano: si parte con la copia .bak, menu in italiano
+durata 150
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/settings-rotto.xml settings.xml
+file-sd dati/settings-bak-italiano.xml settings.xml.bak
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+foto impostazioni-in-italiano
+fine
+atteso safesave: settings.xml is damaged
+atteso safesave: settings.xml taken from .bak
+atteso menu running: start over

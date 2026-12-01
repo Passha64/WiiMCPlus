@@ -1,0 +1,11 @@
+descrizione Primo avvio senza onlinemedia.xml: WiiMC+ copia onlinemedia.default.xml e Media online mostra la cartella RiiTube (utente 28/11: «al primo avvio vedo solo le liste»)
+durata 150
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 40000
+foto radice
+fine
+atteso first start: onlinemedia.default.xml copied

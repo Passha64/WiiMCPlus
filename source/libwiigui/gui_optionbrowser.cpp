@@ -8,17 +8,44 @@
  * GUI class definitions
  ***************************************************************************/
 
+#include "pointer.h"
 #include "gui.h"
+#include <wctype.h>
+#include <stdlib.h>
+#include "utils/gettext.h"
 #include "filebrowser.h"
+#include "look/look.h" // the rows are drawn boxes of the theme (new look)
 
 /**
  * Constructor for the GuiOptionBrowser class.
  */
-GuiOptionBrowser::GuiOptionBrowser(int w, int s, OptionList * l)
+// the green of an On value (the drafts); fixed: green in every theme
+static const GXColor lookToggleOn = { 0x3d, 0x9a, 0x62, 0xff }; // the drafts: #3d9a62
+
+GuiOptionBrowser::GuiOptionBrowser(int w, int s, OptionList * l, int rowHeight)
 {
 	width = w;
-	height = s*32;
-	size = s;
+	sectionGap = 0;
+	rowsWide = false;
+	memset(subText, 0, sizeof(subText));
+	memset(sectionTitle, 0, sizeof(sectionTitle));
+	listH = 0;
+	// s rows of 32 pixels were planned: with a bigger Row Size fewer, taller (fix322)
+	// a list keeps the Row Size it was made with: changing the setting
+	// resizes text and rows together, when the screen is made again
+	// the settings keep the normal rows whatever the Rows of the lists (user
+	// 01/12: Compact is for the names of the files; the settings have the name
+	// and its value on two lines, the pills and the sections of the drafts)
+	rowH = rowHeight > 0 ? rowHeight : 48; // a screen may want its own (Network: 56, two lines)
+	// two lines (the name, its value under it) were tight in 48: 56, the
+	// rows of the drafts' Network (user 20/11: "the first title can't be read well")
+	if(rowHeight <= 0 && rowH == 48)
+		rowH = 56;
+	textSize = 20; // the normal rows' text (ListTextSize with Rows Normal)
+	col1X = 12;
+	col2X = 340;
+	size = s * 32 / rowH < 1 ? 1 : s * 32 / rowH;
+	height = size*rowH;
 	options = l;
 	selectable = true;
 	listOffset = this->FindMenuItem(-1, 1);
@@ -32,99 +59,82 @@ GuiOptionBrowser::GuiOptionBrowser(int w, int s, OptionList * l)
 	bgOptionsEntry = new GuiImageData(bg_entry_png);
 	bgOptionsEntryOver = new GuiImageData(bg_entry_over_png);
 
-	iconSMB = new GuiImageData(icon_smb_png);
-	iconFTP = new GuiImageData(icon_ftp_png);
+	iconSMB = new GuiImageData(look_icon_smb_png);
+	iconFTP = new GuiImageData(look_icon_ftp_png);
 
-	scrollbarTop = new GuiImageData(scrollbar_top_png);
-	scrollbarMid = new GuiImageData(scrollbar_mid_png);
-	scrollbarBottom = new GuiImageData(scrollbar_bottom_png);
-	scrollbarTopImg = new GuiImage(scrollbarTop);
-	scrollbarTopImg->SetParent(this);
-	scrollbarTopImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	scrollbarTopImg->SetPosition(-45, 35);
-	scrollbarMidImg = new GuiImage(scrollbarMid);
-	scrollbarMidImg->SetParent(this);
-	scrollbarMidImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	scrollbarMidImg->SetPosition(-45, 55);
-	scrollbarMidImg->SetTileVertical((s*32-112)/16);
-	scrollbarBottomImg = new GuiImage(scrollbarBottom);
-	scrollbarBottomImg->SetParent(this);
-	scrollbarBottomImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	scrollbarBottomImg->SetPosition(-45, height-57);
+	// the scroll bar, as the Mac's (gui_scrollbar.cpp): where the arrows
+	// and the track were
+	scrollbar = new GuiScrollbar(height);
+	scrollbar->SetParent(this);
+	scrollbar->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
+	scrollbar->SetPosition(-30, 0); // the drafts: right of the rows, its bars at x 587-600
 
-	arrowDown = new GuiImageData(arrow_down_png);
-	arrowDownImg = new GuiImage(arrowDown);
-	arrowDownOver = new GuiImageData(arrow_down_over_png);
-	arrowDownOverImg = new GuiImage(arrowDownOver);
-	arrowUp = new GuiImageData(arrow_up_png);
-	arrowUpImg = new GuiImage(arrowUp);
-	arrowUpOver = new GuiImageData(arrow_up_over_png);
-	arrowUpOverImg = new GuiImage(arrowUpOver);
-
-	arrowUpBtn = new GuiButton(arrowUpImg->GetWidth(), arrowUpImg->GetHeight());
-	arrowUpBtn->SetParent(this);
-	arrowUpBtn->SetImage(arrowUpImg);
-	arrowUpBtn->SetImageOver(arrowUpOverImg);
-	arrowUpBtn->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	arrowUpBtn->SetPosition(-45, 4);
-	arrowUpBtn->SetSelectable(false);
-	arrowUpBtn->SetTrigger(trigA);
-
-	arrowDownBtn = new GuiButton(arrowDownImg->GetWidth(), arrowDownImg->GetHeight());
-	arrowDownBtn->SetParent(this);
-	arrowDownBtn->SetImage(arrowDownImg);
-	arrowDownBtn->SetImageOver(arrowDownOverImg);
-	arrowDownBtn->SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
-	arrowDownBtn->SetPosition(-45, -8);
-	arrowDownBtn->SetSelectable(false);
-	arrowDownBtn->SetTrigger(trigA);
-
-	if(options->length <= size) // we don't need a scrollbar
-	{
-		scrollbarTopImg->SetVisible(false);
-		scrollbarMidImg->SetVisible(false);
-		scrollbarBottomImg->SetVisible(false);
-		arrowUpBtn->SetVisible(false);
-		arrowUpBtn->SetState(STATE_DISABLED);
-		arrowDownBtn->SetVisible(false);
-		arrowDownBtn->SetState(STATE_DISABLED);
-	}
-
+	shownRows = size;
 	for(int i=0; i<size; i++)
 	{
-		optionTxt[i] = new GuiText(NULL, 18, (GXColor){255, 255, 255, 0xff});
-		optionTxt[i]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-		optionTxt[i]->SetPosition(4,-2);
+		// the section title over the row (SetSectionTitle): 15, the accent colour
+		titleTxt[i] = new GuiText(NULL, 15, look.accent);
+		titleTxt[i]->SetParent(this);
+		titleTxt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
+		titleTxt[i]->SetVisible(false);
 
-		optionVal[i] = new GuiText(NULL, 18, (GXColor){255, 255, 255, 0xff});
+		optionTxt[i] = new GuiText(NULL, textSize, look.text);
+		optionTxt[i]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+		optionTxt[i]->SetPosition(12, -LOOK_ROW_GAP / 2);
+
+		optionVal[i] = new GuiText(NULL, textSize, look.text2);
 		optionVal[i]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-		optionVal[i]->SetPosition(340,-2);
+		optionVal[i]->SetPosition(340, -LOOK_ROW_GAP / 2);
 		optionVal[i]->SetMaxWidth(screenwidth-340-90);
 
-		optionBg[i] = new GuiImage(bgOptionsEntry);
-		optionBg[i]->SetTile(w/16);
-		optionBg[i]->SetPosition(-45, 0);
+		// new look (docs/LOOK.md): drawn boxes of the theme, as the file list
+		int rowW = w - LOOK_MARGIN - 64; // up to the scroll bar (the drafts: rows to x 576)
+		optionBg[i] = new LookBox(rowW, rowH - LOOK_ROW_GAP, (i & 1) ? look.rowAlt : look.row);
 
-		optionBgOver[i] = new GuiImage(bgOptionsEntryOver);
-		optionBgOver[i]->SetTile(w/16);
-		optionBgOver[i]->SetPosition(-45, -2);
+		optionBgOver[i] = new LookBox(rowW, rowH - LOOK_ROW_GAP, look.sel);
+		((LookBox *)optionBgOver[i])->SetRing(look.ring, LOOK_RING);
 
 		optionIcon[i] = new GuiImage;
-		optionIcon[i]->SetPosition(0, -2);
+		optionIcon[i]->SetTint(look.text); // white icons, as the file list's (new look)
+		// as the file list (gui_filebrowser.cpp): about 29 px at text 20, never
+		// taller than the box less 4 px above and below, 16 px in the row
+		float iconScale = textSize / 22.0f;
+		if(32 * iconScale > rowH - LOOK_ROW_GAP - 8)
+			iconScale = (rowH - LOOK_ROW_GAP - 8) / 32.0f;
+		iconSize = (int)(32 * iconScale);
+		optionIcon[i]->SetScale(iconScale);
+		optionIcon[i]->SetPosition(16, (rowH - LOOK_ROW_GAP - iconSize) / 2);
 
-		optionBtn[i] = new GuiButton(w-122, 32);
+		optionBtn[i] = new GuiButton(rowW, rowH - LOOK_ROW_GAP);
 		optionBtn[i]->SetParent(this);
 		optionBtn[i]->SetLabel(optionTxt[i], 0);
 		optionBtn[i]->SetLabel(optionVal[i], 1);
 		optionBtn[i]->SetImage(optionBg[i]);
 		optionBtn[i]->SetImageOver(optionBgOver[i]);
 		optionBtn[i]->SetIcon(optionIcon[i]);
-		optionBtn[i]->SetPosition(45,32*i);
+		optionBtn[i]->SetPosition(LOOK_MARGIN, rowH*i);
 		optionBtn[i]->SetTrigger(trigA);
 
 		optionBtn[i]->SetVisible(false);
 		optionBtn[i]->SetState(STATE_DISABLED);
+
+		// the drafts (viola ImpVideo): "›" on the right of a value to choose,
+		// an On/Off value also on a pill (green when on)
+		optionMore[i] = new GuiText("\xe2\x80\xba", 26, look.text2);
+		optionMore[i]->SetAlignment(ALIGN_RIGHT, ALIGN_MIDDLE);
+		optionMore[i]->SetPosition(-16, -4);
+		optionBtn[i]->SetLabel(optionMore[i], 2);
+		toggleTxt[i] = new GuiText(NULL, 17, look.text);
+		toggleBox[i] = new LookBox(60, 26, look.track, 14);
+		toggleBox[i]->SetParent(optionBtn[i]);
+		toggleBox[i]->SetAlignment(ALIGN_RIGHT, ALIGN_MIDDLE);
+		toggleBox[i]->SetPosition(-12, -LOOK_ROW_GAP / 2);
+		toggleBox[i]->SetVisible(false);
+		toggleTxt[i]->SetParent(toggleBox[i]);
+		toggleTxt[i]->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+		toggleTxt[i]->SetPosition(0, -1);
 	}
+	twoLines = rowH >= 48;
 }
 
 /**
@@ -135,36 +145,24 @@ GuiOptionBrowser::~GuiOptionBrowser()
 	delete bgOptionsEntry;
 	delete bgOptionsEntryOver;
 
-	delete arrowUpBtn;
-	delete arrowDownBtn;
-
-	delete scrollbarTopImg;
-	delete scrollbarMidImg;
-	delete scrollbarBottomImg;
-	delete arrowDownImg;
-	delete arrowDownOverImg;
-	delete arrowUpImg;
-	delete arrowUpOverImg;
+	delete scrollbar;
 
 	delete iconSMB;
 	delete iconFTP;
-	delete scrollbarTop;
-	delete scrollbarMid;
-	delete scrollbarBottom;
-	delete arrowDown;
-	delete arrowDownOver;
-	delete arrowUp;
-	delete arrowUpOver;
 
 	delete trigA;
 
 	for(int i=0; i<size; i++)
 	{
 		delete optionTxt[i];
+		delete titleTxt[i];
 		delete optionVal[i];
 		delete optionBg[i];
 		delete optionBgOver[i];
 		delete optionIcon[i];
+		delete optionMore[i];
+		delete toggleBox[i];
+		delete toggleTxt[i];
 		delete optionBtn[i];
 	}
 }
@@ -207,10 +205,102 @@ void GuiOptionBrowser::operator delete[](void *p)
 	gui_free(p);
 }
 
+// the drafts (tema-Sorgenti, sec-Rete-B): a list that fits in the page has
+// no scroll bar, its rows go to the right margin (as the file list's)
+void GuiOptionBrowser::FitRows()
+{
+	int ys[PAGESIZE], ts[PAGESIZE];
+	int first = FindMenuItem(-1, 1);
+	bool wide = first < 0 || Layout(first, ys, ts) >= ShownCount();
+	if(wide == rowsWide)
+		return;
+	rowsWide = wide;
+	int w = wide ? width - 2 * LOOK_MARGIN : width - LOOK_MARGIN - 64;
+	int h = rowH - LOOK_ROW_GAP;
+	for(int i = 0; i < size; i++)
+	{
+		((LookBox *)optionBg[i])->SetSize(w, h);
+		((LookBox *)optionBgOver[i])->SetSize(w, h);
+		optionBtn[i]->SetSize(w, h);
+	}
+	listChanged = true; // the widths of the words follow
+}
+
+// a gap of px under the first item while it is on top of the list (the
+// drafts, sec-Rete-B: a section title goes there)
+void GuiOptionBrowser::SetSectionGap(int px)
+{
+	sectionGap = px;
+	height = size * rowH + px;
+	listChanged = true;
+}
+
+// the line under an item's name in place of its value (the value still
+// decides the pill: On / Off)
+void GuiOptionBrowser::SetSubText(int item, const char *t)
+{
+	if(item >= 0 && item < MAX_OPTIONS)
+		subText[item] = t;
+	listChanged = true;
+}
+
+// a section title over an item; its letters in capitals (the drafts)
+void GuiOptionBrowser::SetSectionTitle(int item, const char *t)
+{
+	if(item >= 0 && item < MAX_OPTIONS)
+		sectionTitle[item] = t;
+	listChanged = true;
+}
+
+void GuiOptionBrowser::SetListHeight(int px)
+{
+	listH = px;
+	height = px > 0 ? px : size * rowH;
+	listChanged = true;
+}
+
+#define SECTION_TITLE_H 24 // a title over a row (the drafts: 24 px)
+
+// the rows from item offset, one under the other with their titles: ys the
+// top of each row, ts its title's top (-1 none). Without a height
+// (SetListHeight) every slot is used, as before
+int GuiOptionBrowser::Layout(int offset, int *ys, int *ts)
+{
+	int y = 0, n = 0;
+	int next = offset;
+	for(int i = 0; i < size && next >= 0; i++)
+	{
+		bool title = sectionTitle[next] != NULL;
+		int t = title ? SECTION_TITLE_H : 0;
+		if(sectionGap && offset == 0 && i == 1)
+			t += sectionGap; // the old single gap (SetSectionGap)
+		if(listH > 0 && i > 0 && y + t + rowH - LOOK_ROW_GAP > listH)
+			break;
+		ts[i] = title ? y : -1;
+		ys[i] = y + t;
+		y += t + rowH;
+		n++;
+		next = FindMenuItem(next, 1);
+	}
+	return n;
+}
+
+int GuiOptionBrowser::GetListOffset()
+{
+	return listOffset;
+}
+
+// where the names go after the icons: 17 px after them (the file list's)
+int GuiOptionBrowser::IconTextX()
+{
+	return 16 + iconSize + 17;
+}
+
 void GuiOptionBrowser::SetCol1Position(int x)
 {
 	for(int i=0; i<size; i++)
 		optionTxt[i]->SetPosition(x,-2);
+	col1X = x;
 }
 
 void GuiOptionBrowser::SetCol2Position(int x)
@@ -220,6 +310,7 @@ void GuiOptionBrowser::SetCol2Position(int x)
 		optionVal[i]->SetPosition(x,-2);
 		optionVal[i]->SetMaxWidth(screenwidth-x-90);
 	}
+	col2X = x;
 }
 
 void GuiOptionBrowser::ResetState()
@@ -251,6 +342,31 @@ int GuiOptionBrowser::GetClickedOption()
 	return found;
 }
 
+void GuiOptionBrowser::GetListPlace(int *offset, int *chosen)
+{
+	*offset = listOffset;
+	*chosen = listOffset + selectedItem;
+}
+
+// the first line shown and the line chosen, kept inside the list as it is
+// now (it may be shorter: Advanced Settings off, a share removed)
+void GuiOptionBrowser::SetListPlace(int offset, int chosen)
+{
+	int len = options->length;
+	if(len <= 0)
+		return;
+	if(chosen < 0) chosen = 0;
+	if(chosen > len - 1) chosen = len - 1;
+	int maxOffset = len > size ? len - size : 0;
+	if(offset > maxOffset) offset = maxOffset;
+	if(offset > chosen) offset = chosen;
+	if(chosen - offset >= size) offset = chosen - size + 1;
+	if(offset < 0) offset = 0;
+	listOffset = offset;
+	selectedItem = chosen - offset;
+	listChanged = true;
+}
+
 int GuiOptionBrowser::GetSelectedOption()
 {
 	int found = -1;
@@ -270,6 +386,32 @@ int GuiOptionBrowser::GetSelectedOption()
  *
  * Help function to find the next visible menu item on the list
  ***************************************************************************/
+
+// lines with a name (the others are not shown), the ones before item i,
+// and the item of the n-th line with a name: for the scroll bar
+int GuiOptionBrowser::ShownCount()
+{
+	int n = 0;
+	for(int i = 0; i < options->length; i++)
+		if(options->name[i][0]) n++;
+	return n;
+}
+
+int GuiOptionBrowser::ShownBefore(int item)
+{
+	int n = 0;
+	for(int i = 0; i < item && i < options->length; i++)
+		if(options->name[i][0]) n++;
+	return n;
+}
+
+int GuiOptionBrowser::ShownAt(int n)
+{
+	for(int i = 0; i < options->length; i++)
+		if(options->name[i][0] && n-- == 0)
+			return i;
+	return -1;
+}
 
 int GuiOptionBrowser::FindMenuItem(int currentItem, int direction)
 {
@@ -294,22 +436,26 @@ void GuiOptionBrowser::Draw()
 
 	int next = listOffset;
 
-	for(int i=0; i<size; i++)
+	for(int i=0; i<shownRows; i++)
 	{
 		if(next >= 0)
 		{
+			if(titleTxt[i]->IsVisible())
+				titleTxt[i]->Draw();
 			optionBtn[i]->Draw();
+			if(toggleBox[i]->IsVisible())
+			{
+				toggleBox[i]->Draw();
+				toggleTxt[i]->Draw();
+			}
 			next = this->FindMenuItem(next, 1);
 		}
 		else
 			break;
 	}
 
-	scrollbarTopImg->Draw();
-	scrollbarMidImg->Draw();
-	scrollbarBottomImg->Draw();
-	arrowUpBtn->Draw();
-	arrowDownBtn->Draw();
+	bool pointed = userInput[0].wpad->ir.valid && this->IsInside(userInput[0].wpad->ir.x, userInput[0].wpad->ir.y);
+	scrollbar->DrawShown(scrollbar->Shown(pointed));
 
 	this->UpdateEffects();
 }
@@ -342,17 +488,76 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 
 	int next, prev;
 
-	arrowUpBtn->Update(t);
-	arrowDownBtn->Update(t);
+	{
+		// for the test scenarios ("punta-riga"): the middle of each row shown
+		// (with section titles the rows are not evenly spaced)
+		int mid[PAGESIZE];
+		for(int i = 0; i < shownRows; i++)
+			mid[i] = optionBtn[i]->GetTop() + (rowH - LOOK_ROW_GAP) / 2;
+		ListSeenRows(mid, shownRows);
+	}
+
+	// the scroll bar: a click, a drag, a page (gui_scrollbar.cpp). It counts
+	// the lines that are shown (names that are empty are skipped)
+	scrollbar->SetList(ShownCount(), shownRows > 0 ? shownRows : size, ShownBefore(listOffset));
+	FitRows();
+	scrollbar->Update(t);
+	{
+		int want = scrollbar->TakeFirst();
+		if(want >= 0)
+		{
+			int off = ShownAt(want);
+			if(off >= 0 && off != listOffset)
+			{
+				listOffset = off;
+				listChanged = true;
+			}
+		}
+	}
 
 	next = listOffset;
 
 	if(listChanged)
 	{
 		listChanged = false;
+		int ys[PAGESIZE], ts[PAGESIZE];
+		shownRows = Layout(listOffset, ys, ts);
+		// the row chosen (SetListPlace, back to the screen) under the rows that
+		// fit: the list goes down until it is shown
+		while(shownRows > 0 && selectedItem >= shownRows)
+		{
+			int off = FindMenuItem(listOffset, 1);
+			if(off < 0)
+				break;
+			listOffset = off;
+			selectedItem--;
+			shownRows = Layout(listOffset, ys, ts);
+		}
+		next = listOffset;
 		for(int i=0; i<size; i++)
 		{
-			if(next >= 0)
+			if(i < shownRows)
+			{
+				optionBtn[i]->SetPosition(LOOK_MARGIN, ys[i]);
+				titleTxt[i]->SetVisible(ts[i] >= 0);
+				if(ts[i] >= 0)
+				{
+					// the title in capitals, as the drafts (and Network)
+					const char *src = gettext(sectionTitle[next]);
+					wchar_t wt[64];
+					int wn = mbstowcs(wt, src, 63);
+					if(wn < 0) wn = 0;
+					wt[wn] = 0;
+					for(int k = 0; k < wn; k++)
+						wt[k] = towupper(wt[k]);
+					titleTxt[i]->SetWText(wt);
+					titleTxt[i]->SetPosition(LOOK_MARGIN + 14, ts[i] + 3);
+				}
+			}
+			else
+				titleTxt[i]->SetVisible(false);
+
+			if(next >= 0 && i < shownRows)
 			{
 				if(optionBtn[i]->GetState() == STATE_DISABLED || !optionBtn[i]->IsVisible())
 				{
@@ -362,6 +567,74 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 
 				optionTxt[i]->SetText(options->name[next]);
 				optionVal[i]->SetText(options->value[next]);
+				{
+					// the drafts: an On/Off setting says "Yes" / "No" under its name
+					const char *v = options->value[next];
+					if(subText[next])
+						optionVal[i]->SetText(subText[next]); // the screen's own line (SetSubText)
+					else if(v && strcmp(v, gettext("On")) == 0)
+						optionVal[i]->SetText("Yes");
+					else if(v && strcmp(v, gettext("Off")) == 0)
+						optionVal[i]->SetText("No");
+				}
+
+				// the drafts: the value under the name, "›" or an On/Off pill
+				{
+					const char *v = options->value[next];
+					bool hasValue = v && v[0];
+					bool on = hasValue && (strcmp(v, gettext("On")) == 0 || strcmp(v, gettext("Yes")) == 0);
+					bool off = hasValue && (strcmp(v, gettext("Off")) == 0 || strcmp(v, gettext("No")) == 0);
+					// a row without an icon in a list with icons: its words at the
+					// left, as the drafts' (sec-Rete-B, the DLNA row)
+					int cx = (col1X > 30 && options->icon[next] == 0) ? 16 : col1X;
+					if(twoLines && hasValue)
+					{
+						optionTxt[i]->SetPosition(cx, -LOOK_ROW_GAP / 2 - 10);
+						optionVal[i]->SetPosition(cx, -LOOK_ROW_GAP / 2 + 12);
+						optionVal[i]->SetMaxWidth(optionBtn[i]->GetWidth() - cx - 90);
+					}
+					else
+					{
+						optionTxt[i]->SetPosition(cx, -LOOK_ROW_GAP / 2);
+						optionVal[i]->SetPosition(col2X, -LOOK_ROW_GAP / 2);
+					}
+					optionMore[i]->SetVisible(twoLines && hasValue && !on && !off);
+					toggleBox[i]->SetVisible(twoLines && (on || off));
+					if(on || off)
+					{
+						// "S\xc3\x8c" / "NO" on the pill (the drafts): the word in capitals
+						const char *word = gettext(on ? "Yes" : "No");
+						wchar_t wt[32];
+						int wn = mbstowcs(wt, word, 31);
+						if(wn < 0) wn = 0;
+						wt[wn] = 0;
+						for(int k = 0; k < wn; k++)
+							wt[k] = towupper(wt[k]);
+						toggleTxt[i]->SetWText(wt);
+						((LookBox *)toggleBox[i])->SetSize(toggleTxt[i]->GetTextWidth() + 24, 26);
+						((LookBox *)toggleBox[i])->SetFill(on ? lookToggleOn : look.track);
+					}
+				}
+
+				// fix322: with bigger text a long name ran into its value
+				// ("Tasto accensione telecomando" over "Chiude WiiMC"): the
+				// name, and the value, get smaller letters until they fit
+				{
+					int fs = textSize;
+					int valSize = twoLines ? LOOK_TEXT2 : textSize; // two lines: the value small, under
+					optionTxt[i]->SetFontSize(fs);
+					optionVal[i]->SetFontSize(valSize);
+					if(options->value[next][0])
+					{
+						int room = twoLines ? optionBtn[i]->GetWidth() - col1X - 100 : col2X - col1X - 24;
+						while(fs > 14 && optionTxt[i]->GetTextWidth() > room)
+							optionTxt[i]->SetFontSize(--fs);
+						fs = valSize;
+						room = twoLines ? optionBtn[i]->GetWidth() - col1X - 100 : screenwidth - col2X - 90;
+						while(fs > 14 && optionVal[i]->GetTextWidth() > room)
+							optionVal[i]->SetFontSize(--fs);
+					}
+				}
 
 				if(options->icon[next] > 0)
 				{
@@ -377,6 +650,8 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 							optionIcon[i]->SetImage(NULL);
 					}
 				}
+				else // a row with no icon took the place of one that had it while
+					optionIcon[i]->SetImage(NULL); // scrolling: it kept it (user 28/11, Network page)
 				optionIndex[i] = next;
 				next = this->FindMenuItem(next, 1);
 			}
@@ -388,6 +663,25 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 		}
 	}
 
+	// Sticky Rows: the pointer just past the selected row still counts as on
+	// it (pointer.h); the rows read rowT
+	GuiTrigger stickT;
+	GuiTrigger *rowT = t;
+	if(selectedItem >= 0 && selectedItem < size &&
+		optionBtn[selectedItem]->GetState() == STATE_SELECTED &&
+		PointerStickToRow(t, optionBtn[selectedItem], &stickT))
+		rowT = &stickT;
+	// after the arrow buttons, the resting pointer selects nothing (fix321)
+	GuiTrigger pausedT; // the rows see the pointer as off the screen: the arrows' row stays,
+	if(PointerHoverPaused(t->wpad)) // and A presses it
+	{
+		pausedT = *rowT;
+		pausedT.wpaddata = *rowT->wpad;
+		pausedT.wpad = &pausedT.wpaddata;
+		pausedT.wpaddata.ir.valid = 0;
+		rowT = &pausedT;
+	}
+
 	for(int i=0; i<size; i++)
 	{
 		if(i != selectedItem && optionBtn[i]->GetState() == STATE_SELECTED)
@@ -397,13 +691,13 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 
 		if(!(t->wpad->btns_h & WPAD_BUTTON_DOWN) && !(t->wpad->btns_h & WPAD_BUTTON_UP))		
 		{
-			int currChan = t->chan;
+			int currChan = rowT->chan;
 
-			if(t->wpad->ir.valid && !optionBtn[i]->IsInside(t->wpad->ir.x, t->wpad->ir.y))
-				t->chan = -1;
+			if(rowT->wpad->ir.valid && !optionBtn[i]->IsInside(rowT->wpad->ir.x, rowT->wpad->ir.y))
+				rowT->chan = -1;
 
-			optionBtn[i]->Update(t);
-			t->chan = currChan;
+			optionBtn[i]->Update(rowT);
+			rowT->chan = currChan;
 			
 			// override state chan
 			if(optionBtn[i]->GetStateChan() != -1)
@@ -414,17 +708,38 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 			selectedItem = i;
 	}
 
-	if(t->Down() || arrowDownBtn->GetState() == STATE_CLICKED)
+	if(t->Down())
 	{
+		if(t->Down())
+			PointerKeyNav(t->wpad); // fix321: the resting pointer does not take the row back
 		next = this->FindMenuItem(optionIndex[selectedItem], 1);
 
 		if(next >= 0)
 		{
-			if(selectedItem == size-1)
+			if(selectedItem >= shownRows-1)
 			{
-				// move list down by 1
-				listOffset = this->FindMenuItem(listOffset, 1);
-				listChanged = true;
+				// move list down until the next item is shown (section titles
+				// may take the room of a row), the cursor on it
+				int ys[PAGESIZE], ts[PAGESIZE];
+				int off = listOffset, rows = 0, slot = -1;
+				do
+				{
+					off = this->FindMenuItem(off, 1);
+					if(off < 0)
+						break;
+					rows = Layout(off, ys, ts);
+					int it = off;
+					for(int k = 0; k < rows && it >= 0; k++, it = FindMenuItem(it, 1))
+						if(it == next) { slot = k; break; }
+				} while(slot < 0);
+				if(off >= 0 && slot >= 0)
+				{
+					listOffset = off;
+					optionBtn[selectedItem]->ResetState();
+					selectedItem = slot;
+					optionBtn[selectedItem]->SetState(STATE_SELECTED, -1);
+					listChanged = true;
+				}
 			}
 			else if(optionBtn[selectedItem+1]->IsVisible())
 			{
@@ -433,10 +748,11 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 				selectedItem++;
 			}
 		}
-		arrowDownBtn->ResetState();
 	}
-	else if(t->Up() || arrowUpBtn->GetState() == STATE_CLICKED)
+	else if(t->Up())
 	{
+		if(t->Up())
+			PointerKeyNav(t->wpad);
 		prev = this->FindMenuItem(optionIndex[selectedItem], -1);
 
 		if(prev >= 0)
@@ -454,7 +770,6 @@ void GuiOptionBrowser::Update(GuiTrigger * t)
 				selectedItem--;
 			}
 		}
-		arrowUpBtn->ResetState();
 	}
 
 	if(updateCB)

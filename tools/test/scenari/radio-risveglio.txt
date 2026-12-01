@@ -1,0 +1,41 @@
+descrizione Radio da una lista con sei loghi (come "Anime and game radio"), salvaschermo, poi risveglio muovendo il puntatore, due volte: ogni fotogramma del risveglio registrato (glitch dell'utente 18/11 09:14: tornando dal salvaschermo l'icona di Media online disegnata per un fotogramma a sinistra mentre si caricavano i loghi della lista); nessun avviso "gx:"
+durata 480
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-loghi.m3u lists/Radio loghi.m3u
+impostazione screensaverDelay 120
+impostazione screensaverArt 1
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+telecomando-spento
+aspetta 128000
+foto salvaschermo-1
+registra 15 risveglio-1
+aspetta 2000
+punta 300 300
+aspetta 14000
+foto dopo-1
+telecomando-spento
+aspetta 128000
+registra 15 risveglio-2
+aspetta 2000
+punta 320 260
+aspetta 14000
+foto dopo-2
+vietato gx:
+fine

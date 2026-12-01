@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="3.1.0">
+<link name="Lista grande" addr="http://@HOST@:8095/wiimc/?grande=1" />
+</file>

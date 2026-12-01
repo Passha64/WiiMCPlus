@@ -1,0 +1,33 @@
+descrizione Radio da una lista .m3u in Media online, telecomando spento fino al salvaschermo: ogni fotogramma attorno all'avvio del salvaschermo registrato (il quadrato bianco in alto a sinistra), poi il risveglio con la copertina al suo posto
+durata 300
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+impostazione screensaverDelay 120
+impostazione screensaverArt 1
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+telecomando-spento
+aspetta 110000
+registra 30 avvio-salvaschermo
+aspetta 31000
+foto salvaschermo
+punta 300 300
+aspetta 4000
+foto risveglio
+fine

@@ -438,8 +438,17 @@ static int filter_n_bytes(sh_audio_t *sh, int len)
 	int newlen = sh->a_out_buffer_len + filter_output->len;
 	mp_msg(MSGT_DECAUDIO, MSGL_V, "Increasing filtered audio buffer size "
 	       "from %d to %d\n", sh->a_out_buffer_size, newlen);
-	sh->a_out_buffer = realloc(sh->a_out_buffer, newlen);
-	sh->a_out_buffer_size = newlen;
+	// fix296: checked, as in af_lavcresample.c (out of memory: stop)
+	{
+	    void *p = realloc(sh->a_out_buffer, newlen);
+	    if (!p) {
+		extern int wii_nomem;
+		wii_nomem = 1;
+		return -1;
+	    }
+	    sh->a_out_buffer = p;
+	    sh->a_out_buffer_size = newlen;
+	}
     }
     memcpy(sh->a_out_buffer + sh->a_out_buffer_len, filter_output->audio,
 	   filter_output->len);

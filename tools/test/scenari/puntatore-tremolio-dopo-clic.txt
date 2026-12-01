@@ -1,0 +1,21 @@
+descrizione Antitremolio forte anche subito dopo aver aperto una cartella: mano che trema di 14 px, clic su SMB, il puntatore deve restare calmo mentre la cartella si apre e subito dopo
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+# pixel per pixel sulle righe da 32 px: dimensione righe Piccola
+impostazione settingsV 2
+impostazione listRowSize 0
+impostazione pointerStableClick 0
+impostazione pointerStickyRows 0
+impostazione pointerSteady 2
+aspetta 12000
+host lenta smb 400
+trema 14
+punta 150 168
+aspetta 1000
+premi A
+misura-tremolio 2000 14
+aspetta-log 30000 connected
+misura-tremolio 2000 14
+fine
+atteso smb2 smb1: connected

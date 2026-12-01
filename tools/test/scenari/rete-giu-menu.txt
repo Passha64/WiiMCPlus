@@ -1,0 +1,23 @@
+descrizione Gestore della rete: la Wii perde l'IP per 6 s mentre è nel menu (cavo staccato); la sorveglianza se ne accorge da sola entro 2-3 s, riavvia la rete e, tornata, la cartella SMB si apre
+durata 180
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+rete-giu 6
+aspetta-log 4000 net: up -> lost
+aspetta-log 20000 -> up
+aspetta 1000
+# cartella Video
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+foto cartella
+fine
+atteso net: lost -> starting

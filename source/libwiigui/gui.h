@@ -32,6 +32,7 @@
 #define LIBWIIGUI_H
 
 #include <gccore.h>
+#include "look/look_roles.h" // colours of the theme kept by role
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,6 +75,7 @@ extern FreeTypeGX *fontSystem[];
 #define MAX_OPTIONS 			150
 #define MAX_MENUITEMS 			11
 #define MAX_KEYBOARD_DISPLAY	32
+#define KB_ROWS 5 //!< rows of character keys (the shape of the Wii's keyboard)
 
 typedef void (*UpdateCallback)(void * e);
 
@@ -376,13 +378,14 @@ class GuiElement
 		void SetScale(int w, int h);
 		//!Gets the element's current scale
 		//!Considers scale, scaleDyn, and the parent element's GetScale() value
-		float GetScale();
+		//!(virtual: a tooltip does not grow with its button, 24/11)
+		virtual float GetScale();
 		//!Gets the element's current x scale
 		//!Considers scale, scaleDyn, and the parent element's GetScale() value
-		float GetScaleX();
+		virtual float GetScaleX();
 		//!Gets the element's current y scale
 		//!Considers scale, scaleDyn, and the parent element's GetScale() value
-		float GetScaleY();
+		virtual float GetScaleY();
 		//!Set a new GuiTrigger for the element
 		//!\param t Pointer to GuiTrigger
 		void SetTrigger(GuiTrigger * t);
@@ -495,6 +498,11 @@ class GuiElement
 };
 
 //!Allows GuiElements to be grouped together into a "window"
+//!A window on screen changed by a thread that is not the GUI's stops the GUI
+//!for the change (menu.cpp; the simulator: nothing to do)
+bool GuiChangeBegin();
+void GuiChangeEnd(bool stopped);
+
 class GuiWindow : public GuiElement
 {
 	public:
@@ -523,6 +531,7 @@ class GuiWindow : public GuiElement
 		//!Removes the specified GuiElement from the GuiWindow
 		//!\param e GuiElement to be removed
 		void Remove(GuiElement* e);
+		void RemoveNow(GuiElement* e); //!< Remove without stopping the GUI (callers that already did)
 		//!Removes all GuiElements
 		void RemoveAll();
 		//!Looks for the specified GuiElement
@@ -628,6 +637,11 @@ class GuiImageData
 		//!Gets the image texture format
 		//!\return texture format
 		u8 GetFormat();
+		//!The picture made w x h (multiples of 4) once, here, before it is
+		//!shown: drawn at its size, no scale (user 21/11: a picture handed to
+		//!the screen with its scale a moment later showed big for a frame).
+		//!RGBA8 only; false: left as it was
+		bool ResizeTo(int w, int h);
 	protected:
 		void LoadPNG(const u8 *i, int s = 0, int maxSide = 0); //!< Load a PNG (s = bytes, 0 = not known)
 		//void LoadBMP(const u8 *i, int s); //!< Load a BMP
@@ -637,6 +651,8 @@ class GuiImageData
 		u8 format; //!< Texture format
 		int height; //!< Height of image
 		int width; //!< Width of image
+		bool followsTheme; //!< made from one of our pictures: a theme may change it (look_images.h)
+		void FromBuiltIn(const u8 *i, int s); //!< one of ours, or the theme's one for it
 };
 
 //!Display, manage, and manipulate images in the GUI
@@ -708,7 +724,18 @@ class GuiImage : public GuiElement
 		//!Does not alter the image data
 		//!\param s Alpha amount to draw over the image
 		void SetStripe(int s);
+		//!The picture multiplied by a colour (white by default): a white
+		//!icon drawn in a colour of the theme (look manager, docs/LOOK.md)
+		void SetTint(const GXColor &c) { tint = c; tintRole = LookRole(c); } // a theme colour follows the theme (look_roles.h)
+		//!Diagnostics of the one-frame flashes seen only on the Wii (user's
+		//!videos 21/11): each time the picture drawn changes (data, size,
+		//!place, scale) a line "img <name>: ..." goes to the log
+		void Watch(const char *name) { watchName = name; }
 	protected:
+		const char *watchName; //!< Watch: the name in the log, NULL: not watched
+		u8 *watchImg; int watchW, watchH, watchX, watchY, watchSx, watchSy; //!< what was drawn last (scale x100)
+		GXColor tint; //!< colour the picture is multiplied by
+		int tintRole; //!< which colour of the theme it is, -1 none
 		int imgType; //!< Type of image data (IMAGE_TEXTURE, IMAGE_COLOR, IMAGE_DATA)
 		u8 * image; //!< Poiner to image data. May be shared with GuiImageData data
 		u8 format; //!< Texture format
@@ -726,7 +753,7 @@ class GuiText : public GuiElement
 		//!\param t Text
 		//!\param s Font size
 		//!\param c Font color
-		GuiText(const char * t, int s, GXColor c);
+		GuiText(const char * t, int s, const GXColor &c);
 		//!\overload
 		//!Assumes SetPresets() has been called to setup preferred text attributes
 		//!\param t Text
@@ -765,6 +792,9 @@ class GuiText : public GuiElement
 		//!Sets the maximum width of the drawn texture image
 		//!\param w Maximum width
 		void SetMaxWidth(int w);
+		//!A text longer than the maximum width ends with "…" instead of being
+		//!cut in the middle of a word (the panel "Audio and subtitles", 24/11)
+		void SetEllipsis(bool e);
 		//!Gets the width of the text when rendered
 		int GetTextWidth();
 		//!Enables/disables text scrolling
@@ -774,9 +804,11 @@ class GuiText : public GuiElement
 		//!\param w Wrapping on/off
 		//!\param width Maximum width (0 to disable)
 		void SetWrap(bool w, int width = 0);
+		//!The lines of a wrapped text ('\n' starts a new one)
+		int GetLineCount();
 		//!Sets the font color
 		//!\param c Font color
-		void SetColor(GXColor c);
+		void SetColor(const GXColor &c);
 		//!Sets the FreeTypeGX style attributes
 		//!\param s Style attributes
 		void SetStyle(u16 s);
@@ -791,9 +823,12 @@ class GuiText : public GuiElement
 	protected:
 		wchar_t* ToWchar(const char * t);
 		GXColor color; //!< Font color
+		int colorRole; //!< which colour of the theme it is, -1 none (look_roles.h)
 		wchar_t* text; //!< Translated Unicode text value
 		wchar_t *textDyn[20]; //!< Text value, if max width, scrolling, or wrapping enabled
+		void WrapLines(); //!< makes textDyn for the wrap
 		int textDynNum; //!< Number of text lines
+		bool ellipsis; //!< cut with "…" (SetEllipsis)
 		char * origText; //!< Original text data (English)
 		int size; //!< Font size
 		int maxWidth; //!< Maximum width of the generated text object (for text wrapping)
@@ -821,8 +856,12 @@ class GuiTooltip : public GuiElement
 		void *operator new[](size_t size);
 		void operator delete[](void *p);		
 
-		//!Gets the element's current scale
+		//!Its own scale only: not its button's. The button grows when
+		//!pointed at (SetEffectGrow): the text grew with it and the box
+		//!did not the same way, the text over its edges (user 24/11)
 		float GetScale();
+		float GetScaleX();
+		float GetScaleY();
 		//!Sets the text of the GuiTooltip element
 		//!\param t Text
 		void SetText(const char * t);
@@ -865,6 +904,9 @@ class GuiButton : public GuiElement
 		//!Sets the button's image on over
 		//!\param i Pointer to GuiImage object
 		void SetImageOver(GuiImage* i);
+		//!The button's images (LookRoundButtonSize gives them another size)
+		GuiImage *GetImage() { return image; }
+		GuiImage *GetImageOver() { return imageOver; }
 		//!Sets the button's image on hold
 		//!\param i Pointer to GuiImage object
 		void SetImageHold(GuiImage* i);
@@ -963,13 +1005,42 @@ class GuiKeyboard : public GuiWindow
 		void operator delete[](void *p);		
 
 		void Update(GuiTrigger * t);
+		// the keys' block: its left edge and width (in the middle of the
+		// screen, 4:3 or 16:9); the buttons under it line up with them
+		static int KeysLeft();
+		static int KeysWidth();
 		char kbtextstr[256];
+		bool enter; //!< the Enter key was pressed (as OK)
 	protected:
+		void PlaceCaret();
+		void ShowText();
+		void MoveCaret(int dir);
+		bool DeleteBack(bool word);
+		void BackHeld(GuiTrigger *t);
+		u64 backHeldAt; // Delete held down since (0: not held): it repeats (user 25/11, as on a phone)
+		u64 backLastAt; // the last character it took away while held
+		void CaretAtX(int x);
+		int PrefixWidth(int bytes);
+		GuiImage * caretImg; // the cursor in the text (user 25/11: it moves)
+		GuiText * measureTxt; // hidden: the width of a piece of the text
+		int caret; // where the next letter goes, in bytes of kbtextstr
+		int dispStart; // the first byte shown in the field
+		int blink; // the frames since the cursor last moved (it blinks)
+		GuiButton * keyEnter;
+		GuiImage * keyEnterImg;
+		GuiImage * keyEnterOverImg;
+		GuiImageData * keyEnterIconData;
+		GuiImage * keyEnterIcon;
+		GuiImageData * keyBackIconData;
+		GuiImage * keyBackIcon;
+		GuiText * keySpaceText;
 		u32 kbtextmaxlen;
 		int shift;
 		int caps;
 		GuiText * kbText;
 		GuiImage * keyTextboxImg;
+		GuiImage * bgPicImg; // the picture of a theme of the SD over it, or NULL
+		GuiImage * panelImg; // new look: the panel behind (a LookBox)
 		GuiText * keyCapsText;
 		GuiImage * keyCapsImg;
 		GuiImage * keyCapsOverImg;
@@ -990,10 +1061,10 @@ class GuiKeyboard : public GuiWindow
 		GuiImage * keyAccentOverImg;
 		GuiButton * keyAccent;
 		int layout; // 0 letters, 1 accented letters and symbols
-		GuiButton * keyBtn[4][11];
-		GuiImage * keyImg[4][11];
-		GuiImage * keyImgOver[4][11];
-		GuiText * keyTxt[4][11];
+		GuiButton * keyBtn[KB_ROWS][11];
+		GuiImage * keyImg[KB_ROWS][11];
+		GuiImage * keyImgOver[KB_ROWS][11];
+		GuiText * keyTxt[KB_ROWS][11];
 		GuiImageData * keyTextbox;
 		GuiImageData * key;
 		GuiImageData * keyOver;
@@ -1002,7 +1073,7 @@ class GuiKeyboard : public GuiWindow
 		GuiImageData * keyLarge;
 		GuiImageData * keyLargeOver;
 		GuiTrigger * trigA;
-		Key keys[2][4][11];
+		Key keys[2][KB_ROWS][11];
 		void AddChar(u16 c);
 		void UpdateLabels();
 };
@@ -1027,6 +1098,7 @@ class GuiKeypad : public GuiWindow
 		u32 kptextmaxlen;
 		GuiText * kpText;
 		GuiImage * keyTextboxImg;
+		GuiImage * panelImg; // new look: the panel behind (a LookBox)
 		GuiText * keyBackText;
 		GuiImage * keyBackImg;
 		GuiImage * keyBackOverImg;
@@ -1052,10 +1124,60 @@ typedef struct _optionlist {
 } OptionList;
 
 //!Display a list of menu options
+//!The scroll bar of the lists (gui_scrollbar.cpp, docs/SCROLLBAR.md)
+#define SB_TEX 4
+struct SbTexData { u8 *data; int w, h; };
+class GuiScrollbar : public GuiElement
+{
+	public:
+		GuiScrollbar(int h);
+		~GuiScrollbar();
+		void SetHeight(int h);
+		//!the list: how many lines, how many on screen, the first one shown
+		void SetList(int total, int visible, int first);
+		//!the first line asked by a click or a drag, -1 if none (once)
+		int TakeFirst();
+		//!taken or held: the rows should not follow the pointer
+		bool Busy();
+		bool Needed();
+		//!how much of it is seen now (0..255), from Show Scroll Bar
+		int Shown(bool pointedList);
+		void Update(GuiTrigger * t);
+		void Draw();
+		void DrawShown(int shown);
+	protected:
+		void Track(int *top, int *len);
+		int ThumbLen();
+		int ThumbTop();
+		int FirstFor(int y);
+		void Make();
+		int total, visible, first;
+		bool dragging;
+		int grab;
+		int paging;
+		KeyRepeat pageRepeat; //!< "next page" while A is held (keys.h)
+		int wantFirst;
+		int holdChan; //!< the remote that took it
+		u64 movedAt;
+		bool hover;
+		int madeStyle;
+		bool madeHover;
+		int madeH, madeThumbH, madePages;
+		SbTexData tex[SB_TEX];
+};
+
 class GuiOptionBrowser : public GuiElement
 {
 	public:
-		GuiOptionBrowser(int w, int s, OptionList * l);
+		GuiOptionBrowser(int w, int s, OptionList * l, int rowHeight = 0);
+		void SetSectionGap(int px); //!< a gap under the first item while it is on top (new look)
+		void SetSubText(int item, const char *t); //!< the line under the name in place of the value
+		//! a section title over an item (small capitals in the accent colour, as
+		//! Settings > Network): the rows go down by it, and only the rows that
+		//! fit in the list's height are shown (user 28/11: sections as in Network)
+		void SetSectionTitle(int item, const char *t);
+		void SetListHeight(int px); //!< where the rows must end (below: the help line)
+		int GetListOffset(); //!< the first item shown
 		~GuiOptionBrowser();
 
 		//!Operator overload: new, delete, new[] and delete[]
@@ -1064,18 +1186,41 @@ class GuiOptionBrowser : public GuiElement
 		void *operator new[](size_t size);
 		void operator delete[](void *p);		
 
+		int IconTextX(); //!< the names after the icons (new look)
 		void SetCol1Position(int x);
 		void SetCol2Position(int x);
 		int FindMenuItem(int c, int d);
+		int ShownCount();
+		int GetPageSize() { return size; } //!< the rows shown at a time
+		int ShownBefore(int item);
+		int ShownAt(int n);
 		int GetClickedOption();
 		int GetSelectedOption();
+		//!Where the list is (first line shown, line chosen) and back to it
+		//!when the screen is made again (settings: back from a change)
+		void GetListPlace(int *offset, int *chosen);
+		void SetListPlace(int offset, int chosen);
 		void ResetState();
 		void Draw();
 		void TriggerUpdate();
 		void ResetText();
 		void Update(GuiTrigger * t);
 		GuiText * optionVal[PAGESIZE];
+		GuiText * optionMore[PAGESIZE];   // new look: "›" on the right (a value to choose)
+		GuiImage * toggleBox[PAGESIZE];   // new look: an On/Off value on a pill (a LookBox)
+		GuiText * toggleTxt[PAGESIZE];
+		bool twoLines;                    // rows tall enough: the value under the name (the drafts)
 	protected:
+		int iconSize; //!< the icons' size in the rows (new look)
+		int sectionGap; //!< SetSectionGap
+		bool rowsWide; //!< FitRows: the rows to the right margin
+		void FitRows();
+		const char *subText[MAX_OPTIONS]; //!< SetSubText
+		const char *sectionTitle[MAX_OPTIONS]; //!< SetSectionTitle
+		GuiText * titleTxt[PAGESIZE];     //!< the section titles shown
+		int listH;                        //!< SetListHeight (0: size rows)
+		int shownRows;                    //!< the rows placed now (fewer than size with titles)
+		int Layout(int offset, int *ys, int *ts); //!< where the rows from offset go: how many fit
 		int optionIndex[PAGESIZE];
 		GuiButton * optionBtn[PAGESIZE];
 		GuiText * optionTxt[PAGESIZE];
@@ -1084,32 +1229,19 @@ class GuiOptionBrowser : public GuiElement
 		GuiImage * optionIcon[PAGESIZE];
 
 		int size;
+		int rowH; //!< height of a row: 32 to 64, Row Size (fix322)
+		int textSize; //!< size of the text of the rows: Row Size when the list was made, kept until the list is closed
+		int col1X, col2X; //!< where the names and the values start
 		int selectedItem;
 		int listOffset;
 		OptionList * options;
 
-		GuiButton * arrowUpBtn;
-		GuiButton * arrowDownBtn;
-
-		GuiImage * scrollbarTopImg;
-		GuiImage * scrollbarMidImg;
-		GuiImage * scrollbarBottomImg;
-		GuiImage * arrowDownImg;
-		GuiImage * arrowDownOverImg;
-		GuiImage * arrowUpImg;
-		GuiImage * arrowUpOverImg;
+		GuiScrollbar * scrollbar; //!< gui_scrollbar.cpp
 
 		GuiImageData * bgOptionsEntry;
 		GuiImageData * bgOptionsEntryOver;
 		GuiImageData * iconSMB;
 		GuiImageData * iconFTP;
-		GuiImageData * scrollbarTop;
-		GuiImageData * scrollbarMid;
-		GuiImageData * scrollbarBottom;
-		GuiImageData * arrowDown;
-		GuiImageData * arrowDownOver;
-		GuiImageData * arrowUp;
-		GuiImageData * arrowUpOver;
 
 		GuiSound * btnSoundOver;
 		GuiSound * btnSoundClick;
@@ -1122,6 +1254,7 @@ class GuiOptionBrowser : public GuiElement
 class GuiFileBrowser : public GuiElement
 {
 	public:
+		int GetRows() { return size; } //!< rows shown (fewer with a bigger Row Size, fix322)
 		GuiFileBrowser(int w, int s);
 		~GuiFileBrowser();
 
@@ -1133,6 +1266,10 @@ class GuiFileBrowser : public GuiElement
 
 		void ResetState();
 		void SetRightCutoff();
+		//!how wide the drawn rows are (new look)
+		int RowWidth();
+		//!the rows to the right margin when the list has no scroll bar (tema-Sorgenti)
+		void FitRows();
 		void ChangeSize(int s);
 		void Draw();
 		void TriggerUpdate();
@@ -1140,32 +1277,36 @@ class GuiFileBrowser : public GuiElement
 		GuiButton * fileList[FILE_PAGESIZE];
 	protected:
 		void MakeEntry(int i);
+		void FillRow(int i, struct _bentry *entry); //!< text and icon of a row (NULL: hidden; BROWSERENTRY)
+		void RefreshDisabled(); //!< the rows filled while disabled under a panel
+		u64 clickedAt[FILE_PAGESIZE]; //!< when a row became CLICKED (0: it is not); see FreeOrphanClick
+		void FreeOrphanClick(int i); //!< a press the menu never took: the row is free again (user 25/11)
 		GuiText * fileListText[FILE_PAGESIZE];
 		GuiImage * fileListBg[FILE_PAGESIZE];
 		GuiImage * fileListBgOver[FILE_PAGESIZE];
 		GuiImage * fileListIcon[FILE_PAGESIZE];
+		GuiImage * badgeBox[FILE_PAGESIZE];  // new look: "watched" on a video with a restore point (a LookBox)
+		GuiText * badgeTxt[FILE_PAGESIZE];
+		int textMaxW, textMaxWBadge;         // the name with and without the badge
+		bool rowsWide;                       // FitRows: the rows to the right margin
 		
 		int size;
+		int rowH; //!< height of a row: 32 to 64, Row Size (fix322)
+		int textSize; //!< size of the text of the rows: Row Size when the list was made, kept until the list is closed
 
-		GuiButton * arrowUpBtn;
-		GuiButton * arrowDownBtn;
-		GuiButton * scrollbarBoxBtn;
+		GuiScrollbar * scrollbar; //!< gui_scrollbar.cpp
 
-		GuiImage * scrollbarTopImg;
-		GuiImage * scrollbarMidImg;
-		GuiImage * scrollbarBottomImg;
-		GuiImage * arrowDownImg;
-		GuiImage * arrowDownOverImg;
-		GuiImage * arrowUpImg;
-		GuiImage * arrowUpOverImg;
-		GuiImage * scrollbarBoxImg;
-		GuiImage * scrollbarBoxOverImg;
 
 		GuiImageData * bgBrowseEntry;
 		GuiImageData * bgBrowseEntryOver;
 		GuiImageData * iconFolder;
 		GuiImageData * iconFolderChecked;
+		GuiImageData * iconList;  // a .m3u / .pls (new look)
+		GuiImageData * iconStar;  // Favourite radios in My Lists
+		GuiImageData * iconStarTV, * iconRadio, * iconTV; // Favourite channels, the kinds of the lists
+		GuiImageData * iconGlobe; // an address of Online Media (new look)
 		GuiImageData * iconFile;
+		GuiImageData * iconVideo; // new look: a video file
 		GuiImageData * iconFileChecked;
 		GuiImageData * iconCheck;
 		GuiImageData * iconPlay;
@@ -1174,15 +1315,6 @@ class GuiFileBrowser : public GuiElement
 		GuiImageData * iconDVD;
 		GuiImageData * iconSMB;
 		GuiImageData * iconFTP;
-		GuiImageData * scrollbarTop;
-		GuiImageData * scrollbarMid;
-		GuiImageData * scrollbarBottom;
-		GuiImageData * arrowDown;
-		GuiImageData * arrowDownOver;
-		GuiImageData * arrowUp;
-		GuiImageData * arrowUpOver;
-		GuiImageData * scrollbarBox;
-		GuiImageData * scrollbarBoxOver;
 
 		GuiSound * btnSoundOver;
 		GuiSound * btnSoundClick;

@@ -42,7 +42,7 @@ import lz   # noqa: E402
 import tpl  # noqa: E402
 import u8   # noqa: E402
 
-NAME = "WiiMC+"
+NAME = os.environ.get("WIIMC_CHANNEL_NAME", "WiiMC+")  # "WiiMC+ test" for the test channel (fix302)
 RED = (228, 31, 43)          # black colour of the old LogoMat: the "MC"
 GOLD = (245, 184, 46)        # gold of the WiiMC+ logos (tools/make_logo.py)
 SUPER = 4                    # shapes drawn 4 times larger, then reduced

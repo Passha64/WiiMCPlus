@@ -1,0 +1,31 @@
+descrizione Area visibile più piccola e spostata (60, 40, 520 x 400): il menu e il video stanno dentro l'area, centrati sul suo centro
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione guiAreaLeft 60
+impostazione guiAreaTop 40
+impostazione guiAreaWidth 520
+impostazione guiAreaHeight 400
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+# cartelle: .., Musica, Video, radio
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+# Video: .., contatore (avi), contatore (mp4)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 4000
+foto video-nell-area
+premi B
+aspetta 2500
+foto menu-nell-area
+fine

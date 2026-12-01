@@ -1,0 +1,53 @@
+descrizione Radio dal vivo: il riproduttore grande si apre da solo quando la radio parte (utente 25/11, scelta 1); B torna alla lista con la striscia, che lo riapre (copertina o titolo)
+durata 150
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 6000
+puntatore-via
+foto riproduttore-radio
+premi B
+aspetta 3000
+foto tornato-alla-lista
+aspetta 4000
+foto striscia-dopo
+punta 200 420
+aspetta 1500
+foto striscia-accesa
+premi A
+aspetta 3000
+puntatore-via
+foto riaperto
+premi B
+aspetta 3000
+punta 506 406
+aspetta 1500
+foto tasto-ingrandisci
+premi A
+aspetta 3000
+puntatore-via
+foto riaperto-col-tasto
+fine
+atteso radio: 128 kbit/s, reserve 4 s before playing
+atteso AUDIO: 44100 Hz
+atteso browser: a radio started: the player opens
+atteso browser: the strip opens the player
+vietato radio: connection lost

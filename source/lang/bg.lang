@@ -684,6 +684,15 @@ msgstr "Това видео е %dx%d: твърде голямо за Wii (мак
 msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
 msgstr "Възпроизвеждането е спряно: това видео (%dx%d) е твърде тежко за плавно възпроизвеждане на Wii. Преобразувайте го в 640x480 (H.264 Baseline или XviD)."
 
+msgid "Playback stopped: the Wii does not have enough memory for this channel (%dx%d). Choose a channel at 480p or lower."
+msgstr "Възпроизвеждането е спряно: Wii няма достатъчно памет за този канал (%dx%d). Изберете канал с 480p или по-малко."
+
+msgid "Playback stopped: the Wii does not have enough memory for this video (%dx%d). Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "Възпроизвеждането е спряно: Wii няма достатъчно памет за това видео (%dx%d). Конвертирайте го в 640x480 (H.264 Baseline или XviD)."
+
+msgid "Playback stopped: the Wii does not have enough memory for this file."
+msgstr "Възпроизвеждането е спряно: Wii няма достатъчно памет за този файл."
+
 msgid "Video not supported"
 msgstr "Видеото не се поддържа"
 
@@ -1196,3 +1205,1648 @@ msgstr "Няма данни"
 
 msgid "Server not responding"
 msgstr "Сървърът не отговаря"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii не успя да се свърже с мрежата. Проверете връзката в Настройки на Wii (и, ако използвате USB мрежов адаптер, дали е включен)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USB устройството не отговаря. Може да не получава достатъчно захранване от Wii: опитайте със захранван USB хъб или извадете други USB устройства."
+
+
+msgid "Open the player"
+msgstr "Отвори плеъра"
+
+msgid "Stable Click"
+msgstr "Стабилен клик"
+
+msgid "Sticky Rows"
+msgstr "Залепващи редове"
+
+msgid "Steady Pointer"
+msgstr "Без треперене"
+
+msgid "Light"
+msgstr "Леко"
+
+msgid "Strong"
+msgstr "Силно"
+
+msgid "Pointer"
+msgstr "Курсор"
+
+msgid "Anonymous"
+msgstr "Анонимно"
+
+msgid "Sources"
+msgstr "Източници"
+
+msgid "DLNA Folder Memory"
+msgstr "Памет за DLNA папки"
+
+msgid "Row Size"
+msgstr "Размер на реда"
+
+msgid "Normal"
+msgstr "Нормално"
+
+msgid "Small"
+msgstr "Малко"
+
+msgid "Large"
+msgstr "Голямо"
+
+msgid "Extra Large"
+msgstr "Много голямо"
+
+msgid "Radio Buffer"
+msgstr "Буфер на радиото"
+
+msgid "The device with the WiiMC+ folder was removed. Settings and resume points will not be saved until it is put back."
+msgstr "Устройството с папката на WiiMC+ беше извадено. Настройките и точките за продължаване няма да се запазват, докато не бъде върнато."
+
+msgid "Playback stopped"
+msgstr "Възпроизвеждането спря"
+
+msgid "The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."
+msgstr "Видеото не отговаряше от 20 секунди и беше затворено. Сървърът или устройството може да са спрели да изпращат данни: опитайте отново."
+
+msgid "Visible Area"
+msgstr "Видима област"
+
+msgid "Whole picture"
+msgstr "Цялата картина"
+
+msgid "Position"
+msgstr "Позиция"
+
+msgid "Reset"
+msgstr "Нулиране"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Make the frame touch the edges of the screen: the corners must be just visible."
+msgstr "Докарайте рамката до краищата на екрана: ъглите трябва да се виждат точно."
+
+msgid "Arrows: move the frame. A: change its size instead. B: leave without changes."
+msgstr "Стрелки: преместване на рамката. A: промяна на размера. B: изход без промени."
+
+msgid "Arrows: wider, narrower, taller, shorter. A: move it instead. B: leave without changes."
+msgstr "Стрелки: по-широко, по-тясно, по-високо, по-ниско. A: преместване. B: изход без промени."
+
+msgid "Interface Zoom"
+msgstr "Мащаб на интерфейса"
+
+msgid "Scroll Bar"
+msgstr "Скрол лента"
+
+msgid "Scroll Bar Click"
+msgstr "Клик върху лентата"
+
+msgid "Show Scroll Bar"
+msgstr "Покажи лентата"
+
+msgid "Held Up/Down"
+msgstr "Задържане нагоре/надолу"
+
+msgid "Dots"
+msgstr "Точки"
+
+msgid "Dots, light"
+msgstr "Точки, светло"
+
+msgid "Dots, soft"
+msgstr "Точки, меко"
+
+msgid "Equaliser"
+msgstr "Еквалайзер"
+
+msgid "Glass"
+msgstr "Стъкло"
+
+msgid "Equaliser, with track"
+msgstr "Еквалайзер, с релса"
+
+msgid "Glass, with track"
+msgstr "Стъкло, с релса"
+
+msgid "Go to the spot"
+msgstr "Към мястото"
+
+msgid "Next page"
+msgstr "Следваща стр."
+
+msgid "When scrolling"
+msgstr "При превъртане"
+
+msgid "When pointed"
+msgstr "При посочване"
+
+msgid "Progressive"
+msgstr "Ускоряващо"
+
+msgid "Constant"
+msgstr "Постоянно"
+
+msgid "Starting the network..."
+msgstr "Стартиране на мрежата..."
+
+msgid "Start Network"
+msgstr "Старт на мрежата"
+
+msgid "At Start"
+msgstr "При старт"
+
+msgid "When Needed"
+msgstr "Само при нужда"
+
+msgid "Connection lost"
+msgstr "Връзката се прекъсна"
+
+msgid "Waiting for it to come back..."
+msgstr "Изчакване да се възстанови..."
+
+msgid "Connection lost: waiting for it to come back..."
+msgstr "Връзката се прекъсна: изчакване да се възстанови..."
+
+msgid "The connection was lost for 10 minutes: playback stopped. Check the cable or the WiFi and the internet connection, then try again."
+msgstr "Връзката беше прекъсната за 10 минути: възпроизвеждането спря. Проверете кабела или WiFi и интернет връзката, после опитайте отново."
+
+msgid "Queue"
+msgstr "Опашка"
+
+msgid "Live"
+msgstr "На живо"
+
+msgid "watched"
+msgstr "гледано"
+
+msgid "Go to..."
+msgstr "Към..."
+
+msgid "Start"
+msgstr "Начало"
+
+msgid "End"
+msgstr "Край"
+
+msgid "Page"
+msgstr "Стр."
+
+msgid "items"
+msgstr "елемента"
+
+msgid "page"
+msgstr "страница"
+
+msgid "of"
+msgstr "от"
+
+msgid "Now playing"
+msgstr "Възпроизвежда се"
+
+msgid "ends at"
+msgstr "свършва в"
+
+msgid "LIVE"
+msgstr "НА ЖИВО"
+
+msgid "ON AIR"
+msgstr "В ЕФИР"
+
+msgid "Listening since"
+msgstr "Слушате от"
+
+msgid "previous / next station"
+msgstr "предишна / следваща станция"
+
+msgid "UP NEXT"
+msgstr "СЛЕДВА"
+
+msgid "Repeat: all"
+msgstr "Повтор: всички"
+
+msgid "Repeat: one"
+msgstr "Повтор: една"
+
+msgid "change channel"
+msgstr "смяна на канал"
+
+msgid "now"
+msgstr "сега"
+
+msgid "QUEUE"
+msgstr "В ОПАШКАТА"
+
+msgid "Reserve"
+msgstr "Резерв"
+
+msgid "Language, theme, start"
+msgstr "Език, тема, старт"
+
+msgid "Speed, scrolling"
+msgstr "Скорост, превъртане"
+
+msgid "Visible area, zoom"
+msgstr "Видима област, мащаб"
+
+msgid "Resume, next video"
+msgstr "Продължаване, следващо видео"
+
+msgid "Order, volume"
+msgstr "Ред, сила на звука"
+
+msgid "Language, look"
+msgstr "Език, вид"
+
+msgid "Covers, screensaver"
+msgstr "Обложки, скрийнсейвър"
+
+msgid "Quality, cache"
+msgstr "Качество, кеш"
+
+msgid "Shares, connection"
+msgstr "Споделени папки, връзка"
+
+msgid "Languages, menus"
+msgstr "Езици, менюта"
+
+msgid "The language of the sound, when the video has more than one."
+msgstr "Езикът на звука, когато видеото има повече от един."
+
+msgid "A video starts again from where you stopped watching it."
+msgstr "Видеото започва отново от мястото, където сте спрели да го гледате."
+
+msgid "At the end of a video, the next one of the folder starts."
+msgstr "В края на видеото започва следващото от папката."
+
+msgid "How much of a video from the network is loaded before it starts."
+msgstr "Колко от видеото от мрежата се зарежда, преди да започне."
+
+msgid "Pg."
+msgstr "Стр."
+
+msgid "+ / - to change"
+msgstr "+ / - за промяна"
+
+msgid "B = Cancel"
+msgstr "B = Отказ"
+
+msgid "Space"
+msgstr "Интервал"
+
+msgid "Original artwork"
+msgstr "Оригинална графика"
+
+msgid "Original logo"
+msgstr "Оригинално лого"
+
+msgid "Remember the DLNA folders"
+msgstr "Запомняне на DLNA папките"
+
+msgid "Yes: back to the last folder"
+msgstr "Да: отваря последната папка"
+
+msgid "No: it starts from the beginning"
+msgstr "Не: започва се отначало"
+
+msgid "YOUR SHARES"
+msgstr "ВАШИТЕ ПАПКИ"
+
+msgid "Add SMB"
+msgstr "Добави SMB"
+
+msgid "Add FTP"
+msgstr "Добави FTP"
+
+msgid "port"
+msgstr "порт"
+
+msgid "Muted"
+msgstr "Без звук"
+
+msgid "Mute"
+msgstr "Без звук"
+
+msgid "Only one track"
+msgstr "Само една писта"
+
+msgid "%d of %d"
+msgstr "%d от %d"
+
+msgid "Audio"
+msgstr "Звук"
+
+msgid "Italian"
+msgstr "Италиански"
+
+msgid "English"
+msgstr "Английски"
+
+msgid "Spanish"
+msgstr "Испански"
+
+msgid "French"
+msgstr "Френски"
+
+msgid "German"
+msgstr "Немски"
+
+msgid "Portuguese"
+msgstr "Португалски"
+
+msgid "Russian"
+msgstr "Руски"
+
+msgid "Dutch"
+msgstr "Нидерландски"
+
+msgid "Polish"
+msgstr "Полски"
+
+msgid "None"
+msgstr "Няма"
+
+msgid "Audio and subtitles"
+msgstr "Звук и субтитри"
+
+msgid "Picture format"
+msgstr "Формат"
+
+msgid "LANGUAGE"
+msgstr "ЕЗИК"
+
+msgid "SUBTITLES"
+msgstr "СУБТИТРИ"
+
+msgid "A: choose · B: close"
+msgstr "A: избор · B: затваряне"
+
+msgid "Track %d"
+msgstr "Писта %d"
+
+msgid "No side bands"
+msgstr "Без ленти отстрани"
+
+msgid "No top and bottom bands"
+msgstr "Без ленти отгоре и отдолу"
+
+msgid "Stretch"
+msgstr "Разпъване"
+
+msgid "Favourites"
+msgstr "Любими"
+
+msgid "Save to a list"
+msgstr "Запис в списък"
+
+msgid "A: add / remove · B: close"
+msgstr "A: добавяне / махане · B: затваряне"
+
+msgid "New list…"
+msgstr "Нов списък…"
+
+msgid "List name"
+msgstr "Име на списъка"
+
+msgid "The list could not be saved."
+msgstr "Списъкът не можа да бъде записан."
+
+msgid "OPTIONS"
+msgstr "ОПЦИИ"
+
+msgid "Rename"
+msgstr "Преименувай"
+
+msgid "Remove from the list"
+msgstr "Махни от списъка"
+
+msgid "Move up"
+msgstr "Нагоре"
+
+msgid "Move down"
+msgstr "Надолу"
+
+msgid "Save to a list…"
+msgstr "Запис в списък…"
+
+msgid "Rename list"
+msgstr "Преименувай списък"
+
+msgid "Delete list"
+msgstr "Изтрий списък"
+
+msgid "New name of the list · was: %s"
+msgstr "Ново име на списъка · беше: %s"
+
+msgid "There is already a list with this name, or it could not be renamed."
+msgstr "Вече има списък с това име или не можа да бъде преименуван."
+
+msgid "Delete the list?"
+msgstr "Да се изтрие ли списъкът?"
+
+msgid "The list could not be deleted."
+msgstr "Списъкът не можа да бъде изтрит."
+
+msgid "Favourite radios"
+msgstr "Любими радиостанции"
+
+msgid "Favourite channels"
+msgstr "Любими канали"
+
+msgid "New radio list…"
+msgstr "Нов списък с радиа…"
+
+msgid "New channel list…"
+msgstr "Нов списък с канали…"
+
+msgid "RADIO OR TV?"
+msgstr "РАДИО ИЛИ ТВ?"
+
+msgid "Radio stations"
+msgstr "Радиостанции"
+
+msgid "TV channels"
+msgstr "ТВ канали"
+
+msgid "Repeat"
+msgstr "Повтор"
+
+msgid "The Whole Queue"
+msgstr "Цялата опашка"
+
+msgid "One Song"
+msgstr "Една песен"
+
+msgid "Stop after this song"
+msgstr "Спри след тази песен"
+
+msgid "Don't stop after this song"
+msgstr "Не спирай след тази песен"
+
+msgid "Repeat: off"
+msgstr "Повтор: изкл."
+
+msgid "Repeat: the whole queue"
+msgstr "Повтор: цялата опашка"
+
+msgid "Repeat: this song"
+msgstr "Повтор: тази песен"
+
+msgid "Shuffle: on"
+msgstr "Разбъркване: вкл."
+
+msgid "Shuffle: off"
+msgstr "Разбъркване: изкл."
+
+msgid "The songs of the queue in a random order."
+msgstr "Песните от опашката в случаен ред."
+
+msgid "At the end of the queue it starts again, or the same song plays again."
+msgstr "В края на опашката започва отначало или същата песен се пуска пак."
+
+msgid "Non-stop music"
+msgstr "Музика без прекъсване"
+
+msgid "Non-stop Music"
+msgstr "Музика без прекъсване"
+
+msgid "Non-stop Radio"
+msgstr "Радио без прекъсване"
+
+msgid "Radio of non-stop music"
+msgstr "Радио с непрекъсната музика"
+
+msgid "It starts when the queue is over"
+msgstr "Започва, когато опашката свърши"
+
+msgid "Your favourite radios are empty: save a radio with its star first."
+msgstr "Любимите ви радиостанции са празни: първо запазете радио със звездичката му."
+
+msgid "When the queue is over (Repeat off), a favourite radio starts."
+msgstr "Когато опашката свърши (при изключено повторение), започва любима радиостанция."
+
+msgid "The favourite radio that starts when the queue is over."
+msgstr "Любимата радиостанция, която започва, когато опашката свърши."
+
+msgid "No radio"
+msgstr "Без радио"
+
+msgid "Shuffle, repeat, non-stop"
+msgstr "Разбъркване, повторение, без прекъсване"
+
+msgid "Screen unreadable? Hold B"
+msgstr "Екранът не се чете? Задръжте B"
+
+msgid "to start with the basic look."
+msgstr "за да стартирате с основния вид."
+
+msgid "Purple"
+msgstr "Лилаво"
+
+msgid "Graphite coral"
+msgstr "Графит с корал"
+
+msgid "Graphite blue"
+msgstr "Графит със синьо"
+
+msgid "Graphite gold"
+msgstr "Графит със злато"
+
+msgid "Night"
+msgstr "Нощ"
+
+msgid "A: try the theme · B: close"
+msgstr "A: пробвай темата · B: затвори"
+
+msgid "Black Wii"
+msgstr "Черно Wii"
+
+msgid "Black Wii red"
+msgstr "Черно Wii, червено"
+
+msgid "Black Wii purple"
+msgstr "Черно Wii, лилаво"
+
+msgid "Black Wii gold"
+msgstr "Черно Wii, златно"
+
+msgid "Wii red"
+msgstr "Червено Wii"
+
+msgid "Wii purple"
+msgstr "Лилаво Wii"
+
+msgid "Wii gold"
+msgstr "Златно Wii"
+
+msgid "Paper"
+msgstr "Хартия"
+
+msgid "Language and start"
+msgstr "Език и старт"
+
+msgid "Turning off"
+msgstr "Изключване"
+
+msgid "Problems"
+msgstr "Проблеми"
+
+msgid "Lists"
+msgstr "Списъци"
+
+msgid "Wii Remote"
+msgstr "Wii Remote"
+
+msgid "The TV"
+msgstr "ТВ"
+
+msgid "In the evening"
+msgstr "Вечер"
+
+msgid "Language and resume"
+msgstr "Език и продължаване"
+
+msgid "Picture and sound"
+msgstr "Картина и звук"
+
+msgid "Buttons"
+msgstr "Бутони"
+
+msgid "Videos from the network"
+msgstr "Видео от мрежата"
+
+msgid "Order"
+msgstr "Ред"
+
+msgid "When the queue ends"
+msgstr "Когато опашката свърши"
+
+msgid "Listening"
+msgstr "Слушане"
+
+msgid "Which ones"
+msgstr "Кои"
+
+msgid "How they look"
+msgstr "Как изглеждат"
+
+msgid "Corrections"
+msgstr "Корекции"
+
+msgid "When"
+msgstr "Кога"
+
+msgid "What it shows"
+msgstr "Какво показва"
+
+msgid "Channels and videos"
+msgstr "Канали и видео"
+
+msgid "Security"
+msgstr "Сигурност"
+
+msgid "How they open"
+msgstr "Как се отварят"
+
+msgid "The folders"
+msgstr "Папките"
+
+msgid "Radio"
+msgstr "Радио"
+
+msgid "Look"
+msgstr "Вид"
+
+msgid "Pointer and Remote"
+msgstr "Курсор и дистанционно"
+
+msgid "Screensaver"
+msgstr "Скрийнсейвър"
+
+msgid "Folders"
+msgstr "Папки"
+
+msgid "Online"
+msgstr "Онлайн"
+
+msgid "Starting Section"
+msgstr "Начален раздел"
+
+msgid "Darker Screen"
+msgstr "По-тъмен екран"
+
+msgid "Show Subtitles"
+msgstr "Покажи субтитри"
+
+msgid "Repeats in Game Music"
+msgstr "Повторения в музика от игри"
+
+msgid "No repeats"
+msgstr "Без повторения"
+
+msgid "1 time"
+msgstr "1 път"
+
+msgid "%d times"
+msgstr "%d пъти"
+
+msgid "Less shaking of the pointer when the hand trembles."
+msgstr "По-малко треперене на курсора, когато ръката трепери."
+
+msgid "The pointer stays on a row even if it just goes past its edge."
+msgstr "Курсорът остава върху реда, дори само да мине покрай ръба му."
+
+msgid "Pressing A, the pointer stops a moment: the click does not slip."
+msgstr "При натискане на A курсорът спира за миг: кликът не се изплъзва."
+
+msgid "Where a click on the scroll bar takes the list."
+msgstr "Накъде води клик върху лентата за превъртане."
+
+msgid "How the list moves while Up or Down is held."
+msgstr "Как се движи списъкът при задържане на Нагоре или Надолу."
+
+msgid "The remote shakes a little when the pointer goes over a button."
+msgstr "Дистанционното вибрира леко, когато курсорът мине върху бутон."
+
+msgid "What the Power button of the remote does."
+msgstr "Какво прави бутонът Power на дистанционното."
+
+msgid "The language of the menus and of the messages."
+msgstr "Езикът на менютата и съобщенията."
+
+msgid "The section WiiMC+ opens on."
+msgstr "Разделът, в който се отваря WiiMC+."
+
+msgid "Turns the Wii off after a time."
+msgstr "Изключва Wii след определено време."
+
+msgid "Turns the Wii off if nothing is touched and nothing plays."
+msgstr "Изключва Wii, ако нищо не се докосва и нищо не се възпроизвежда."
+
+msgid "Where you go when you leave WiiMC+."
+msgstr "Къде отивате, когато излезете от WiiMC+."
+
+msgid "Keeps a record of what happens, to send if something goes wrong."
+msgstr "Записва какво се случва, за да се изпрати при проблем."
+
+msgid "The colours and pictures of WiiMC+."
+msgstr "Цветовете и картините на WiiMC+."
+
+msgid "The menus a little bigger. Videos are not changed."
+msgstr "Малко по-големи менюта. Видеата не се променят."
+
+msgid "How the bar on the right of the lists looks."
+msgstr "Как изглежда лентата вдясно от списъците."
+
+msgid "Film.mkv, or Film only."
+msgstr "Film.mkv или само Film."
+
+msgid "Where the menu is drawn: all of it inside the TV."
+msgstr "Къде се рисува менюто: изцяло вътре в ТВ."
+
+msgid "The picture of the videos bigger or smaller."
+msgstr "Картината на видеата по-голяма или по-малка."
+
+msgid "The picture of the videos moved."
+msgstr "Картината на видеата преместена."
+
+msgid "A wide video on a 4:3 TV: with bands, or the whole screen."
+msgstr "Широко видео на ТВ 4:3: с ленти или на цял екран."
+
+msgid "Big videos drawn in more pieces: sharper, a little slower."
+msgstr "Големите видеа се рисуват на повече парчета: по-ясно, малко по-бавно."
+
+msgid "European videos without jerks, if the TV accepts it. Component only."
+msgstr "Европейски видеа без накъсване, ако ТВ го приема. Само component."
+
+msgid "240p: the picture of old consoles, for CRT TVs."
+msgstr "240p: картината на старите конзоли, за ТВ с кинескоп."
+
+msgid "Less flicker of thin lines on CRT TVs."
+msgstr "По-малко трептене на тънките линии на ТВ с кинескоп."
+
+msgid "The picture as wide as the TV signal."
+msgstr "Картината толкова широка, колкото е сигналът на ТВ."
+
+msgid "How the lines of the picture are sent to the TV."
+msgstr "Как линиите на картината се изпращат към ТВ."
+
+msgid "Menus and videos darker, to watch in the evening. Turns Deflicker off."
+msgstr "По-тъмни менюта и видеа за вечерно гледане. Изключва Против трептене."
+
+msgid "If a video is too heavy, some frames are skipped."
+msgstr "Ако видео е твърде тежко, някои кадри се пропускат."
+
+msgid "Lighter videos, a little more blocky."
+msgstr "По-леки видеа, малко по-блокови."
+
+msgid "Low voices louder, loud bangs softer."
+msgstr "Усилва тихите гласове, смекчава силните удари."
+
+msgid "With a sound system: the sound later or earlier than the picture."
+msgstr "При аудиосистема: звукът преди или след картината."
+
+msgid "How far back the button goes."
+msgstr "Колко назад отива бутонът."
+
+msgid "How far forward the button goes."
+msgstr "Колко напред отива бутонът."
+
+msgid "Longer: it starts later, but stops less if the network slows down."
+msgstr "По-дълго: започва по-късно, но спира по-рядко при бавна мрежа."
+
+msgid "The volume music starts with."
+msgstr "Силата на звука, с която започва музиката."
+
+msgid "The name of the file, or the title written in the song."
+msgstr "Името на файла или заглавието, записано в песента."
+
+msgid "The cover big while the music plays."
+msgstr "Голяма обложка, докато свири музиката."
+
+msgid "ADX and BRSTM only: how many times the song starts again from its loop."
+msgstr "Само ADX и BRSTM: колко пъти песента започва отново от цикъла си."
+
+msgid "With No, only the forced ones start (other languages, signs)."
+msgstr "При Не започват само принудителните (други езици, надписи)."
+
+msgid "Which subtitles to choose, when a video has more than one."
+msgstr "Кои субтитри да се изберат, ако видеото има няколко."
+
+msgid "The size of the letters."
+msgstr "Размерът на буквите."
+
+msgid "The colour of the letters."
+msgstr "Цветът на буквите."
+
+msgid "Letters all as wide, as on American TV captions."
+msgstr "Букви с еднаква ширина, като в американските ТВ субтитри."
+
+msgid "If the subtitles come before or after the voice."
+msgstr "Дали субтитрите идват преди или след гласа."
+
+msgid "If the letters come out wrong, the language of the text."
+msgstr "Ако буквите излизат грешни: езикът на текста."
+
+msgid "After how long without touching anything it starts."
+msgstr "След колко време без докосване се включва."
+
+msgid "A still picture gets darker (CRT and plasma TVs)."
+msgstr "Неподвижната картина потъмнява (ТВ с кинескоп и плазмени)."
+
+msgid "The cover of the song playing."
+msgstr "Обложката на песента, която свири."
+
+msgid "The pictures of the Banner Folder, in the Videos section."
+msgstr "Картините от папката с банери, в раздела Видео."
+
+msgid "Higher: a sharper picture, but heavier for the Wii."
+msgstr "По-високо: по-ясна картина, но по-тежко за Wii."
+
+msgid "If a channel is too heavy, some frames are skipped."
+msgstr "Ако канал е твърде тежък, някои кадри се пропускат."
+
+msgid "Lighter channels, a little more blocky."
+msgstr "По-леки канали, малко по-блокови."
+
+msgid "A channel the Wii cannot play smoothly stops and says so."
+msgstr "Канал, който Wii не може да пуска плавно, спира и казва за това."
+
+msgid "Longer: fewer breaks when the network slows down."
+msgstr "По-дълго: по-малко прекъсвания при бавна мрежа."
+
+msgid "Checks that the https sites are the real ones."
+msgstr "Проверява дали https сайтовете са истинските."
+
+msgid "Each section starts from its folder, or from the last one opened."
+msgstr "Всеки раздел започва от своята папка или от последно отворената."
+
+msgid "Where the Videos section opens."
+msgstr "Къде се отваря разделът Видео."
+
+msgid "Where the Music section opens."
+msgstr "Къде се отваря разделът Музика."
+
+msgid "Where the covers are taken from."
+msgstr "Откъде се вземат обложките."
+
+msgid "The pictures of the screensaver."
+msgstr "Картините на скрийнсейвъра."
+
+msgid "Where your lists are saved."
+msgstr "Къде се записват списъците ви."
+
+msgid "The file of the channels and radios."
+msgstr "Файлът с каналите и радиостанциите."
+
+msgid "The menu of the disc, or straight to the film."
+msgstr "Менюто на диска или направо филмът."
+
+msgid "Video DVDs: only some Wii consoles can read them."
+msgstr "DVD с видео: само някои Wii могат да ги четат."
+
+msgid "Nothing"
+msgstr "Нищо"
+
+msgid "Not set"
+msgstr "—"
+
+msgid "Connection"
+msgstr "Връзка"
+
+msgid "Your shares"
+msgstr "Вашите папки"
+
+msgid "Pointer Stability"
+msgstr "Стабилност на курсора"
+
+msgid "Free"
+msgstr "Свободно"
+
+msgid "Stable"
+msgstr "Стабилно"
+
+msgid "Very Stable"
+msgstr "Много стабилно"
+
+msgid "Free: no help"
+msgstr "Свободно: без помощ"
+
+msgid "Normal: less shaking, the click does not slip"
+msgstr "Нормално: по-малко треперене, кликът не се изплъзва"
+
+msgid "Very Stable: shaking filtered out more"
+msgstr "Много стабилно: треперенето се филтрира повече"
+
+msgid "Less shaking and a click that does not slip."
+msgstr "По-малко треперене и клик, който не се изплъзва."
+
+msgid "Heavy Video Smoothness"
+msgstr "Плавност на тежките видеа"
+
+msgid "Best Quality"
+msgstr "Най-добро качество"
+
+msgid "Smoothest"
+msgstr "Най-плавно"
+
+msgid "If a video jerks, less detail to keep it smooth."
+msgstr "Ако видеото се накъсва, по-малко детайл за плавност."
+
+msgid "Channel Smoothness"
+msgstr "Плавност на каналите"
+
+msgid "Quality"
+msgstr "Качество"
+
+msgid "Smoothness"
+msgstr "Плавност"
+
+msgid "Quality: frames skipped only when needed"
+msgstr "Качество: кадри се пропускат само при нужда"
+
+msgid "If a channel jerks, less detail to keep it smooth."
+msgstr "Ако каналът се накъсва, по-малко детайл за плавност."
+
+msgid "Short"
+msgstr "Кратко"
+
+msgid "Long"
+msgstr "Дълго"
+
+msgid "Very Long"
+msgstr "Много дълго"
+
+msgid "Longest"
+msgstr "Най-дълго"
+
+msgid "Stable: also keeps the pointer on the row"
+msgstr "Стабилно: освен това курсорът остава върху реда"
+
+msgid "Best Quality: every frame"
+msgstr "Най-добро качество: всички кадри"
+
+msgid "Normal: frames skipped only when needed"
+msgstr "Нормално: кадри се пропускат само при нужда"
+
+msgid "Smoothest: less detail, smoother"
+msgstr "Най-плавно: по-малко детайл, по-плавно"
+
+msgid "Smoothness: less detail, smoother"
+msgstr "Плавност: по-малко детайл, по-плавно"
+
+msgid "Automatic"
+msgstr "Автоматично"
+
+msgid "Western Europe"
+msgstr "Западна Европа"
+
+msgid "Central Europe"
+msgstr "Централна Европа (полски, чешки…)"
+
+msgid "Cyrillic"
+msgstr "Кирилица"
+
+msgid "Simplified Chinese"
+msgstr "Опростен китайски"
+
+msgid "Traditional Chinese"
+msgstr "Традиционен китайски"
+
+msgid "Language of the Subtitle Text"
+msgstr "Език на текста на субтитрите"
+
+msgid "European Videos at 576p"
+msgstr "Европейски видеа на 576p"
+
+msgid "During Videos Only"
+msgstr "Само по време на видеа"
+
+msgid "Off: the Wii's usual picture"
+msgstr "Изкл.: обичайната картина на Wii"
+
+msgid "During Videos Only: the Videos area and DVDs"
+msgstr "Само по време на видеа: раздел Видео и DVD"
+
+msgid "Always: the menu too"
+msgstr "Винаги: и менюто"
+
+msgid "Black screen with a new TV? With Always: hold B at the start-up screen."
+msgstr "Черен екран с нов ТВ? При Винаги: задръжте B на началния екран."
+
+msgid "Can you see this screen well?"
+msgstr "Виждате ли добре този екран?"
+
+msgid "Yes, keep it"
+msgstr "Да, запази"
+
+msgid "No, go back"
+msgstr "Не, назад"
+
+msgid "It goes back by itself in %d s."
+msgstr "Връща се сам след %d с."
+
+msgid "Your TV does not accept 576p."
+msgstr "Вашият ТВ не приема 576p."
+
+msgid "Black screen or trouble with the theme?"
+msgstr "Черен екран или проблеми с темата?"
+
+msgid "Hold B to put back the default theme and picture."
+msgstr "Задръжте B, за да върнете темата и картината по подразбиране."
+
+msgid "Calibrate the TV"
+msgstr "Калибриране на ТВ"
+
+msgid "The TV, the sound and the edges of the screen."
+msgstr "ТВ, звукът и краищата на екрана."
+
+msgid "Not done"
+msgstr "Предстои"
+
+msgid "Redo: the Wii changed"
+msgstr "Повторете: Wii се промени"
+
+msgid "Let's make WiiMC+ look right on your TV"
+msgstr "Нека настроим WiiMC+ да изглежда добре на вашия ТВ"
+
+msgid "It takes a minute. What the Wii's settings already say:"
+msgstr "Отнема минута. Това вече го прочетох от настройките на Wii:"
+
+msgid "Frequency"
+msgstr "Честота"
+
+msgid "480p output"
+msgstr "Изход 480p"
+
+msgid "Sound"
+msgstr "Звук"
+
+msgid "Mono"
+msgstr "Моно"
+
+msgid "Stereo"
+msgstr "Стерео"
+
+msgid "Surround"
+msgstr "Съраунд"
+
+msgid "Later"
+msgstr "По-късно"
+
+msgid "Begin"
+msgstr "Започни"
+
+msgid "Next step"
+msgstr "Напред"
+
+msgid "STEP %d OF %d"
+msgstr "СТЪПКА %d ОТ %d"
+
+msgid "Which TV do you use?"
+msgstr "Какъв ТВ използвате?"
+
+msgid "CRT TV"
+msgstr "ТВ с кинескоп (CRT)"
+
+msgid "Thicker text and less flicker of thin lines"
+msgstr "По-плътен текст и по-малко трептене на тънките линии"
+
+msgid "Flat TV or projector"
+msgstr "Плосък ТВ или проектор"
+
+msgid "LCD, plasma, OLED, projector: a sharper picture"
+msgstr "LCD, плазма, OLED, проектор: по-ясна картина"
+
+msgid "Which videos do you watch most?"
+msgstr "Какви видеа гледате най-често?"
+
+msgid "Asked because of the component cable with 480p."
+msgstr "Питам, защото имате component кабел с 480p."
+
+msgid "From the internet or American"
+msgstr "От интернет или американски"
+
+msgid "30 or 60 frames: it stays at 60 Hz"
+msgstr "30 или 60 кадъра: остава на 60 Hz"
+
+msgid "European (TV, PAL DVDs)"
+msgstr "Европейски (ТВ, PAL DVD)"
+
+msgid "25 or 50 frames: 576p 50 Hz, without jerks. A test first."
+msgstr "25 или 50 кадъра: 576p 50 Hz, без накъсване. Първо тест."
+
+msgid "Where does the sound come from?"
+msgstr "Откъде идва звукът?"
+
+msgid "From the TV"
+msgstr "От ТВ"
+
+msgid "No delay to set"
+msgstr "Без закъснение"
+
+msgid "A sound system"
+msgstr "Аудиосистема"
+
+msgid "Soundbar, amplifier... the sound may come late"
+msgstr "Саундбар, усилвател… звукът може да закъснява"
+
+msgid "Sound later by"
+msgstr "Звукът закъснява с"
+
+msgid "Can you see all four corners?"
+msgstr "Виждате ли и четирите ъгъла?"
+
+msgid "Menu edges: the corners must touch the edges of the TV. The other buttons: the picture of the videos, and pictures to set brightness and colours on the TV."
+msgstr "Краища на менюто: ъглите трябва да докосват краищата на ТВ. Другите бутони: картината на видеата и картини за настройка на яркостта и цветовете на ТВ."
+
+msgid "Menu edges"
+msgstr "Краища на менюто"
+
+msgid "Video picture"
+msgstr "Картина на видеата"
+
+msgid "Colour bars"
+msgstr "Цветни ленти"
+
+msgid "Test card"
+msgstr "Тестова таблица"
+
+msgid "A or B: back"
+msgstr "A или B: назад"
+
+msgid "Done! What I set"
+msgstr "Готово! Какво настроих"
+
+msgid "CRT TV: thin lines without flicker"
+msgstr "ТВ с кинескоп: тънки линии без трептене"
+
+msgid "Flat TV: the picture as wide as the signal"
+msgstr "Плосък ТВ: картината толкова широка, колкото е сигналът"
+
+msgid "The picture as the Wii sends it"
+msgstr "Картината, както я изпраща Wii"
+
+msgid "European videos at 576p 50 Hz"
+msgstr "Европейски видеа на 576p 50 Hz"
+
+msgid "Your TV does not accept 576p: 60 Hz as before"
+msgstr "Вашият ТВ не приема 576p: 60 Hz както преди"
+
+msgid "60 Hz, the videos from the internet"
+msgstr "60 Hz, за видеата от интернет"
+
+msgid "Sound from the TV: no delay"
+msgstr "Звук от ТВ: без закъснение"
+
+msgid "Sound system: the picture waits %d ms"
+msgstr "Аудиосистема: картината изчаква %d ms"
+
+msgid "Menu edges as you set them"
+msgstr "Краища на менюто, както сте ги настроили"
+
+msgid "Redo"
+msgstr "Повтори"
+
+msgid "Narrow Videos on 4:3 TV"
+msgstr "Тесни видеа на ТВ 4:3"
+
+msgid "Whole"
+msgstr "Цяло"
+
+msgid "Fill"
+msgstr "Запълни"
+
+msgid "Bands at the sides: Fill makes every video as wide as the screen."
+msgstr "Ленти отстрани: със Запълни всяко видео е широко колкото екрана."
+
+msgid "Where WiiMC+ opens."
+msgstr "Къде се отваря WiiMC+."
+
+msgid "Turn-off Timer"
+msgstr "Таймер за изключване"
+
+msgid "Turns the Wii off after a while."
+msgstr "Изключва Wii след определено време."
+
+msgid "If you touch nothing."
+msgstr "Ако не докосвате нищо."
+
+msgid "Action on Exit"
+msgstr "Действие при изход"
+
+msgid "What Home > Exit does."
+msgstr "Какво прави Home › Изход."
+
+msgid "The language of the menus and messages."
+msgstr "Езикът на менютата и съобщенията."
+
+msgid "Saves what happens, to send if something goes wrong."
+msgstr "Записва какво се случва, за да се изпрати при проблем."
+
+msgid "Colours and pictures."
+msgstr "Цветове и картини."
+
+msgid "Zoom of the Interface"
+msgstr "Мащаб на интерфейса"
+
+msgid "Texts and buttons bigger or smaller."
+msgstr "По-големи или по-малки текстове и бутони."
+
+msgid "Always with its track: you see how far it goes."
+msgstr "Винаги с релса: вижда се докъде стига."
+
+msgid "Film.mkv or just Film."
+msgstr "Film.mkv или само Film."
+
+msgid "Less shaking and a click that does not slip"
+msgstr "По-малко треперене и клик, който не се изплъзва"
+
+msgid "Click on the Scroll Bar"
+msgstr "Клик върху лентата"
+
+msgid "Where a click on the bar takes you."
+msgstr "Накъде води клик върху лентата."
+
+msgid "Up/Down Held"
+msgstr "Задържане нагоре/надолу"
+
+msgid "How the list scrolls."
+msgstr "Как се превърта списъкът."
+
+msgid "Remote Rumble"
+msgstr "Вибрация на Wiimote"
+
+msgid "When the pointer goes over the buttons."
+msgstr "Когато курсорът минава върху бутоните."
+
+msgid "Power Button"
+msgstr "Бутон Power"
+
+msgid "What the Power button of the remote does"
+msgstr "Какво прави бутонът Power на дистанционното"
+
+msgid "TV, sound and edges of the screen."
+msgstr "ТВ, звук и краища на екрана."
+
+msgid "Without jerks, if the TV accepts it. Component cable only."
+msgstr "Без накъсване, ако ТВ го приема. Само с component кабел."
+
+msgid "Menus and videos darker, to watch in the evening."
+msgstr "Затъмнява менюто и видеата за вечерно гледане."
+
+msgid "Language of the Audio"
+msgstr "Език на звука"
+
+msgid "If the video has more than one."
+msgstr "Ако видеото има повече от един"
+
+msgid "Resume Where You Were"
+msgstr "Продължи откъдето спряхте"
+
+msgid "Remembers the spot of every video."
+msgstr "Помни мястото на всяко видео"
+
+msgid "Next Video"
+msgstr "Следващо видео"
+
+msgid "When a video ends."
+msgstr "Когато видеото свърши"
+
+msgid "If a video jerks, it takes away detail."
+msgstr "Ако видеото се накъсва, маха детайл"
+
+msgid "Even Volume"
+msgstr "Равномерен звук"
+
+msgid "Raises low voices, lowers the bangs."
+msgstr "Усилва тихите гласове, смекчава ударите"
+
+msgid "Jump Back"
+msgstr "Скок назад"
+
+msgid "How far back the button goes"
+msgstr "Колко назад отива бутонът"
+
+msgid "Jump Forward"
+msgstr "Скок напред"
+
+msgid "How far forward the button goes"
+msgstr "Колко напред отива бутонът"
+
+msgid "The queue in a random order."
+msgstr "Опашката в случаен ред."
+
+msgid "The whole queue or one song."
+msgstr "Цялата опашка или една песен."
+
+msgid "Music Without a Break"
+msgstr "Музика без прекъсване"
+
+msgid "It goes on with more music."
+msgstr "Продължава с още музика"
+
+msgid "Radio Without a Break"
+msgstr "Радио без прекъсване"
+
+msgid "A radio starts."
+msgstr "Започва радио"
+
+msgid "The one it starts with."
+msgstr "С кое започва"
+
+msgid "File name or title of the song."
+msgstr "Име на файла или заглавие на песента"
+
+msgid "A big cover while it plays."
+msgstr "Голяма обложка, докато свири"
+
+msgid "ADX and BRSTM only: how many times it starts again."
+msgstr "Само ADX и BRSTM: колко пъти започва отново"
+
+msgid "With No only the forced ones start (parts in another language, signs)."
+msgstr "При Не започват само принудителните (части на друг език, надписи)"
+
+msgid "Which track to choose."
+msgstr "Коя писта да се избере."
+
+msgid "Text Size"
+msgstr "Размер на текста"
+
+msgid "Of the text."
+msgstr "На текста."
+
+msgid "Of the text"
+msgstr "На текста"
+
+msgid "If they come before or after the voice."
+msgstr "Дали идват преди или след гласа"
+
+msgid "If the letters come out wrong."
+msgstr "Ако буквите излизат грешни."
+
+msgid "If you touch nothing"
+msgstr "Ако не докосвате нищо"
+
+msgid "Darkens the still picture (CRT and plasma TVs)."
+msgstr "Затъмнява неподвижната картина (ТВ с кинескоп и плазмени)."
+
+msgid "Pictures of the Banner Folder, in the Videos section."
+msgstr "Картините от папката с банери, в раздела Видео"
+
+msgid "Higher = heavier."
+msgstr "По-високо = по-тежко."
+
+msgid "If a channel jerks, it takes away detail."
+msgstr "Ако каналът се накъсва, маха детайл"
+
+msgid "Stop the Channels Too Heavy"
+msgstr "Спри твърде тежките канали"
+
+msgid "Instead of letting them jerk."
+msgstr "Вместо да се накъсват."
+
+msgid "Reserve of the Radio"
+msgstr "Резерв на радиото"
+
+msgid "Longer: fewer breaks."
+msgstr "По-дълго: по-малко прекъсвания."
+
+msgid "Check the Certificates"
+msgstr "Проверка на сертификати"
+
+msgid "Safety of the https sites."
+msgstr "Сигурност на https сайтовете."
+
+msgid "Each section starts from its own or from the last."
+msgstr "Всеки раздел започва от своята папка или от последната."
+
+msgid "Videos (folder)"
+msgstr "Видео"
+
+msgid "Music (folder)"
+msgstr "Музика"
+
+msgid "Covers (folder)"
+msgstr "Обложки"
+
+msgid "Where it takes the covers from."
+msgstr "Откъде се вземат обложките."
+
+msgid "Banners (folder)"
+msgstr "Банери"
+
+msgid "Lists (folder)"
+msgstr "Списъци"
+
+msgid "Where it saves your lists."
+msgstr "Къде се записват списъците ви."
+
+msgid "Online Media (folder)"
+msgstr "Онлайн медия"
+
+msgid "Wait Before Playing"
+msgstr "Изчакване преди пускане"
+
+msgid "Longer: it starts later, stops less."
+msgstr "По-дълго: започва по-късно, спира по-рядко."
+
+msgid "Switched Off"
+msgstr "Изключено"
+
+msgid "576p 50 Hz during the videos"
+msgstr "576p 50 Hz по време на видеата"
+
+msgid "576p TEST · 50 Hz"
+msgstr "ТЕСТ 576p · 50 Hz"
+
+msgid "A full picture at 50 Hz"
+msgstr "Пълна картина на 50 Hz"
+
+msgid "A full picture at 60 Hz"
+msgstr "Пълна картина на 60 Hz"
+
+msgid "A sharp picture"
+msgstr "Ясна картина"
+
+msgid "All inside the screen"
+msgstr "Всичко вътре в екрана"
+
+msgid "Black screen with a new TV? Press B. With Always, hold B at the start-up screen."
+msgstr "Черен екран с нов ТВ? Натиснете B. При „Винаги“ задръжте B на началния екран."
+
+msgid "CRT TV: Deflicker on"
+msgstr "ТВ с кинескоп: Против трептене вкл."
+
+msgid "Calibrated"
+msgstr "Калибрирано"
+
+msgid "Choose"
+msgstr "Избери"
+
+msgid "Edges: %d px at the sides, %d over, %d under"
+msgstr "Краища: %d px отстрани, %d отгоре, %d отдолу"
+
+msgid "European videos without jerks"
+msgstr "Европейски видеа без накъсване"
+
+msgid "Everything as in the Wii's settings"
+msgstr "Всичко както в настройките на Wii"
+
+msgid "Finish"
+msgstr "Завърши"
+
+msgid "Flat TV"
+msgstr "Плосък ТВ"
+
+msgid "For the videos of the TV and of PAL DVDs"
+msgstr "За ТВ видеата и PAL DVD"
+
+msgid "From the Wii, no forced 576p"
+msgstr "От Wii, без принудително 576p"
+
+msgid "I ask because you have the component cable with 480p."
+msgstr "Питам, защото имате component кабел с 480p."
+
+msgid "I only ask you the rest: what TV it is, where the sound comes from and the edges of the screen."
+msgstr "Питам ви само останалото: какъв е ТВ, откъде идва звукът и краищата на екрана."
+
+msgid "If you press nothing, it goes back as before."
+msgstr "Ако не натиснете нищо, връща се както преди."
+
+msgid "It stays at 60 Hz as before. European videos still play: only in slow movements, like pans, there may be a small jerk."
+msgstr "Остава на 60 Hz както преди. Европейските видеа пак се виждат: само при бавни движения, като панорамите, може да има малко накъсване."
+
+msgid "It takes a minute. These I already read from the Wii's settings:"
+msgstr "Отнема минута. Тези ги прочетох от настройките на Wii:"
+
+msgid "Sound in sync"
+msgstr "Синхронизиран звук"
+
+msgid "Sound system: delay +%d ms"
+msgstr "Аудиосистема: закъснение +%d ms"
+
+msgid "Soundbar, amplifier..."
+msgstr "Саундбар, усилвател…"
+
+msgid "Sync test"
+msgstr "Тест за синхрон"
+
+msgid "TV"
+msgstr "ТВ"
+
+msgid "The TV goes dark a moment at the start and the end"
+msgstr "ТВ потъмнява за миг в началото и в края"
+
+msgid "The Wii is now at %s and %s: did you change TV?"
+msgstr "Wii вече е на %s и %s: сменили ли сте ТВ?"
+
+msgid "The menus too, without going dark"
+msgstr "И менютата, без потъмняване"
+
+msgid "The square flashes once a second: with - and + the picture waits until it is with the sound of a video you know."
+msgstr "Квадратчето примигва веднъж в секундата: с - и + картината изчаква, докато съвпадне със звука на познато видео."
+
+msgid "Thin lines without flicker"
+msgstr "Тънки линии без трептене"
+
+msgid "To do: TV, sound and edges of the screen"
+msgstr "Предстои: ТВ, звук и краища на екрана"
+
+msgid "Tools to set brightness and colours of the TV"
+msgstr "Инструменти за настройка на яркостта и цветовете на ТВ"
+
+msgid "With the cross widen or narrow, with A move them all together."
+msgstr "Със стрелките разширявате или стеснявате, с A ги местите заедно."
+
+msgid "Stop when the corners touch the edge of the TV."
+msgstr "Спрете, когато ъглите докоснат края на ТВ."
+
+msgid "Online and Radio"
+msgstr "Онлайн и радио"
+
+msgid "With the cross you move them all together, with A you widen or narrow them again."
+msgstr "Със стрелките ги местите заедно, с A пак разширявате или стеснявате."
+
+msgid "Your TV does not accept 576p"
+msgstr "Вашият ТВ не приема 576p"
+
+msgid "off"
+msgstr "изкл."
+
+msgid "on"
+msgstr "вкл."
+
+msgid "sound from the TV"
+msgstr "звук от ТВ"
+
+msgid "sound from the sound system"
+msgstr "звук от аудиосистемата"
+
+msgid "Tube TV"
+msgstr "ТВ с кинескоп"
+
+msgid "With - and + until the voices of a video go with the lips."
+msgstr "С - и + докато гласовете във видеото съвпаднат с устните."
+
+msgid "Stop the music to hear the beep."
+msgstr "Спрете музиката, за да чуете сигнала."
+
+msgid "A beep every second: with - and + until the square flashes with it."
+msgstr "Сигнал всяка секунда: с - и + докато квадратчето примигва заедно с него."
+
+msgid "With - and + make the square flash with the beep."
+msgstr "С - и + накарайте квадратчето да примигва заедно със сигнала."
+msgid "A list name cannot have / \\ : * ? \" < > |"
+msgstr "Името на списък не може да съдържа / \\ : * ? < > |"
+
+msgid "New name in \"%s\" · was: %s"
+msgstr "Ново име в „%s“ · беше: %s"
+
+msgid "\"%s\" goes from My Lists, with its stations. It cannot be undone."
+msgstr "„%s“ се премахва от „Моите списъци“ заедно със станциите си. Действието е необратимо."
+
+
+
+msgid "CRT TV in 480p: Deflicker off"
+msgstr "ТВ с кинескоп в 480p: Против трептене изкл."
+
+
+msgid "Double Strike (240p)"
+msgstr "Double Strike (240p)"
+
+msgid "The picture of the old consoles: sharper on tube TVs."
+msgstr "Картината на старите конзоли: по-рязка на ТВ с кинескоп."
+
+msgid "Picture"
+msgstr "Картина"
+
+msgid "Less flicker of thin lines on tube TVs; a little softer."
+msgstr "По-малко трептене на тънките линии на ТВ с кинескоп; малко по-меко."
+
+msgid "Picture Width"
+msgstr "Ширина на картината"
+
+msgid "720: as wide as the signal, no black edges on flat TVs."
+msgstr "720: колкото сигнала, без черни ивици на плоските ТВ."
+
+msgid "Move the edges so that the whole menu is on the screen."
+msgstr "Преместете краищата, за да се побере цялото меню на екрана."
+
+msgid "Sharper HD Videos"
+msgstr "По-ясни HD видеа"
+
+msgid "Wide videos with more pixels. Automatic: only those."
+msgstr "Широки видеа с повече пиксели. Автоматично: само те."
+
+msgid "Sound Delay"
+msgstr "Забавяне на звука"
+
+msgid "If the voices come before or after the lips."
+msgstr "Ако гласовете идват преди или след устните."
+
+msgid "Interlaced Videos"
+msgstr "Презредови видеа"
+
+msgid "DVDs in 480p: as they are, done by the TV, or softened."
+msgstr "DVD в 480p: както са, от ТВ или омекотени."
+
+msgid "As They Are"
+msgstr "Както са"
+
+msgid "Softened"
+msgstr "Омекотени"
+
+
+msgid "Rows"
+msgstr "Редове"
+
+msgid "Compact"
+msgstr "Компактни"
+
+msgid "Compact: more files and more of each name, as in WiiMC (lists of files)."
+msgstr "Компактни: повече файлове и по-дълги имена, като в WiiMC (списъци с файлове)."
+
+msgid "Medium"
+msgstr "Средни"

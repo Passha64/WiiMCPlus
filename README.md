@@ -3,7 +3,7 @@
 **A media player for the Nintendo Wii: videos, music, internet radio and TV
 channels from SD, USB, your PC (SMB, FTP, DLNA) and the web.**
 
-WiiMC+ 1.1.1 is based on WiiMC 3.1.0, which is based on
+WiiMC+ 1.1.2 is based on WiiMC 3.1.0, which is based on
 [WiiMC](https://github.com/dborth/wiimc) by Tantric and rodries and on
 WiiMC-SS by Diego A. By Passha64, made with the help of AI.
 
@@ -30,7 +30,7 @@ Album: Meiko Nakahara, Coconuts House (1982); cover art © its respective owners
 
 ## Download and installation
 
-1. Download `WiiMCPlus-1.1.1.zip` from the
+1. Download `WiiMCPlus-1.1.2.zip` from the
    [Releases](../../releases) page.
 2. Copy the `apps` folder to the root of your SD card or USB drive. If you
    are updating, merge it with the one already there: your settings and
@@ -45,7 +45,7 @@ into `apps/wiimcplus` yourself if you want it.
 **Channel for the Wii Menu (optional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`
 on the Releases page installs a WiiMC+ channel. Copy its `apps` folder to the
 SD card and start the installer from the Homebrew Channel. The channel starts
-WiiMC+ from the SD card, so it works with 1.1.1 too. An old WiiMC channel can
+WiiMC+ from the SD card, so it works with 1.1.2 too. An old WiiMC channel can
 stay: it keeps opening the old WiiMC.
 
 If WiiMC+ doesn't start well after an update, hold **B** while it starts: it
@@ -147,6 +147,16 @@ for SMB2/SMB3, Mbed TLS (Apache 2.0) for https, and the fonts Exo 2 and Noto
 Sans CJK (SIL Open Font License).
 
 ## Update history
+
+[WiiMC+ 1.1.2 - December 1, 2026]
+
+- Manual settings next to Calibrate the TV, each in its section: Double
+  Strike (240p), Deflicker, Picture Width and Visible Area in Screen; Sharper
+  HD Videos and Sound Delay in Videos; Interlaced Videos in DVD.
+- Calibrate the TV: on a tube TV in 480p (component cable) the deflicker
+  stays off, for a sharp picture.
+- Look, Lists, Rows: Medium and Compact rows show more files and more of
+  each name.
 
 [WiiMC+ 1.1.1 - November 29, 2026]
 

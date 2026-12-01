@@ -377,6 +377,39 @@ static subtitle *sub_read_line_subrip(stream_t* st, subtitle *current, int utf16
 }
 
 #ifdef CONFIG_ASS
+/* WiiMC+ (fix498): a SubRip / WebVTT timestamp, "h:m:s,ms" or "h:m:s.ms" or
+   the WebVTT short form "m:s.ms"; *cs in hundredths. Returns the text after it, NULL if none */
+static const char *wii_read_ts(const char *p, long *cs)
+{
+    int v[3], n = 0, ms = 0, digits = 0;
+    while (*p == ' ' || *p == '\t') p++;
+    while (n < 3) {
+        if (*p < '0' || *p > '9') return NULL;
+        v[n] = 0;
+        while (*p >= '0' && *p <= '9') v[n] = v[n] * 10 + (*p++ - '0');
+        n++;
+        if (*p == ':') { p++; continue; }
+        break;
+    }
+    if (n < 2 || (*p != ',' && *p != '.')) return NULL;
+    p++;
+    while (*p >= '0' && *p <= '9') { if (digits < 3) { ms = ms * 10 + (*p - '0'); digits++; } p++; }
+    while (digits < 3) { ms *= 10; digits++; }
+    if (n == 3) *cs = v[0] * 360000L + v[1] * 6000L + v[2] * 100L + ms / 10;
+    else        *cs = v[0] * 6000L + v[1] * 100L + ms / 10;
+    return p;
+}
+
+// "start --> end" of a SubRip or WebVTT cue (cue settings after it ignored)
+static int wii_read_cue(const char *line, long *start, long *end)
+{
+    const char *p = wii_read_ts(line, start);
+    if (!p) return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    if (strncmp(p, "-->", 3)) return 0;
+    return wii_read_ts(p + 3, end) != NULL;
+}
+
 static subtitle *sub_ass_read_line_subviewer(stream_t *st, subtitle *current, int utf16)
 {
     int h1, m1, s1, ms1, h2, m2, s2, ms2, j = 0;
@@ -388,12 +421,13 @@ static subtitle *sub_ass_read_line_subviewer(stream_t *st, subtitle *current, in
         /* Parse SubRip header */
         if (!stream_read_line(st, line, LINE_LEN, utf16))
             return NULL;
-        if (sscanf(line, "%d:%d:%d%[,.:]%d --> %d:%d:%d%[,.:]%d",
-                     &h1, &m1, &s1, &sep, &ms1, &h2, &m2, &s2, &sep, &ms2) < 10)
-            continue;
-
-        current->start = h1 * 360000 + m1 * 6000 + s1 * 100 + ms1 / 10;
-        current->end   = h2 * 360000 + m2 * 6000 + s2 * 100 + ms2 / 10;
+        {
+            long st0, en0;
+            if (!wii_read_cue(line, &st0, &en0)) // also WebVTT (fix498)
+                continue;
+            current->start = st0;
+            current->end   = en0;
+        }
 
         /* Concat lines */
         full_line[0] = 0;
@@ -446,10 +480,13 @@ static subtitle *sub_read_line_subviewer(stream_t *st,subtitle *current, int utf
 #endif
     while (!current->text[0]) {
 	if (!stream_read_line (st, line, LINE_LEN, utf16)) return NULL;
-	if ((len=sscanf (line, "%d:%d:%d%[,.:]%d --> %d:%d:%d%[,.:]%d",&a1,&a2,&a3,(char *)&i,&a4,&b1,&b2,&b3,(char *)&i,&b4)) < 10)
-	    continue;
-	current->start = a1*360000+a2*6000+a3*100+a4/10;
-	current->end   = b1*360000+b2*6000+b3*100+b4/10;
+	{
+	    long st0, en0;
+	    if (!wii_read_cue(line, &st0, &en0)) // also WebVTT (fix498)
+	        continue;
+	    current->start = st0;
+	    current->end   = en0;
+	}
 	for (i=0; i<SUB_MAX_TEXT;) {
 	    int blank = 1;
 	    if (!stream_read_line (st, line, LINE_LEN, utf16)) break;
@@ -1131,6 +1168,11 @@ static int sub_autodetect (stream_t* st, int *uses_time, int utf16) {
 		{*uses_time=1;return SUB_SUBRIP;}
 	if (sscanf (line, "%d:%d:%d%[,.:]%d --> %d:%d:%d%[,.:]%d", &i, &i, &i, (char *)&i, &i, &i, &i, &i, (char *)&i, &i)==10)
 		{*uses_time=1;return SUB_SUBVIEWER;}
+	{ // WiiMC+ (fix498): WebVTT, also its short "m:s.ms" times
+		long a, b;
+		if (!strncmp(line, "WEBVTT", 6) || wii_read_cue(line, &a, &b))
+			{*uses_time=1;return SUB_SUBVIEWER;}
+	}
 	if (sscanf (line, "{T %d:%d:%d:%d",&i, &i, &i, &i)==4)
 		{*uses_time=1;return SUB_SUBVIEWER2;}
 	if (strstr (line, "<SAMI>"))
@@ -1171,9 +1213,152 @@ int sub_utf8_prev=0;
 #ifdef CONFIG_ICONV
 static iconv_t icdsc = (iconv_t)(-1);
 
+/* WiiMC+ (fix498): the codepage of a subtitle file when none is chosen in the
+   settings. Valid UTF-8 (most files now): nothing to do. Else an old Windows
+   file: Cyrillic (1251) or Greek (1253) when most of the letters are high
+   bytes, told apart by their most common letters, else Western (1252).
+   Returns NULL for UTF-8 */
+static const char *wii_guess_cp(const unsigned char *b, int n)
+{
+	int i, high = 0, ascii_letters = 0, cyr = 0, gre = 0, bad_utf8 = 0;
+	if (n >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF)
+		return NULL; // UTF-8 with its mark
+	for (i = 0; i < n; ) { // valid UTF-8?
+		unsigned char c = b[i];
+		int k = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+		if (k < 0) { bad_utf8++; i++; continue; }
+		if (i + k >= n) break; // cut at the end of the buffer
+		{
+			int j, ok = 1;
+			for (j = 1; j <= k; j++)
+				if ((b[i + j] & 0xC0) != 0x80) ok = 0;
+			if (!ok) { bad_utf8++; i++; continue; }
+		}
+		i += k + 1;
+	}
+	if (!bad_utf8)
+		return NULL;
+	for (i = 0; i < n; i++) {
+		unsigned char c = b[i];
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ascii_letters++;
+		else if (c >= 0xC0) {
+			high++;
+			// the commonest letters: Russian о а е и н т (1251), Greek α ε ι ο τ (1253)
+			if (c == 0xEE || c == 0xE0 || c == 0xE5 || c == 0xE8 || c == 0xED || c == 0xF2) cyr++;
+			if (c == 0xE1 || c == 0xE5 || c == 0xE9 || c == 0xEF || c == 0xF4 || c == 0xE7) gre++;
+		}
+	}
+	if (high > ascii_letters)
+		return gre > cyr ? "CP1253" : "CP1251";
+	return "CP1252";
+}
+
+// WiiMC+ (fix501): subtitles from the network (a DLNA server) often cannot
+// seek, and the format and codepage guesses read the start then go back: the
+// file (small) is read whole into memory, at most 4 MB
+struct wii_mem_sub { unsigned char *data; int len; };
+
+static int wii_mem_fill(stream_t *s, char *buffer, int max_len)
+{
+	struct wii_mem_sub *ms = s->priv;
+	int n = ms->len - (int)s->pos;
+	if (n > max_len)
+		n = max_len;
+	if (n <= 0)
+		return 0;
+	memcpy(buffer, ms->data + s->pos, n);
+	return n;
+}
+
+static int wii_mem_seek(stream_t *s, off_t pos)
+{
+	struct wii_mem_sub *ms = s->priv;
+	if (pos < 0 || pos > ms->len)
+		return 0;
+	s->pos = pos;
+	return 1;
+}
+
+static void wii_mem_close(stream_t *s)
+{
+	struct wii_mem_sub *ms = s->priv;
+	if (ms) {
+		free(ms->data);
+		free(ms);
+	}
+	s->priv = NULL;
+}
+
+static stream_t *wii_open_sub_stream(const char *filename)
+{
+	stream_t *fd = open_stream(filename, NULL, NULL);
+	unsigned char *buf = NULL, *nb;
+	int n = 0, cap = 0, r;
+	stream_t *m;
+	if (!fd || !strstr(filename, "://") || (fd->flags & MP_STREAM_SEEK))
+		return fd;
+	do {
+		if (n == cap) {
+			if (cap >= 4 * 1024 * 1024)
+				break;
+			cap += 64 * 1024;
+			nb = realloc(buf, cap);
+			if (!nb)
+				break;
+			buf = nb;
+		}
+		r = stream_read(fd, buf + n, cap - n);
+		if (r > 0)
+			n += r;
+	} while (r > 0);
+	free_stream(fd);
+	if (!buf)
+		return NULL;
+	m = new_stream(-1, STREAMTYPE_FILE);
+	if (!m) {
+		free(buf);
+		return NULL;
+	}
+	{
+		struct wii_mem_sub *ms = malloc(sizeof(*ms));
+		if (!ms) {
+			free(buf);
+			free_stream(m);
+			return NULL;
+		}
+		ms->data = buf;
+		ms->len = n;
+		m->priv = ms;
+	}
+	m->fill_buffer = wii_mem_fill;
+	m->seek = wii_mem_seek;
+	m->close = wii_mem_close;
+	m->end_pos = n;
+	m->flags |= MP_STREAM_SEEK;
+	printf("subs: read from the network, %d bytes\n", n);
+	return m;
+}
+
 void	subcp_open (stream_t *st)
 {
 	char *tocp = "UTF-8";
+
+	if (!sub_cp && st && (st->flags & MP_STREAM_SEEK)) { // fix498: guess it
+		unsigned char *buffer = malloc(32 * 1024);
+		if (buffer) {
+			int n = stream_read(st, buffer, 32 * 1024);
+			const char *cp = wii_guess_cp(buffer, n);
+			free(buffer);
+			stream_reset(st);
+			stream_seek(st, 0);
+			printf("subs: file text %s\n", cp ? cp : "UTF-8");
+			if (cp && (icdsc = iconv_open(tocp, cp)) != (iconv_t)(-1))
+				sub_utf8 = 2;
+			else if (cp)
+				printf("subs: no conversion from %s\n", cp);
+		}
+		return;
+	}
 
 	if (sub_cp){
 		const char *cp_tmp = sub_cp;
@@ -1465,7 +1650,7 @@ sub_data* sub_read_file (const char *filename, float fps) {
     const struct subreader *srp;
 
     if(filename==NULL) return NULL; //qnx segfault
-    fd=open_stream (filename, NULL, NULL); if (!fd) return NULL;
+    fd=wii_open_sub_stream (filename); if (!fd) return NULL;
 
     sub_format = SUB_INVALID;
     for (utf16 = 0; sub_format == SUB_INVALID && utf16 < 3; utf16++) {
@@ -1936,7 +2121,7 @@ static void append_dir_subtitles(struct sub_list *slist, const char *path,
     char *tmp_fname_noext, *tmp_fname_trim, *tmp_fname_ext, *tmpresult;
 
     int len, found, i;
-    char *sub_exts[] = {"utf", "utf8", "utf-8", "sub", "srt", "smi", "rt", "txt", "ssa", "aqt", "jss", "js", "ass", NULL};
+    char *sub_exts[] = {"utf", "utf8", "utf-8", "sub", "srt", "smi", "rt", "txt", "ssa", "aqt", "jss", "js", "ass", "vtt", NULL};
 
     FILE *f;
 
@@ -2128,6 +2313,14 @@ void load_subtitles(const char *fname, float fps, open_sub_func add_f)
     if (sub_name)
         for (i = 0; sub_name[i]; i++)
             add_f(sub_name[i], fps, 0);
+#ifdef GEKKO
+    // WiiMC+ (fix501): the subtitles a DLNA server gives with the video
+    {
+        extern char wii_extra_sub[];
+        if (wii_extra_sub[0])
+            add_f(wii_extra_sub, fps, 1);
+    }
+#endif
 
     // Stop here if automatic detection disabled
     if (!sub_auto || !fname)

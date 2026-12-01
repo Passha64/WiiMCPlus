@@ -1,0 +1,33 @@
+descrizione Barra di un canale TV (nuovo aspetto, bozza pl-TV): numero del canale, "1 di 1", pillola IN DIRETTA se senza fine
+durata 90
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+file-sd dati/tv.m3u lists/Zeta tv.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+foto liste
+punta-riga 3
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 8000
+punta 320 300
+aspetta 300
+punta 320 430
+aspetta 1500
+foto barra-tv
+premi B
+aspetta 2000
+fine

@@ -1,0 +1,57 @@
+descrizione Percorso lungo nella lista (video utente 25/11: aprendo "Mint" si leggeva "Router SMB › Musica › Meiko N"): le cartelle in mezzo diventano "…", il nome della cartella aperta si legge intero
+durata 90
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/Mint/lista.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 1.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 2.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 3.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 4.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 5.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 6.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 7.m3u
+file-sd dati/lista-doppie.m3u 0 Musica/Meiko Nakahara/MOODS/brano 8.m3u
+aspetta 12000
+punta-area video
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# SD: .., apps / apps: .., wiimcplus / wiimcplus: .., 0 Musica di prova, ... / poi Meiko..., Mint...
+punta-riga 1
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 500
+foto percorso
+# MOODS (8 file: due pagine, la pillola della pagina c'e'): "MOODS" intero prima delle pillole (foto utente 25/11)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 2
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 500
+foto moods
+fine

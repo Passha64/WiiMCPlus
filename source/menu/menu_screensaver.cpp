@@ -17,6 +17,7 @@
 #include "libwiigui/gui.h"
 #include "menu.h"
 #include "menu_internal.h"
+#include "player_state.h"
 #include "wiimc.h"
 #include "settings.h"
 #include "player.h"
@@ -81,6 +82,16 @@ void *ScreensaverThread(void *arg)
 		if(MusicSaverWanted())
 		{
 			RunMusicSaver();
+			if(screensaverThreadHalt == 2)
+				break;
+			continue;
+		}
+
+		// a video paused behind the menu, or nothing plays: the logo bounces
+		// (menu_videosaver.cpp, user 25/11 and 26/11)
+		if(LogoSaverWanted())
+		{
+			RunLogoSaver();
 			if(screensaverThreadHalt == 2)
 				break;
 			continue;
@@ -447,8 +458,7 @@ done:
 		// back a missing/deleted image hung or crashed the GUI on wake-up
 		if(thumbImg) {
 			oldWindow->Append(thumbImg);
-			thumbImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-			thumbImg->SetPosition(-33, 91);
+			ArtworkPanelRestore(); // back in the panel, under the line with the path (menu_artwork.cpp)
 		}
 		dontdim = false;
 		foundArt = false; // doing this in the loop doesn't work right.
@@ -476,7 +486,7 @@ done:
 		}
 
 		// Fixes volume bar covered by artwork.
-		if(menuCurrent == MENU_BROWSE_MUSIC || (menuCurrent == MENU_BROWSE_ONLINEMEDIA &&
+		if(menuCurrent == MENU_BROWSE_MUSIC || ((menuCurrent == MENU_BROWSE_ONLINEMEDIA || menuCurrent == MENU_BROWSE_VIDEOS) &&
 				audiobarNowPlayingBtn->IsVisible() && Player_IsAudioOnly())) {
 			if(creditsThreadHalt != 0)
 				oldWindow->Append(audiobar);
@@ -508,7 +518,6 @@ done:
 
 
 // Prevent hang if loading a file.
-bool isLoadingFile = false;
 
 void ResumeScreensaverThread()
 {
@@ -516,7 +525,7 @@ void ResumeScreensaverThread()
 		return;
 	//else if(menuCurrent > MENU_BROWSE_ONLINEMEDIA)
 	//	return;
-	else if(isLoadingFile)
+	else if(PlayerIsOpening()) // player_state.cpp
 		return;
 
 	// quick fade for ss

@@ -1,0 +1,61 @@
+descrizione [Classic] Le schermate secondarie nello stile nuovo: sorgenti senza A-Z, Impostazioni > Rete, la tastiera, i riconoscimenti
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+foto sorgenti
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+# Rete: la nona sezione
+punta-sezione 10
+aspetta 500
+premi A
+aspetta 2500
+puntatore-via
+aspetta 1000
+foto rete
+# Aggiungi SMB (in basso a sinistra), poi la prima voce: la tastiera
+punta 190 368
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2000
+foto tastiera
+# due tasti: "a" (riga 3, dopo Maiusc) e "q" (crash dell'utente 21/11 01:56 al primo tasto)
+punta 118 227
+aspetta 400
+premi A
+aspetta 800
+punta 66 177
+aspetta 400
+premi A
+aspetta 800
+foto tastiera-a
+# Cancella (in alto a destra): toglie la "q"
+punta 578 127
+aspetta 400
+premi A
+aspetta 800
+foto tastiera-cancella
+# B del telecomando chiude la tastiera come Annulla e resta sulla schermata SMB
+puntatore-via
+premi B
+aspetta 1500
+foto dopo-b
+premi B
+aspetta 2000
+# il logo in alto a destra: i riconoscimenti
+punta 560 40
+aspetta 500
+premi A
+aspetta 2500
+foto crediti
+fine

@@ -684,3 +684,9 @@ msgstr "無資料"
 
 msgid "Server not responding"
 msgstr "伺服器無回應"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii無法連線到網路。請在Wii設定中檢查連線（如果使用USB網路卡，請確認已插好）。"
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USB隨身碟沒有回應。它可能無法從Wii取得足夠的電力：請嘗試使用有獨立電源的USB集線器，或拔掉其他USB裝置。"

@@ -21,6 +21,7 @@ extern GuiWindow *mainWindow;
 
 // images and trigger shared by the bars (menu.cpp)
 extern GuiImageData *actionbarBackward;
+extern GuiImageData *actionbarClose;
 extern GuiImageData *actionbarContinuous;
 extern GuiImageData *actionbarForward;
 extern GuiImageData *actionbarLeft;
@@ -48,8 +49,9 @@ extern GuiImageData *volumeTop;
 
 // music bar (menu_audiobar.cpp)
 // LINKS: the bar is shared by MenuBrowse() and MenuPlayer(). Who changes it:
-// - audiobarModeBtn/BackwardBtn/ForwardBtn: hidden by MenuBrowse() in
-//   Online Media, shown again in the other areas (then SetAudiobarWide(false)
+// - audiobarModeBtn/BackwardBtn/ForwardBtn: only through
+//   AudiobarPlaylistButtons(): shown in Music; in Online Media and Videos
+//   only while a song of the playlist plays (BrowseStrips, fix364) (then SetAudiobarWide(false)
 //   packs the buttons shown on the right of the strip)
 // - (fix197: no playlist button and no X any more)
 // - audiobarNowPlayingBtn (song title): shown/hidden by
@@ -61,6 +63,10 @@ extern GuiImageData *volumeTop;
 //   player: size and place of the bar, its buttons, the title lines and the
 //   progress line. The screensaver borrows the title lines and gives them
 //   back with AudiobarNowPlayingLayout()
+// - in the file lists the bar itself (in mainWindow or not) is put and taken
+//   only by BrowseStrips (menu_strips.cpp; MenuBrowse puts it at the start);
+//   MenuPlayer puts it and takes it for its own screen; the screensaver puts
+//   it back in the window it borrowed
 extern GuiWindow *audiobar;
 extern GuiWindow *audiobar2;
 extern GuiImage *audiobarLeftImg;
@@ -97,6 +103,7 @@ extern GuiButton *audiobarVolumeLevelBtn; // shown/hidden by the volume button, 
 extern GuiText *audiobarNowPlaying[4];
 extern GuiButton *audiobarNowPlayingBtn;
 
+void SetupImages();           // menu_images.cpp: the images shared by the screens and bars (called by SetupGui)
 void SetupAudiobar();          // creates the music bar (called by SetupGui)
 void UpdateAudiobarModeBtn();  // icon and name of the play order button
 void AudioNowPlayingCallback(void *ptr); // menu.cpp: title, artist, album
@@ -105,8 +112,31 @@ void HideAudioVolumeLevelBar();
 bool PressedOutside(GuiElement *a, GuiElement *b); // A pressed away from both (fix260)
 void UpdateAudiobarPlay(int menu, int *play); // play/pause button, progress bar
 void UpdateAudiobarSong();     // back, next, play order buttons
+bool StationStep(int dir);
+bool StartStation(const char *url, const char *name, bool nameWins); // a station from elsewhere (menu_browse.cpp)     // a radio of a list: the station before (-1) / after (1) (menu_browse.cpp, user 25/11)
 void AudioNextSong();          // next song, as the "next" button (also key 1 of the player)
-void SetAudiobarWide(bool wide); // player screen: the wide bar; file list: the strip (fix197)
+// the wide bar of the music player (the drafts, pl-Musica): from y `top`,
+// the line (8 px) at top + WIDEBAR_LINE_Y from x WIDEBAR_LINE_X, the five
+// round buttons under it (repeat, |<<, play, >>|, volume)
+#define WIDEBAR_TOP     288
+#define WIDEBAR_H       92
+// as wide as the screen less the margins: 36-604 in 4:3, 36-818 in 16:9
+// (screenwidth 854; before, 568 in both: the line stopped short of the
+// time on its right, user 26/11)
+#define WIDEBAR_X       36    // LOOK_MARGIN
+#define WIDEBAR_W       (screenwidth - 2 * WIDEBAR_X)
+#define WIDEBAR_LINE_X  85    // the times left and right of it
+#define WIDEBAR_LINE_W  (WIDEBAR_W - 100) // 468 in 4:3
+#define WIDEBAR_LINE_Y  5
+// noOrder: a radio (pl-Radio): no play order button, |<< play >>| volume
+void SetAudiobarWide(bool wide, int top = WIDEBAR_TOP, bool noOrder = false); // player screen: the wide bar; file list: the strip (fix197)
+// the player with the queue (mu-Compatto): the buttons and the line on the song's card
+void SetAudiobarCard(int x, int y, int w, int h, int lineX, int lineY, int lineW);
+// the wide bar's / card's line shortened at its ends, for longer times ("1:02:10")
+void AudiobarLineInset(int left, int right);
+void AudiobarPlayerLink(bool leads); // the strip lit under the pointer, "Open the player", the enlarge button (user 25/11)
+bool AudiobarPlayerAsked();          // cover, title or enlarge pressed where the strip leads to the player
+void AudiobarPlaylistButtons(bool show); // Restart, Next, play order in the strip (fix364)
 void AudiobarNowPlayingLayout(); // puts the title lines back in place (the screensaver borrows them)
 void NowPlayingLinesFull();       // the four title lines, all shown (how the screensaver borrows them, fix278)
 void SetNowPlayingLine(int n, const char *t); // 1 title, 2 artist, 3 album
@@ -120,6 +150,9 @@ extern GuiImageData *actionbarNext;
 extern GuiImageData *progressLongEmpty;
 void SetupVideobar();          // creates the video bar (called by SetupGui)
 void PrepareVideobar();        // buttons for the file about to play (MPlayerMenu)
+void VideobarShown();          // the video GUI shown again: what the layout hides, hidden again (menu.cpp)
+bool VideobarStarAsked();      // the star of a TV channel pressed (taken: once); MPlayerMenu opens the panel
+void VideobarStarSet(bool full); // the star full (the channel in a list) or empty
 void SetVideobarPaused(bool paused); // icon of the pause button
 void UpdateDebugPanel(const char *frames, const char *fps, const char *mem); // menu.cpp
 
@@ -145,9 +178,20 @@ extern GuiImageData *navDivider;  // divider between the navigation areas
 const u8 *ThemeLogo();      // small logo of the theme on the screen
 const u8 *ThemeLogoLarge(); // large logo (screensaver)
 const char *ThemeName(int t); // for Settings: "Default", ... "Random"
+void ThemeBaseThisTime();      // B held at the start: the basic look until another theme is chosen (menu_bootscreen.cpp)
+bool ThemeIsBase();
+void ThemeChoose();           // the list of the themes (Settings > General > Theme, user 26/11)
+bool ThemeOffered(int t);      // a theme of Settings still offered (Blue, Red: user 26/11)            // the settings give the basic look (no wait for B at the start)
+// the colour of a button drawn without pictures (Sources on the path line) in
+// the theme on the screen: normal or pointed
+GXColor ThemeButtonColor(bool over);
 extern GuiImage *bgImg;           // the background on screen
+extern GuiImage *bgPic;           // over it, the picture of a theme of the SD (hidden without)
+void ThemeBackgroundShow();        // bgPic as the theme now (menu_themes.cpp)
+const char *ThemeSdTitle();        // the name of the theme of the SD shown (theme.xml), or its folder
 extern GuiImageData *logo;        // WiiMC logo, shown in the credits window
-extern GuiImageData *throbber;    // spinner of the progress window
+extern GuiImageData *throbber;    // spinner of the progress window (a quarter of a ring, white)
+extern GuiImageData *throbberRing; // the ring it turns on (white)
 extern GuiImageData *dialogBoxData; // the 556x244 dialog box, decoded once in SetupGui (fix244):
                                   // status popup, progress window, WindowPrompt, SettingWindow.
                                   // Read only, never freed: decoding it at every dialog asked
@@ -189,7 +233,6 @@ extern GuiButton *settingsBtn;
 void PlaceTopIcons();
 extern bool hide_onlinemediafolder; // the online media folder is not shown in the browser
 extern bool ssIsActive;        // the screensaver is on
-extern volatile bool stopAudioRequested; // Home while music plays: stop it
 void CheckFontLevel();         // loads the CJK font when a text needs it
 extern GuiImage *disabled;     // dims the screen while something loads
 int LoadNewFile();             // plays loadedFile; 1 if a video took the screen
@@ -197,7 +240,6 @@ int LoadNewFile();             // plays loadedFile; 1 if a video took the screen
 // MenuBrowse() (menu_browse.cpp) puts it on its resume bar, shows it and
 // changes its width, and takes it off on exit; WiiMenu() hides it
 extern GuiText *nowPlaying;
-extern volatile bool closeVideoRequested; // Home in the browser: close the paused video (MenuBrowse)
 extern u64 browseEnterTime;    // when the browser was entered: ignore Home right after a video
 extern int menuPrevious;       // the screen before this one (ChangeMenu, UndoChangeMenu)
 extern lwp_t thumbthread;      // the cover thread (MenuBrowse starts it, StopGuiThreads stops it)
@@ -214,6 +256,11 @@ GuiImageData *SongCoverDecode();    // a new image of it (the caller deletes it)
 // song from the iTunes catalogue, or the station's logo
 void RadioCoverStation(const char *file, const char *logo); // a radio starts (NULL: not a radio)
 u8 *RadioCoverTakeFor(const char *file, int *len);           // MEM2_OTHER bytes for the song cover, or NULL
+// the radio playing was started from one of the user's lists: its name
+// there is shown instead of the server's (LoadNewFile, menu_browse.cpp)
+extern bool loadedNameFromList;
+void NowPlayingRenamed(const char *url, const char *name); // the station playing renamed in its list
+void RadioCoverLogo(char *out, int len);                    // the logo of the station playing ("" none)
 
 // menu_browse.cpp
 void MenuBrowse(int menu);     // the file browser: videos, music, online media
@@ -248,13 +295,16 @@ extern bool doneSafe;               // the screensaver finished cleanly
 extern bool bannerSSactive;         // the screensaver is showing a banner
 extern int thumbHeight;             // height of the cover being shown
 extern GuiImage *thumbImg;          // the cover shown by the screensaver
-extern bool isLoadingFile;          // a file is loading: do not resume the screensaver
+void ArtworkPanelPlace(int right, int top); // the cover panel's top right corner (menu_artwork.cpp)
+void ArtworkPanelRestore();                // the cover back in its panel (after the screensaver)
 void *ScreensaverThread(void *arg); // the screensaver thread
 void ResumeScreensaverThread();     // wakes it up
 
 // menu_musicsaver.cpp (fix190)
 bool MusicSaverWanted();            // a song is loaded (not in Online Media): use the music screensaver
 void RunMusicSaver();               // album and time, one after the other, until woken; screensaver thread only
+bool LogoSaverWanted();             // a video is paused behind the menu, or nothing plays: the bouncing logo
+void RunLogoSaver();                // the logo bouncing on the edges (menu_videosaver.cpp); screensaver thread only
 
 // menu_credits.cpp
 void *CreditsThread(void *arg);     // the credits thread
@@ -276,18 +326,60 @@ void FitTextWidth(GuiText *t, int maxWidth); // smaller letters until the text f
 
 // menu_sortmenu.cpp (fix203): the Sort icon of the file list and its menu
 bool SortMenu(int menu, GuiButton *anchor); // true if the order changed
+void SortPillLabel(int menu, char *out, int len); // the text of the Sort pill (new look)
 void UpdateSortButton(int menu, GuiImage *img, GuiImage *imgOver, GuiTooltip *tip,
 	GuiImageData *asc, GuiImageData *ascOver, GuiImageData *desc, GuiImageData *descOver);
 void UpdateNotice();
 void HideNotice();
 // B in the "Please wait" window (fix206/207): 0 off, 1 stops our web
-// requests (http_cancel), 2 stops the player opening a file. The progress
-// thread reads B and shows "Press B to cancel" / "Cancelling..."
+// requests (http_cancel), 2 stops the player opening a file, 3 stops the
+// reading of a network folder (NetCancel, fix299; see ShowNetWait() in
+// menu.h). The progress thread reads B and shows "Press B to cancel" /
+// "Cancelling...". A phase other than 0 forgets an earlier B
 void SetLoadingCancelable(int phase);
 bool LoadingCancelled();            // B was pressed in this window
 extern "C" {
 void HideLoadingAction(void);       // closes the activity indicator
 void ShowLoadingAction(const char *msg); // activity indicator for C code (MPlayer)
 }
+
+// the strip under a file list: paused video, music or none (menu_strips.cpp,
+// docs/PLAYER-STATE.md). One per MenuBrowse(); the only place that adds or
+// removes the video strip (resumeBar) and, in the lists, the music strip
+#include "player_state.h" // PlayerStripKind
+class BrowseStrips
+{
+	public:
+		// at the start of MenuBrowse: which strip it begins with (Initial())
+		void Begin(int menu, GuiWindow *videoStrip, bool showPath);
+		void SetList(GuiFileBrowser *l) { list = l; }
+		PlayerStripKind Initial() { return initial; }
+		int RowsFor(PlayerStripKind s); // rows of the list above that strip
+		PlayerStripKind Shown();        // read from the window, never a copy
+		// put that strip (true if it changed); guiHeld: the caller has
+		// already called SuspendGui()
+		bool Show(PlayerStripKind want, bool guiHeld);
+		// the video strip while no video is loaded any more -> away
+		bool DropVideoIfGone(bool guiHeld);
+		// outside Music: the playlist buttons of the music strip while a
+		// song of the playlist plays (every turn of the list's loop)
+		void UpdatePlaylistButtons();
+		void End(); // both strips out of the window
+	private:
+		int menu;
+		GuiWindow *videoStrip;
+		GuiFileBrowser *list;
+		bool showPath;
+		PlayerStripKind initial;
+};
+
+// the simulator (tools/sim): a screen's loop gives it a turn to draw the
+// screen; true when the picture is taken (the loop ends). Nothing on the Wii
+#ifdef WIIMC_SIM
+bool SimFrame();
+#define SIM_FRAME() if(SimFrame()) break
+#else
+#define SIM_FRAME() do {} while(0)
+#endif
 
 #endif

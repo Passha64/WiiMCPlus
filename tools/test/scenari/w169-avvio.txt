@@ -1,0 +1,7 @@
+descrizione [16:9] WiiMC+ parte e arriva al menu principale senza errori
+schermo 16:9
+durata 150
+aspetta 15000
+foto menu
+fine
+atteso menu running: start over

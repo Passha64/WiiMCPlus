@@ -730,6 +730,15 @@ msgstr "この動画は%dx%dで、Wiiには大きすぎます（最大1280x1024�
 msgid "Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."
 msgstr "再生を停止しました：この動画（%dx%d）はWiiで滑らかに再生するには重すぎます。640x480（H.264 BaselineまたはXviD）に変換してください。"
 
+msgid "Playback stopped: the Wii does not have enough memory for this channel (%dx%d). Choose a channel at 480p or lower."
+msgstr "再生を停止しました：このチャンネル（%dx%d）を再生するにはWiiのメモリが足りません。480p以下のチャンネルを選んでください。"
+
+msgid "Playback stopped: the Wii does not have enough memory for this video (%dx%d). Convert it to 640x480 (H.264 Baseline or XviD)."
+msgstr "再生を停止しました：この動画（%dx%d）を再生するにはWiiのメモリが足りません。640x480（H.264 BaselineまたはXviD）に変換してください。"
+
+msgid "Playback stopped: the Wii does not have enough memory for this file."
+msgstr "再生を停止しました：このファイルを再生するにはWiiのメモリが足りません。"
+
 msgid "Video not supported"
 msgstr "非対応の動画です"
 
@@ -1227,3 +1236,1627 @@ msgstr "データなし"
 
 msgid "Server not responding"
 msgstr "サーバーが応答しません"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wiiがネットワークに接続できませんでした。Wii本体設定で接続を確認してください（USBネットワークアダプタを使っている場合は、差し込まれているかも確認してください）。"
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USBドライブが応答しません。Wiiから十分な電力が供給されていない可能性があります。セルフパワーのUSBハブを使うか、他のUSB機器を取り外してください。"
+
+
+msgid "Stable Click"
+msgstr "安定クリック"
+
+msgid "Sticky Rows"
+msgstr "マグネット行"
+
+msgid "Steady Pointer"
+msgstr "手ぶれ補正"
+
+msgid "Light"
+msgstr "弱"
+
+msgid "Strong"
+msgstr "強"
+
+msgid "Pointer"
+msgstr "ポインター"
+
+msgid "Anonymous"
+msgstr "匿名"
+
+msgid "Sources"
+msgstr "ソース"
+
+msgid "DLNA Folder Memory"
+msgstr "DLNAフォルダーの記憶"
+
+msgid "Row Size"
+msgstr "行の大きさ"
+
+msgid "Normal"
+msgstr "標準"
+
+msgid "Small"
+msgstr "小"
+
+msgid "Large"
+msgstr "大"
+
+msgid "Extra Large"
+msgstr "特大"
+
+msgid "Open the player"
+msgstr "プレーヤーを開く"
+
+msgid "Based on WiiMC 3.1.0"
+msgstr "WiiMC 3.1.0がベース"
+
+msgid "WiiMC+ %s by Passha64, made with the help of AI."
+msgstr "WiiMC+ %s（Passha64作、AIの助けを借りて制作）"
+
+msgid "Radio Buffer"
+msgstr "ラジオのバッファ"
+
+msgid "The device with the WiiMC+ folder was removed. Settings and resume points will not be saved until it is put back."
+msgstr "WiiMC+のフォルダがあるデバイスが取り外されました。元に戻すまで、設定とレジュームの位置は保存されません。"
+
+msgid "Playback stopped"
+msgstr "再生を停止しました"
+
+msgid "The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."
+msgstr "動画が20秒間応答しなかったため、閉じました。サーバーまたはデバイスがデータを送らなくなった可能性があります。もう一度お試しください。"
+
+msgid "Visible Area"
+msgstr "表示エリア"
+
+msgid "Whole picture"
+msgstr "画面全体"
+
+msgid "Position"
+msgstr "位置"
+
+msgid "Reset"
+msgstr "リセット"
+
+msgid "Done"
+msgstr "完了"
+
+msgid "Make the frame touch the edges of the screen: the corners must be just visible."
+msgstr "枠を画面の端に合わせてください。四隅がちょうど見える位置です。"
+
+msgid "Arrows: move the frame. A: change its size instead. B: leave without changes."
+msgstr "十字ボタン: 枠を移動  A: サイズ変更に切替  B: 変更せず終了"
+
+msgid "Arrows: wider, narrower, taller, shorter. A: move it instead. B: leave without changes."
+msgstr "十字ボタン: 幅と高さを変更  A: 移動に切替  B: 変更せず終了"
+
+msgid "Interface Zoom"
+msgstr "メニューのズーム"
+
+msgid "Scroll Bar"
+msgstr "スクロールバー"
+
+msgid "Scroll Bar Click"
+msgstr "スクロールバーのクリック"
+
+msgid "Show Scroll Bar"
+msgstr "スクロールバーの表示"
+
+msgid "Held Up/Down"
+msgstr "上下の長押し"
+
+msgid "Dots"
+msgstr "ドット"
+
+msgid "Dots, light"
+msgstr "ドット（淡）"
+
+msgid "Dots, soft"
+msgstr "ドット（ぼかし）"
+
+msgid "Equaliser"
+msgstr "イコライザー"
+
+msgid "Glass"
+msgstr "ガラス"
+
+msgid "Equaliser, with track"
+msgstr "イコライザー（レール付き）"
+
+msgid "Glass, with track"
+msgstr "ガラス（レール付き）"
+
+msgid "Go to the spot"
+msgstr "その位置へ移動"
+
+msgid "Next page"
+msgstr "次のページ"
+
+msgid "When scrolling"
+msgstr "スクロール中"
+
+msgid "When pointed"
+msgstr "ポイント時"
+
+msgid "Progressive"
+msgstr "加速"
+
+msgid "Constant"
+msgstr "一定"
+
+msgid "Starting the network..."
+msgstr "ネットワークを起動中..."
+
+msgid "Start Network"
+msgstr "ネットワーク起動"
+
+msgid "At Start"
+msgstr "起動時"
+
+msgid "When Needed"
+msgstr "必要なときだけ"
+
+msgid "Connection lost"
+msgstr "接続が切れました"
+
+msgid "Waiting for it to come back..."
+msgstr "復旧を待っています..."
+
+msgid "Connection lost: waiting for it to come back..."
+msgstr "接続が切れました: 復旧を待っています..."
+
+msgid "The connection was lost for 10 minutes: playback stopped. Check the cable or the WiFi and the internet connection, then try again."
+msgstr "接続が10分間切れたため、再生を停止しました。ケーブルまたはWiFiとインターネット接続を確認して、もう一度お試しください。"
+
+msgid "Queue"
+msgstr "再生待ち"
+
+msgid "Live"
+msgstr "ライブ"
+
+msgid "watched"
+msgstr "視聴済み"
+
+msgid "Go to..."
+msgstr "移動..."
+
+msgid "Start"
+msgstr "開始"
+
+msgid "End"
+msgstr "終了"
+
+msgid "Page"
+msgstr "ページ"
+
+msgid "items"
+msgstr "件"
+
+msgid "page"
+msgstr "ページ"
+
+msgid "of"
+msgstr "/"
+
+msgid "Now playing"
+msgstr "再生中"
+
+msgid "ends at"
+msgstr "終了予定"
+
+msgid "LIVE"
+msgstr "ライブ"
+
+msgid "ON AIR"
+msgstr "放送中"
+
+msgid "Listening since"
+msgstr "聴き始め"
+
+msgid "previous / next station"
+msgstr "前 / 次の局"
+
+msgid "UP NEXT"
+msgstr "次は"
+
+msgid "Repeat: all"
+msgstr "リピート: 全曲"
+
+msgid "Repeat: one"
+msgstr "リピート: 1曲"
+
+msgid "change channel"
+msgstr "チャンネル切替"
+
+msgid "now"
+msgstr "現在"
+
+msgid "QUEUE"
+msgstr "再生待ち"
+
+msgid "Reserve"
+msgstr "バッファ"
+
+msgid "Language, theme, start"
+msgstr "言語・テーマ・起動"
+
+msgid "Speed, scrolling"
+msgstr "速度・スクロール"
+
+msgid "Visible area, zoom"
+msgstr "表示エリア・ズーム"
+
+msgid "Resume, next video"
+msgstr "レジューム・次の動画"
+
+msgid "Order, volume"
+msgstr "順序・音量"
+
+msgid "Language, look"
+msgstr "言語・外観"
+
+msgid "Covers, screensaver"
+msgstr "カバー・スクリーンセーバー"
+
+msgid "Quality, cache"
+msgstr "画質・キャッシュ"
+
+msgid "Shares, connection"
+msgstr "共有・接続"
+
+msgid "Languages, menus"
+msgstr "言語・メニュー"
+
+msgid "The language of the sound, when the video has more than one."
+msgstr "動画に音声が複数ある場合の、音声の言語です。"
+
+msgid "A video starts again from where you stopped watching it."
+msgstr "動画を、前回やめた場所から再生します。"
+
+msgid "At the end of a video, the next one of the folder starts."
+msgstr "動画の終わりに、フォルダ内の次の動画を再生します。"
+
+msgid "How much of a video from the network is loaded before it starts."
+msgstr "ネットワークの動画を、再生前にどれだけ読み込むかを決めます。"
+
+msgid "Pg."
+msgstr "P."
+
+msgid "+ / - to change"
+msgstr "+ / - で変更"
+
+msgid "B = Cancel"
+msgstr "B = キャンセル"
+
+msgid "Space"
+msgstr "スペース"
+
+msgid "Original artwork"
+msgstr "オリジナルのアートワーク"
+
+msgid "Original logo"
+msgstr "オリジナルのロゴ"
+
+msgid "Remember the DLNA folders"
+msgstr "DLNAフォルダを記憶"
+
+msgid "Yes: back to the last folder"
+msgstr "はい: 前回のフォルダを開く"
+
+msgid "No: it starts from the beginning"
+msgstr "いいえ: 最初から始める"
+
+msgid "YOUR SHARES"
+msgstr "あなたの共有"
+
+msgid "Add SMB"
+msgstr "SMBを追加"
+
+msgid "Add FTP"
+msgstr "FTPを追加"
+
+msgid "port"
+msgstr "ポート"
+
+msgid "Muted"
+msgstr "ミュート中"
+
+msgid "Mute"
+msgstr "ミュート"
+
+msgid "Only one track"
+msgstr "トラックは1つだけ"
+
+msgid "%d of %d"
+msgstr "%d / %d"
+
+msgid "Audio"
+msgstr "音声"
+
+msgid "Russian"
+msgstr "ロシア語"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Audio and subtitles"
+msgstr "音声と字幕"
+
+msgid "Picture format"
+msgstr "画面の形式"
+
+msgid "LANGUAGE"
+msgstr "言語"
+
+msgid "SUBTITLES"
+msgstr "字幕"
+
+msgid "A: choose · B: close"
+msgstr "A: 選ぶ・B: 閉じる"
+
+msgid "Track %d"
+msgstr "トラック %d"
+
+msgid "No side bands"
+msgstr "左右の黒帯なし"
+
+msgid "No top and bottom bands"
+msgstr "上下の黒帯なし"
+
+msgid "Stretch"
+msgstr "引き伸ばし"
+
+msgid "Favourites"
+msgstr "お気に入り"
+
+msgid "Save to a list"
+msgstr "リストに保存"
+
+msgid "A: add / remove · B: close"
+msgstr "A: 追加 / 削除・B: 閉じる"
+
+msgid "New list…"
+msgstr "新しいリスト…"
+
+msgid "List name"
+msgstr "リスト名"
+
+msgid "The list could not be saved."
+msgstr "リストを保存できませんでした。"
+
+msgid "OPTIONS"
+msgstr "オプション"
+
+msgid "Rename"
+msgstr "名前を変更"
+
+msgid "Remove from the list"
+msgstr "リストから削除"
+
+msgid "Move up"
+msgstr "上へ移動"
+
+msgid "Move down"
+msgstr "下へ移動"
+
+msgid "Save to a list…"
+msgstr "リストに保存…"
+
+msgid "Rename list"
+msgstr "リスト名を変更"
+
+msgid "Delete list"
+msgstr "リストを削除"
+
+msgid "New name of the list · was: %s"
+msgstr "リストの新しい名前・元の名前: %s"
+
+msgid "There is already a list with this name, or it could not be renamed."
+msgstr "同じ名前のリストがすでにあるか、名前を変更できませんでした。"
+
+msgid "Delete the list?"
+msgstr "リストを削除しますか？"
+
+msgid "The list could not be deleted."
+msgstr "リストを削除できませんでした。"
+
+msgid "Favourite radios"
+msgstr "お気に入りのラジオ"
+
+msgid "Favourite channels"
+msgstr "お気に入りのチャンネル"
+
+msgid "New radio list…"
+msgstr "新しいラジオのリスト…"
+
+msgid "New channel list…"
+msgstr "新しいチャンネルのリスト…"
+
+msgid "RADIO OR TV?"
+msgstr "ラジオかテレビか"
+
+msgid "Radio stations"
+msgstr "ラジオ局"
+
+msgid "TV channels"
+msgstr "テレビチャンネル"
+
+msgid "Repeat"
+msgstr "リピート"
+
+msgid "The Whole Queue"
+msgstr "全曲"
+
+msgid "One Song"
+msgstr "1曲"
+
+msgid "Stop after this song"
+msgstr "この曲の後で停止"
+
+msgid "Don't stop after this song"
+msgstr "この曲の後で停止しない"
+
+msgid "Repeat: off"
+msgstr "リピート: OFF"
+
+msgid "Repeat: the whole queue"
+msgstr "リピート: 全曲"
+
+msgid "Repeat: this song"
+msgstr "リピート: この曲"
+
+msgid "Shuffle: on"
+msgstr "シャッフル: ON"
+
+msgid "Shuffle: off"
+msgstr "シャッフル: OFF"
+
+msgid "The songs of the queue in a random order."
+msgstr "再生待ちの曲を、ランダムな順番で再生します。"
+
+msgid "At the end of the queue it starts again, or the same song plays again."
+msgstr "最後まで再生すると最初に戻るか、同じ曲をもう一度再生します。"
+
+msgid "Non-stop music"
+msgstr "ノンストップ音楽"
+
+msgid "Non-stop Music"
+msgstr "ノンストップ音楽"
+
+msgid "Non-stop Radio"
+msgstr "ノンストップラジオ"
+
+msgid "Radio of non-stop music"
+msgstr "ノンストップ音楽のラジオ"
+
+msgid "It starts when the queue is over"
+msgstr "再生待ちが終わると始まります"
+
+msgid "Your favourite radios are empty: save a radio with its star first."
+msgstr "お気に入りのラジオがありません。先に星マークでラジオを保存してください。"
+
+msgid "When the queue is over (Repeat off), a favourite radio starts."
+msgstr "再生待ちが終わると（リピートOFFのとき）、お気に入りのラジオが始まります。"
+
+msgid "The favourite radio that starts when the queue is over."
+msgstr "再生待ちが終わったときに始まる、お気に入りのラジオです。"
+
+msgid "No radio"
+msgstr "ラジオなし"
+
+msgid "Shuffle, repeat, non-stop"
+msgstr "シャッフル・リピート・ノンストップ"
+
+msgid "Screen unreadable? Hold B"
+msgstr "画面が読みにくいときは、Bを押し続けると"
+
+msgid "to start with the basic look."
+msgstr "基本の外観で起動します。"
+
+msgid "Purple"
+msgstr "紫"
+
+msgid "Graphite coral"
+msgstr "グラファイト（コーラル）"
+
+msgid "Graphite blue"
+msgstr "グラファイト（ブルー）"
+
+msgid "Graphite gold"
+msgstr "グラファイト（ゴールド）"
+
+msgid "Night"
+msgstr "ナイト"
+
+msgid "A: try the theme · B: close"
+msgstr "A: テーマを試す・B: 閉じる"
+
+msgid "Black Wii"
+msgstr "黒いWii"
+
+msgid "Black Wii red"
+msgstr "黒いWii（赤）"
+
+msgid "Black Wii purple"
+msgstr "黒いWii（紫）"
+
+msgid "Black Wii gold"
+msgstr "黒いWii（金）"
+
+msgid "Wii red"
+msgstr "赤いWii"
+
+msgid "Wii purple"
+msgstr "紫のWii"
+
+msgid "Wii gold"
+msgstr "金のWii"
+
+msgid "Paper"
+msgstr "ペーパー"
+
+msgid "Language and start"
+msgstr "言語と起動"
+
+msgid "Turning off"
+msgstr "電源オフ"
+
+msgid "Problems"
+msgstr "トラブル"
+
+msgid "Lists"
+msgstr "リスト"
+
+msgid "Wii Remote"
+msgstr "Wiiリモコン"
+
+msgid "The TV"
+msgstr "テレビ"
+
+msgid "In the evening"
+msgstr "夜に見るとき"
+
+msgid "Language and resume"
+msgstr "言語とレジューム"
+
+msgid "Picture and sound"
+msgstr "映像と音声"
+
+msgid "Buttons"
+msgstr "ボタン"
+
+msgid "Videos from the network"
+msgstr "ネットワークの動画"
+
+msgid "Order"
+msgstr "順序"
+
+msgid "When the queue ends"
+msgstr "再生待ちが終わったとき"
+
+msgid "Listening"
+msgstr "聴き方"
+
+msgid "Which ones"
+msgstr "選択"
+
+msgid "How they look"
+msgstr "見た目"
+
+msgid "Corrections"
+msgstr "補正"
+
+msgid "When"
+msgstr "タイミング"
+
+msgid "What it shows"
+msgstr "表示内容"
+
+msgid "Channels and videos"
+msgstr "チャンネルと動画"
+
+msgid "Security"
+msgstr "セキュリティ"
+
+msgid "How they open"
+msgstr "開き方"
+
+msgid "The folders"
+msgstr "フォルダ"
+
+msgid "Radio"
+msgstr "ラジオ"
+
+msgid "Look"
+msgstr "外観"
+
+msgid "Pointer and Remote"
+msgstr "ポインターとリモコン"
+
+msgid "Screensaver"
+msgstr "スクリーンセーバー"
+
+msgid "Folders"
+msgstr "フォルダ"
+
+msgid "Online"
+msgstr "オンライン"
+
+msgid "Starting Section"
+msgstr "開始セクション"
+
+msgid "Darker Screen"
+msgstr "暗い画面"
+
+msgid "Show Subtitles"
+msgstr "字幕を表示"
+
+msgid "Repeats in Game Music"
+msgstr "ゲーム音楽の繰り返し"
+
+msgid "No repeats"
+msgstr "なし"
+
+msgid "1 time"
+msgstr "1回"
+
+msgid "%d times"
+msgstr "%d回"
+
+msgid "Less shaking of the pointer when the hand trembles."
+msgstr "手が震えても、ポインターの揺れを抑えます。"
+
+msgid "The pointer stays on a row even if it just goes past its edge."
+msgstr "ポインターが行の端を少し越えても、その行を選んだままにします。"
+
+msgid "Pressing A, the pointer stops a moment: the click does not slip."
+msgstr "Aを押すとポインターが一瞬止まり、クリックがずれません。"
+
+msgid "Where a click on the scroll bar takes the list."
+msgstr "スクロールバーをクリックしたとき、リストがどこへ動くかを決めます。"
+
+msgid "How the list moves while Up or Down is held."
+msgstr "上または下を押し続けたときの、リストの動き方です。"
+
+msgid "The remote shakes a little when the pointer goes over a button."
+msgstr "ポインターがボタンの上に来ると、リモコンが少し振動します。"
+
+msgid "What the Power button of the remote does."
+msgstr "リモコンのPowerボタンを押したときの動作です。"
+
+msgid "The language of the menus and of the messages."
+msgstr "メニューとメッセージの言語です。"
+
+msgid "The section WiiMC+ opens on."
+msgstr "WiiMC+を開いたときに最初に表示するセクションです。"
+
+msgid "Turns the Wii off after a time."
+msgstr "一定時間がたつと、Wiiの電源を切ります。"
+
+msgid "Turns the Wii off if nothing is touched and nothing plays."
+msgstr "何も操作せず何も再生していないとき、Wiiの電源を切ります。"
+
+msgid "Where you go when you leave WiiMC+."
+msgstr "WiiMC+を終了したときの移動先です。"
+
+msgid "Keeps a record of what happens, to send if something goes wrong."
+msgstr "動作の記録を保存します。問題が起きたときに送るためのものです。"
+
+msgid "The colours and pictures of WiiMC+."
+msgstr "WiiMC+の色と画像です。"
+
+msgid "The menus a little bigger. Videos are not changed."
+msgstr "メニューを少し大きくします。動画は変わりません。"
+
+msgid "How the bar on the right of the lists looks."
+msgstr "リストの右側にあるバーの見た目です。"
+
+msgid "Film.mkv, or Film only."
+msgstr "Film.mkv と表示するか、Film だけにするかを選びます。"
+
+msgid "Where the menu is drawn: all of it inside the TV."
+msgstr "メニューの表示範囲です。すべてテレビの画面内に収めます。"
+
+msgid "The picture of the videos bigger or smaller."
+msgstr "動画の映像を大きくしたり小さくしたりします。"
+
+msgid "The picture of the videos moved."
+msgstr "動画の映像の位置を動かします。"
+
+msgid "A wide video on a 4:3 TV: with bands, or the whole screen."
+msgstr "4:3テレビで横長の動画を、黒帯付きか画面いっぱいかで表示します。"
+
+msgid "Big videos drawn in more pieces: sharper, a little slower."
+msgstr "大きな動画を細かく分けて描画します。より鮮明になりますが、少し遅くなります。"
+
+msgid "European videos without jerks, if the TV accepts it. Component only."
+msgstr "ヨーロッパの動画をカクつきなしで再生します。テレビが対応している場合のみ。コンポーネントケーブル専用です。"
+
+msgid "240p: the picture of old consoles, for CRT TVs."
+msgstr "240p: 昔のゲーム機の映像です。ブラウン管テレビ向けです。"
+
+msgid "Less flicker of thin lines on CRT TVs."
+msgstr "ブラウン管テレビで、細い線のちらつきを減らします。"
+
+msgid "The picture as wide as the TV signal."
+msgstr "映像をテレビ信号と同じ幅にします。"
+
+msgid "How the lines of the picture are sent to the TV."
+msgstr "映像の走査線をテレビへ送る方式です。"
+
+msgid "Menus and videos darker, to watch in the evening. Turns Deflicker off."
+msgstr "夜に見やすいよう、メニューと動画を暗くします。ちらつき防止はOFFになります。"
+
+msgid "If a video is too heavy, some frames are skipped."
+msgstr "動画が重すぎるとき、一部のコマを飛ばします。"
+
+msgid "Lighter videos, a little more blocky."
+msgstr "動画が軽くなりますが、少しブロックノイズが目立ちます。"
+
+msgid "Low voices louder, loud bangs softer."
+msgstr "小さな声は大きく、大きな音は小さくします。"
+
+msgid "With a sound system: the sound later or earlier than the picture."
+msgstr "オーディオ機器を使う場合に、音を映像より遅くしたり早くしたりします。"
+
+msgid "How far back the button goes."
+msgstr "ボタンで戻る長さです。"
+
+msgid "How far forward the button goes."
+msgstr "ボタンで進む長さです。"
+
+msgid "Longer: it starts later, but stops less if the network slows down."
+msgstr "長くすると再生開始は遅くなりますが、ネットワークが遅くなっても止まりにくくなります。"
+
+msgid "The volume music starts with."
+msgstr "音楽を再生し始めるときの音量です。"
+
+msgid "The name of the file, or the title written in the song."
+msgstr "ファイル名か、曲に書き込まれたタイトルを表示します。"
+
+msgid "The cover big while the music plays."
+msgstr "音楽の再生中に、カバーを大きく表示します。"
+
+msgid "ADX and BRSTM only: how many times the song starts again from its loop."
+msgstr "ADXとBRSTMのみ: ループ位置から曲を何回繰り返すかです。"
+
+msgid "With No, only the forced ones start (other languages, signs)."
+msgstr "「いいえ」にすると、強制字幕だけが表示されます（他の言語の部分や看板など）。"
+
+msgid "Which subtitles to choose, when a video has more than one."
+msgstr "動画に字幕が複数あるとき、どれを選ぶかです。"
+
+msgid "The size of the letters."
+msgstr "文字の大きさです。"
+
+msgid "The colour of the letters."
+msgstr "文字の色です。"
+
+msgid "Letters all as wide, as on American TV captions."
+msgstr "すべての文字を同じ幅にします。アメリカのテレビ字幕のような表示です。"
+
+msgid "If the subtitles come before or after the voice."
+msgstr "字幕を声より早く出すか、遅く出すかです。"
+
+msgid "If the letters come out wrong, the language of the text."
+msgstr "文字が正しく表示されないとき、字幕の言語を選びます。"
+
+msgid "After how long without touching anything it starts."
+msgstr "操作がない状態が続いてから始まるまでの時間です。"
+
+msgid "A still picture gets darker (CRT and plasma TVs)."
+msgstr "静止画を暗くします（ブラウン管・プラズマテレビ向け）。"
+
+msgid "The cover of the song playing."
+msgstr "再生中の曲のカバーです。"
+
+msgid "The pictures of the Banner Folder, in the Videos section."
+msgstr "ビデオセクションのバナーフォルダにある画像です。"
+
+msgid "Higher: a sharper picture, but heavier for the Wii."
+msgstr "高くすると映像は鮮明になりますが、Wiiの負担が増えます。"
+
+msgid "If a channel is too heavy, some frames are skipped."
+msgstr "チャンネルが重すぎるとき、一部のコマを飛ばします。"
+
+msgid "Lighter channels, a little more blocky."
+msgstr "チャンネルが軽くなりますが、少しブロックノイズが目立ちます。"
+
+msgid "A channel the Wii cannot play smoothly stops and says so."
+msgstr "Wiiで滑らかに再生できないチャンネルは、その旨を表示して止まります。"
+
+msgid "Longer: fewer breaks when the network slows down."
+msgstr "長くすると、ネットワークが遅くなっても途切れにくくなります。"
+
+msgid "Checks that the https sites are the real ones."
+msgstr "httpsサイトが本物かどうかを確認します。"
+
+msgid "Each section starts from its folder, or from the last one opened."
+msgstr "各セクションを、決めたフォルダか最後に開いたフォルダから始めます。"
+
+msgid "Where the Videos section opens."
+msgstr "ビデオセクションを開くフォルダです。"
+
+msgid "Where the Music section opens."
+msgstr "音楽セクションを開くフォルダです。"
+
+msgid "Where the covers are taken from."
+msgstr "カバーの取得先です。"
+
+msgid "The pictures of the screensaver."
+msgstr "スクリーンセーバーの画像です。"
+
+msgid "Where your lists are saved."
+msgstr "リストの保存先です。"
+
+msgid "The file of the channels and radios."
+msgstr "チャンネルとラジオのファイルです。"
+
+msgid "The menu of the disc, or straight to the film."
+msgstr "ディスクのメニューを出すか、すぐに本編を再生します。"
+
+msgid "Video DVDs: only some Wii consoles can read them."
+msgstr "ビデオDVD: 読み込めるWiiは一部のみです。"
+
+msgid "Nothing"
+msgstr "なし"
+
+msgid "Not set"
+msgstr "―"
+
+msgid "Connection"
+msgstr "接続"
+
+msgid "Your shares"
+msgstr "あなたの共有"
+
+msgid "Pointer Stability"
+msgstr "ポインターの安定性"
+
+msgid "Free"
+msgstr "フリー"
+
+msgid "Stable"
+msgstr "安定"
+
+msgid "Very Stable"
+msgstr "とても安定"
+
+msgid "Free: no help"
+msgstr "フリー: 補正なし"
+
+msgid "Normal: less shaking, the click does not slip"
+msgstr "標準: 揺れを抑え、クリックもずれません"
+
+msgid "Very Stable: shaking filtered out more"
+msgstr "とても安定: 揺れをさらに強く除去"
+
+msgid "Less shaking and a click that does not slip."
+msgstr "揺れを抑え、クリックがずれないようにします。"
+
+msgid "Heavy Video Smoothness"
+msgstr "重い動画の滑らかさ"
+
+msgid "Best Quality"
+msgstr "最高画質"
+
+msgid "Smoothest"
+msgstr "最も滑らか"
+
+msgid "If a video jerks, less detail to keep it smooth."
+msgstr "動画がカクつくとき、細部を減らして滑らかに保ちます。"
+
+msgid "Channel Smoothness"
+msgstr "チャンネルの滑らかさ"
+
+msgid "Quality"
+msgstr "画質"
+
+msgid "Smoothness"
+msgstr "滑らかさ"
+
+msgid "Quality: frames skipped only when needed"
+msgstr "画質: 必要なときだけコマを飛ばす"
+
+msgid "If a channel jerks, less detail to keep it smooth."
+msgstr "チャンネルがカクつくとき、細部を減らして滑らかに保ちます。"
+
+msgid "Short"
+msgstr "短い"
+
+msgid "Long"
+msgstr "長い"
+
+msgid "Very Long"
+msgstr "とても長い"
+
+msgid "Longest"
+msgstr "最長"
+
+msgid "Stable: also keeps the pointer on the row"
+msgstr "安定: ポインターも行に留まる"
+
+msgid "Best Quality: every frame"
+msgstr "最高画質: すべてのコマ"
+
+msgid "Normal: frames skipped only when needed"
+msgstr "標準: 必要なときだけコマを飛ばす"
+
+msgid "Smoothest: less detail, smoother"
+msgstr "最も滑らか: 細部を減らして滑らかに"
+
+msgid "Smoothness: less detail, smoother"
+msgstr "滑らかさ: 細部を減らして滑らかに"
+
+msgid "Automatic"
+msgstr "自動"
+
+msgid "Western Europe"
+msgstr "西ヨーロッパ"
+
+msgid "Central Europe"
+msgstr "中央ヨーロッパ（ポーランド語、チェコ語など）"
+
+msgid "Cyrillic"
+msgstr "キリル文字"
+
+msgid "Simplified Chinese"
+msgstr "簡体字中国語"
+
+msgid "Traditional Chinese"
+msgstr "繁体字中国語"
+
+msgid "Language of the Subtitle Text"
+msgstr "字幕テキストの言語"
+
+msgid "European Videos at 576p"
+msgstr "ヨーロッパの動画を576pで"
+
+msgid "During Videos Only"
+msgstr "動画の再生中のみ"
+
+msgid "Off: the Wii's usual picture"
+msgstr "OFF: Wii標準の映像"
+
+msgid "During Videos Only: the Videos area and DVDs"
+msgstr "動画の再生中のみ: ビデオエリアとDVD"
+
+msgid "Always: the menu too"
+msgstr "常時: メニューも"
+
+msgid "Black screen with a new TV? With Always: hold B at the start-up screen."
+msgstr "新しいテレビで画面が真っ暗？「常時」のときは、起動画面でBを押し続けてください。"
+
+msgid "Can you see this screen well?"
+msgstr "この画面は正しく見えますか？"
+
+msgid "Yes, keep it"
+msgstr "はい、このままにする"
+
+msgid "No, go back"
+msgstr "いいえ、元に戻す"
+
+msgid "It goes back by itself in %d s."
+msgstr "%d秒後に自動で元に戻ります。"
+
+msgid "Your TV does not accept 576p."
+msgstr "お使いのテレビは576pに対応していません。"
+
+msgid "Black screen or trouble with the theme?"
+msgstr "画面が真っ暗、またはテーマの不具合？"
+
+msgid "Hold B to put back the default theme and picture."
+msgstr "Bを押し続けると、標準のテーマと映像に戻ります。"
+
+msgid "Calibrate the TV"
+msgstr "テレビの調整"
+
+msgid "The TV, the sound and the edges of the screen."
+msgstr "テレビ、音声、画面の端を調整します。"
+
+msgid "Not done"
+msgstr "未実施"
+
+msgid "Redo: the Wii changed"
+msgstr "やり直し: Wiiが変わりました"
+
+msgid "Let's make WiiMC+ look right on your TV"
+msgstr "WiiMC+をテレビにきれいに映しましょう"
+
+msgid "It takes a minute. What the Wii's settings already say:"
+msgstr "1分ほどで終わります。Wii本体設定から読み取った内容:"
+
+msgid "Frequency"
+msgstr "周波数"
+
+msgid "480p output"
+msgstr "480p出力"
+
+msgid "Sound"
+msgstr "音声"
+
+msgid "Mono"
+msgstr "モノラル"
+
+msgid "Stereo"
+msgstr "ステレオ"
+
+msgid "Surround"
+msgstr "サラウンド"
+
+msgid "Later"
+msgstr "後で"
+
+msgid "Begin"
+msgstr "開始"
+
+msgid "Next step"
+msgstr "次へ"
+
+msgid "STEP %d OF %d"
+msgstr "ステップ %d / %d"
+
+msgid "Which TV do you use?"
+msgstr "どのテレビを使っていますか？"
+
+msgid "CRT TV"
+msgstr "ブラウン管テレビ (CRT)"
+
+msgid "Thicker text and less flicker of thin lines"
+msgstr "文字が太くなり、細い線のちらつきが減ります"
+
+msgid "Flat TV or projector"
+msgstr "薄型テレビまたはプロジェクター"
+
+msgid "LCD, plasma, OLED, projector: a sharper picture"
+msgstr "液晶、プラズマ、有機EL、プロジェクター: より鮮明な映像"
+
+msgid "Which videos do you watch most?"
+msgstr "よく見る動画は？"
+
+msgid "Asked because of the component cable with 480p."
+msgstr "コンポーネントケーブルで480pを使っているためお聞きします。"
+
+msgid "From the internet or American"
+msgstr "インターネットまたはアメリカの動画"
+
+msgid "30 or 60 frames: it stays at 60 Hz"
+msgstr "30または60コマ: 60 Hzのまま"
+
+msgid "European (TV, PAL DVDs)"
+msgstr "ヨーロッパ（テレビ、PAL DVD）"
+
+msgid "25 or 50 frames: 576p 50 Hz, without jerks. A test first."
+msgstr "25または50コマ: 576p 50 Hzでカクつきなし。先にテストします。"
+
+msgid "Where does the sound come from?"
+msgstr "音はどこから出ますか？"
+
+msgid "From the TV"
+msgstr "テレビから"
+
+msgid "No delay to set"
+msgstr "遅れの調整は不要"
+
+msgid "A sound system"
+msgstr "オーディオ機器"
+
+msgid "Soundbar, amplifier... the sound may come late"
+msgstr "サウンドバー、アンプなど。音が遅れることがあります"
+
+msgid "Sound later by"
+msgstr "音の遅れ"
+
+msgid "Can you see all four corners?"
+msgstr "四隅がすべて見えますか？"
+
+msgid "Menu edges: the corners must touch the edges of the TV. The other buttons: the picture of the videos, and pictures to set brightness and colours on the TV."
+msgstr "メニューの端: 四隅がテレビの端に接するようにします。その他のボタン: 動画の映像と、テレビの明るさや色を調整するための画像です。"
+
+msgid "Menu edges"
+msgstr "メニューの端"
+
+msgid "Video picture"
+msgstr "動画の映像"
+
+msgid "Colour bars"
+msgstr "カラーバー"
+
+msgid "Test card"
+msgstr "テストパターン"
+
+msgid "A or B: back"
+msgstr "AまたはB: 戻る"
+
+msgid "Done! What I set"
+msgstr "完了！ 設定した内容"
+
+msgid "CRT TV: thin lines without flicker"
+msgstr "ブラウン管テレビ: 細い線のちらつきなし"
+
+msgid "Flat TV: the picture as wide as the signal"
+msgstr "薄型テレビ: 信号と同じ幅の映像"
+
+msgid "The picture as the Wii sends it"
+msgstr "Wiiが送るままの映像"
+
+msgid "European videos at 576p 50 Hz"
+msgstr "ヨーロッパの動画を576p 50 Hzで再生"
+
+msgid "Your TV does not accept 576p: 60 Hz as before"
+msgstr "テレビが576pに非対応のため、60 Hzのまま"
+
+msgid "60 Hz, the videos from the internet"
+msgstr "60 Hz: インターネットの動画"
+
+msgid "Sound from the TV: no delay"
+msgstr "テレビから音声: 遅れなし"
+
+msgid "Sound system: the picture waits %d ms"
+msgstr "オーディオ機器: 映像を%d ms待たせる"
+
+msgid "Menu edges as you set them"
+msgstr "メニューの端: 設定どおり"
+
+msgid "Redo"
+msgstr "やり直す"
+
+msgid "Narrow Videos on 4:3 TV"
+msgstr "4:3テレビでの幅の狭い動画"
+
+msgid "Whole"
+msgstr "全体"
+
+msgid "Fill"
+msgstr "拡大"
+
+msgid "Bands at the sides: Fill makes every video as wide as the screen."
+msgstr "左右に黒帯が出ます。「拡大」にすると、すべての動画が画面の幅いっぱいになります。"
+
+msgid "Where WiiMC+ opens."
+msgstr "WiiMC+を開く場所"
+
+msgid "Turn-off Timer"
+msgstr "電源オフタイマー"
+
+msgid "Turns the Wii off after a while."
+msgstr "しばらくするとWiiの電源を切ります"
+
+msgid "If you touch nothing."
+msgstr "何も操作しないとき"
+
+msgid "Action on Exit"
+msgstr "終了時の動作"
+
+msgid "What Home > Exit does."
+msgstr "Homeの「終了」を押したときの動作"
+
+msgid "The language of the menus and messages."
+msgstr "メニューとメッセージの言語"
+
+msgid "Saves what happens, to send if something goes wrong."
+msgstr "動作を記録します。問題が起きたときに送るためのものです"
+
+msgid "Colours and pictures."
+msgstr "色と画像"
+
+msgid "Zoom of the Interface"
+msgstr "メニューのズーム"
+
+msgid "Texts and buttons bigger or smaller."
+msgstr "文字とボタンを大きくしたり小さくしたりします"
+
+msgid "Always with its track: you see how far it goes."
+msgstr "常にレール付き: どこまで動くか分かります"
+
+msgid "Film.mkv or just Film."
+msgstr "Film.mkv か Film だけ"
+
+msgid "Less shaking and a click that does not slip"
+msgstr "揺れを抑え、クリックがずれません"
+
+msgid "Click on the Scroll Bar"
+msgstr "スクロールバーのクリック"
+
+msgid "Where a click on the bar takes you."
+msgstr "バーをクリックしたときの移動先"
+
+msgid "Up/Down Held"
+msgstr "上下の長押し"
+
+msgid "How the list scrolls."
+msgstr "リストのスクロール方法"
+
+msgid "Remote Rumble"
+msgstr "リモコンの振動"
+
+msgid "When the pointer goes over the buttons."
+msgstr "ポインターがボタンの上に来たとき"
+
+msgid "Power Button"
+msgstr "Powerボタン"
+
+msgid "What the Power button of the remote does"
+msgstr "リモコンのPowerボタンの動作"
+
+msgid "TV, sound and edges of the screen."
+msgstr "テレビ、音声、画面の端"
+
+msgid "Without jerks, if the TV accepts it. Component cable only."
+msgstr "カクつきなし。テレビが対応している場合のみ。コンポーネントケーブル専用"
+
+msgid "Menus and videos darker, to watch in the evening."
+msgstr "夜に見やすいよう、メニューと動画を暗くします"
+
+msgid "Language of the Audio"
+msgstr "音声の言語"
+
+msgid "If the video has more than one."
+msgstr "動画に複数ある場合"
+
+msgid "Resume Where You Were"
+msgstr "続きから再生"
+
+msgid "Remembers the spot of every video."
+msgstr "動画ごとに再生位置を記憶します"
+
+msgid "Next Video"
+msgstr "次の動画"
+
+msgid "When a video ends."
+msgstr "動画が終わったとき"
+
+msgid "If a video jerks, it takes away detail."
+msgstr "動画がカクつくとき、細部を減らします"
+
+msgid "Even Volume"
+msgstr "音量をそろえる"
+
+msgid "Raises low voices, lowers the bangs."
+msgstr "小さな声を上げ、大きな音を下げます"
+
+msgid "Jump Back"
+msgstr "後ろへジャンプ"
+
+msgid "How far back the button goes"
+msgstr "ボタンで戻る長さ"
+
+msgid "Jump Forward"
+msgstr "前へジャンプ"
+
+msgid "How far forward the button goes"
+msgstr "ボタンで進む長さ"
+
+msgid "The queue in a random order."
+msgstr "再生待ちをランダムな順番で"
+
+msgid "The whole queue or one song."
+msgstr "全曲または1曲"
+
+msgid "Music Without a Break"
+msgstr "途切れない音楽"
+
+msgid "It goes on with more music."
+msgstr "他の音楽が続けて流れます"
+
+msgid "Radio Without a Break"
+msgstr "途切れないラジオ"
+
+msgid "A radio starts."
+msgstr "ラジオが始まります"
+
+msgid "The one it starts with."
+msgstr "最初に流すもの"
+
+msgid "File name or title of the song."
+msgstr "ファイル名または曲のタイトル"
+
+msgid "A big cover while it plays."
+msgstr "再生中にカバーを大きく表示"
+
+msgid "ADX and BRSTM only: how many times it starts again."
+msgstr "ADXとBRSTMのみ: 繰り返す回数"
+
+msgid "With No only the forced ones start (parts in another language, signs)."
+msgstr "「いいえ」では強制字幕のみ表示（他の言語の部分、看板など）"
+
+msgid "Which track to choose."
+msgstr "選ぶトラック"
+
+msgid "Text Size"
+msgstr "文字サイズ"
+
+msgid "Of the text."
+msgstr "文字の大きさ"
+
+msgid "Of the text"
+msgstr "文字の大きさ"
+
+msgid "If they come before or after the voice."
+msgstr "声より早いか遅いか"
+
+msgid "If the letters come out wrong."
+msgstr "文字が正しく表示されないとき"
+
+msgid "If you touch nothing"
+msgstr "何も操作しないとき"
+
+msgid "Darkens the still picture (CRT and plasma TVs)."
+msgstr "静止画を暗くします（ブラウン管・プラズマ）"
+
+msgid "Pictures of the Banner Folder, in the Videos section."
+msgstr "ビデオセクションのバナーフォルダの画像"
+
+msgid "Higher = heavier."
+msgstr "高いほど重くなります"
+
+msgid "If a channel jerks, it takes away detail."
+msgstr "チャンネルがカクつくとき、細部を減らします"
+
+msgid "Stop the Channels Too Heavy"
+msgstr "重すぎるチャンネルを止める"
+
+msgid "Instead of letting them jerk."
+msgstr "カクつかせる代わりに"
+
+msgid "Reserve of the Radio"
+msgstr "ラジオのバッファ"
+
+msgid "Longer: fewer breaks."
+msgstr "長いほど途切れにくい"
+
+msgid "Check the Certificates"
+msgstr "証明書の確認"
+
+msgid "Safety of the https sites."
+msgstr "httpsサイトの安全性"
+
+msgid "Each section starts from its own or from the last."
+msgstr "各セクションの開始位置: 決めたフォルダか最後のフォルダ"
+
+msgid "Videos (folder)"
+msgstr "ビデオ"
+
+msgid "Music (folder)"
+msgstr "音楽"
+
+msgid "Covers (folder)"
+msgstr "カバー"
+
+msgid "Where it takes the covers from."
+msgstr "カバーの取得先"
+
+msgid "Banners (folder)"
+msgstr "バナー"
+
+msgid "Lists (folder)"
+msgstr "リスト"
+
+msgid "Where it saves your lists."
+msgstr "リストの保存先"
+
+msgid "Online Media (folder)"
+msgstr "ネットメディア"
+
+msgid "Wait Before Playing"
+msgstr "再生前の待ち時間"
+
+msgid "Longer: it starts later, stops less."
+msgstr "長いほど再生開始は遅く、止まりにくい"
+
+msgid "Switched Off"
+msgstr "OFF"
+
+msgid "576p 50 Hz during the videos"
+msgstr "動画の再生中は576p 50 Hz"
+
+msgid "576p TEST · 50 Hz"
+msgstr "576pテスト・50 Hz"
+
+msgid "A full picture at 50 Hz"
+msgstr "50 Hzで画面いっぱいの映像"
+
+msgid "A full picture at 60 Hz"
+msgstr "60 Hzで画面いっぱいの映像"
+
+msgid "A sharp picture"
+msgstr "鮮明な映像"
+
+msgid "All inside the screen"
+msgstr "すべて画面の内側"
+
+msgid "Black screen with a new TV? Press B. With Always, hold B at the start-up screen."
+msgstr "新しいテレビで画面が真っ暗？ Bを押してください。「常時」のときは、起動画面でBを押し続けてください。"
+
+msgid "CRT TV: Deflicker on"
+msgstr "ブラウン管テレビ: ちらつき防止ON"
+
+msgid "Calibrated"
+msgstr "調整済み"
+
+msgid "Choose"
+msgstr "選ぶ"
+
+msgid "Edges: %d px at the sides, %d over, %d under"
+msgstr "端: 左右%d px、上%d、下%d"
+
+msgid "European videos without jerks"
+msgstr "ヨーロッパの動画をカクつきなしで"
+
+msgid "Everything as in the Wii's settings"
+msgstr "すべてWii本体設定どおり"
+
+msgid "Finish"
+msgstr "完了"
+
+msgid "Flat TV"
+msgstr "薄型テレビ"
+
+msgid "For the videos of the TV and of PAL DVDs"
+msgstr "テレビ番組とPAL DVDの動画向け"
+
+msgid "From the Wii, no forced 576p"
+msgstr "Wiiの設定どおり、576pの強制なし"
+
+msgid "I ask because you have the component cable with 480p."
+msgstr "コンポーネントケーブルで480pを使っているためお聞きします。"
+
+msgid "I only ask you the rest: what TV it is, where the sound comes from and the edges of the screen."
+msgstr "残りだけお聞きします: テレビの種類、音の出どころ、画面の端。"
+
+msgid "If you press nothing, it goes back as before."
+msgstr "何も押さないと、元に戻ります。"
+
+msgid "It stays at 60 Hz as before. European videos still play: only in slow movements, like pans, there may be a small jerk."
+msgstr "60 Hzのままです。ヨーロッパの動画も再生できます。ただしパンなどのゆっくりした動きで、少しカクつくことがあります。"
+
+msgid "It takes a minute. These I already read from the Wii's settings:"
+msgstr "1分ほどで終わります。次の内容はWii本体設定から読み取りました:"
+
+msgid "Sound in sync"
+msgstr "音と映像が同期"
+
+msgid "Sound system: delay +%d ms"
+msgstr "オーディオ機器: 遅れ +%d ms"
+
+msgid "Soundbar, amplifier..."
+msgstr "サウンドバー、アンプなど..."
+
+msgid "Sync test"
+msgstr "同期テスト"
+
+msgid "TV"
+msgstr "テレビ"
+
+msgid "The TV goes dark a moment at the start and the end"
+msgstr "開始時と終了時に、テレビが一瞬暗くなります"
+
+msgid "The Wii is now at %s and %s: did you change TV?"
+msgstr "Wiiの設定は現在 %s と %s です。テレビを変えましたか？"
+
+msgid "The menus too, without going dark"
+msgstr "メニューも、暗くならずに"
+
+msgid "The square flashes once a second: with - and + the picture waits until it is with the sound of a video you know."
+msgstr "四角が1秒に1回点滅します。- と + で、知っている動画の音と映像が合うまで映像を待たせます。"
+
+msgid "Thin lines without flicker"
+msgstr "細い線のちらつきなし"
+
+msgid "To do: TV, sound and edges of the screen"
+msgstr "未調整: テレビ、音声、画面の端"
+
+msgid "Tools to set brightness and colours of the TV"
+msgstr "テレビの明るさと色を調整するツール"
+
+msgid "With the cross widen or narrow, with A move them all together."
+msgstr "十字ボタンで広げたり狭めたりし、Aで全体を移動します。"
+
+msgid "Stop when the corners touch the edge of the TV."
+msgstr "四隅がテレビの端に接したら止めてください。"
+
+msgid "Online and Radio"
+msgstr "オンラインとラジオ"
+
+msgid "With the cross you move them all together, with A you widen or narrow them again."
+msgstr "十字ボタンで全体を移動し、Aで再び広げたり狭めたりします。"
+
+msgid "Your TV does not accept 576p"
+msgstr "お使いのテレビは576pに対応していません"
+
+msgid "off"
+msgstr "OFF"
+
+msgid "on"
+msgstr "ON"
+
+msgid "sound from the TV"
+msgstr "テレビから音声"
+
+msgid "sound from the sound system"
+msgstr "オーディオ機器から音声"
+
+msgid "Tube TV"
+msgstr "ブラウン管テレビ"
+
+msgid "With - and + until the voices of a video go with the lips."
+msgstr "- と + で、動画の声と口の動きが合うまで調整します。"
+
+msgid "Stop the music to hear the beep."
+msgstr "ビープ音を聞くには、音楽を止めてください。"
+
+msgid "A beep every second: with - and + until the square flashes with it."
+msgstr "1秒ごとにビープ音: - と + で、四角がビープ音と同時に点滅するまで調整します。"
+
+msgid "With - and + make the square flash with the beep."
+msgstr "- と + で、四角がビープ音と同時に点滅するようにします。"
+
+msgid "A list name cannot have / \\ : * ? \" < > |"
+msgstr "リスト名には / \\ : * ? \" < > | は使えません"
+
+msgid "New name in \"%s\" · was: %s"
+msgstr "「%s」の新しい名前・元の名前: %s"
+
+msgid "\"%s\" goes from My Lists, with its stations. It cannot be undone."
+msgstr "「%s」とその局がマイリストから削除されます。元に戻せません。"
+
+msgid "CRT TV in 480p: Deflicker off"
+msgstr "ブラウン管テレビ(480p): ちらつき防止OFF"
+
+msgid "Double Strike (240p)"
+msgstr "Double Strike (240p)"
+
+msgid "The picture of the old consoles: sharper on tube TVs."
+msgstr "昔のゲーム機の映像です。ブラウン管テレビでより鮮明です。"
+
+msgid "Picture"
+msgstr "映像"
+
+msgid "Less flicker of thin lines on tube TVs; a little softer."
+msgstr "ブラウン管テレビで細い線のちらつきを減らします。少しやわらかくなります。"
+
+msgid "Picture Width"
+msgstr "映像の幅"
+
+msgid "720: as wide as the signal, no black edges on flat TVs."
+msgstr "720: 信号と同じ幅です。薄型テレビで黒い縁が出ません。"
+
+msgid "Move the edges so that the whole menu is on the screen."
+msgstr "メニュー全体が画面に入るよう、端を動かします。"
+
+msgid "Sharper HD Videos"
+msgstr "鮮明なHD動画"
+
+msgid "Wide videos with more pixels. Automatic: only those."
+msgstr "横長の動画を多い画素で表示します。自動: その動画のみ。"
+
+msgid "Sound Delay"
+msgstr "音声のずれ"
+
+msgid "If the voices come before or after the lips."
+msgstr "声が口の動きより早い、または遅いときに調整します。"
+
+msgid "Interlaced Videos"
+msgstr "インターレース動画"
+
+msgid "DVDs in 480p: as they are, done by the TV, or softened."
+msgstr "480pのDVD: そのまま、テレビ任せ、またはやわらかく。"
+
+msgid "As They Are"
+msgstr "そのまま"
+
+msgid "Softened"
+msgstr "やわらかく"
+
+msgid "Rows"
+msgstr "行"
+
+msgid "Compact"
+msgstr "コンパクト"
+
+msgid "Compact: more files and more of each name, as in WiiMC (lists of files)."
+msgstr "コンパクト: ファイルが多く、名前も長く表示 (WiiMCと同じ、ファイル一覧)。"
+
+msgid "Medium"
+msgstr "中"

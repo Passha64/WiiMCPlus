@@ -1,0 +1,38 @@
+descrizione Radio dal vivo: per 25 s il server risponde e chiude dopo pochi dati (come la stazione dell'utente, 19/11); la stessa attesa continua con tentativi distanziati (non uno al secondo), la scritta resta Riconnessione; quando il server torna normale la radio riprende
+durata 200
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 3000
+host modo radio flap
+aspetta-log 20000 radio: connection lost
+aspetta 6000
+foto attesa
+aspetta 19000
+host modo radio normal
+aspetta-log 60000 stream: reconnected, data again
+aspetta-log 30000 radio: playing on with
+aspetta 4000
+foto dopo
+fine
+massimo 1 try 1 in 0 s
+atteso try 3 in 2 s
+vietato radio: given up

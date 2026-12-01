@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiiMC+ - settings for the tests of tools/test (from hbc/settings.default.xml):
+  Videos at the start, logs on, a share of each kind on the test servers of
+  server.sh (@HOST@: their address, put in by prova.py). FTP with user
+  anonymous: WiiMC+ wants a user and a password for every FTP site.
+
+  WiiMC+ - starting settings
+
+  WiiMC+ reads this file only the first time it starts, when settings.xml
+  doesn't exist yet. On exit it writes settings.xml, which from then on
+  holds your settings (this file is never changed, and updating WiiMC+
+  never overwrites settings.xml).
+
+  You can edit it with any text editor before the first start, for example
+  to add your network shares. Everything can also be set from the menu.
+  To go back to these settings, delete settings.xml.
+
+  Burn-in reduction is not set here on purpose: WiiMC+ takes it from the
+  Wii system settings.
+-->
+<file app="WiiMC" version="1.0.0">
+
+<section name="Global" description="Global Settings">
+	<setting name="language" value="1" description="Menu language (1 English, 4 Español, 3 Français, 2 Deutsch, 5 Italiano, 16 Português, 12 Português Brasil, 0 Japanese)" />
+	<setting name="volume" value="50" description="Volume (0-100)" />
+	<setting name="hideExtensions" value="1" description="Hide filename extensions (0/1)" />
+	<setting name="exitAction" value="0" description="Exit action (0 auto, 1 Wii menu, 2 power off, 3 loader)" />
+	<setting name="rumble" value="1" description="Wiimote rumble (0/1)" />
+	<setting name="pointerStableClick" value="0" description="Pointer: A counts where the pointer was a moment before, not where pressing the button moved it (0/1)" />
+	<setting name="pointerStickyRows" value="1" description="Pointer: the selected row of a list stays selected until the pointer is well into the next one (0/1)" />
+	<setting name="dlnaFolderMemory" value="0" description="DLNA folders already visited open at once; read again in the background (0/1)" />
+	<setting name="guiAreaLeft" value="0" description="Visible area of the menu and videos (Settings > Screen > Visible Area): left edge, -80..80" />
+	<setting name="guiAreaTop" value="0" description="Visible area: top edge, -60..60" />
+	<setting name="guiAreaWidth" value="640" description="Visible area: width, 480..720 (640: the whole picture)" />
+	<setting name="guiAreaHeight" value="480" description="Visible area: height, 360..540 (480: the whole picture)" />
+	<setting name="guiZoom" value="100" description="Zoom of the menu over the visible area, %: 100 102 104 106 108 110 112 115 120 (videos are not zoomed)" />
+	<setting name="scrollStyle" value="3" description="Scroll bar: 0 dots dark, 1 dots light, 2 dots soft, 3 equaliser, 4 glass" />
+	<setting name="scrollClick" value="0" description="Scroll bar click: 0 go to the spot, 1 one page towards it" />
+	<setting name="scrollShow" value="0" description="Show the scroll bar: 0 always, 1 while scrolling, 2 while scrolling or pointed at" />
+	<setting name="scrollRepeat" value="0" description="Held up/down: 0 progressive, 1 constant" />
+	<setting name="listRowSize" value="1" description="Height of the rows of the lists: 0 small, 1 normal, 2 large, 3 extra large" />
+	<setting name="listRowSizeV" value="2" description="Do not change: tells that listRowSize already uses the four sizes above" />
+	<setting name="pointerSteady" value="0" description="Pointer: shaking of the hand filtered out (0 off, 1 light, 2 strong)" />
+	<setting name="screensaverDelay" value="300" description="Screensaver delay in seconds" />
+	<setting name="inactivityShutdown" value="2" description="Power off after this many hours of inactivity (0 never)" />
+	<setting name="startArea" value="0" description="Starting area (0 videos, 1 music, 2 DVD, 3 online media)" />
+	<setting name="theme" value="0" description="Theme (0 default, 1 blue, 2 green, 3 red, 4 orange, 5 grey, 6 random)" />
+	<setting name="debug" value="1" description="Diagnostics (0 off, 1 logs, 2 logs+video stats, 3 logs+full panel, 4 full)" />
+	<setting name="remotePower" value="0" description="Wii Remote power button (0 closes WiiMC+, 1 turns off only the remote)" />
+	<setting name="saveExit" value="1" description="Only save to device on exit (0/1)" />
+</section>
+
+<section name="Videos" description="Videos Settings">
+	<setting name="cacheFill" value="30" description="Cache fill % before playback" />
+	<setting name="videoReserve" value="5" description="Seconds of video loaded before playing, home network and devices (2 5 10 20 30)" />
+	<setting name="onlineReserve" value="60" description="Seconds of an internet video loaded before playing (5 10 20 30 60)" />
+	<setting name="radioReserve" value="4" description="Seconds of a radio loaded before playing (4 8 15 30)" />
+	<setting name="reserveV" value="1" description="Do not change: tells that the reserves above are in seconds" />
+	<setting name="autoResume" value="1" description="Resume where you left off (0/1)" />
+	<setting name="autoPlayNextVideo" value="0" description="Auto-play next video (0 off, 1 on)" />
+	<setting name="skipBackward" value="10" description="Skip backward (seconds)" />
+	<setting name="skipForward" value="30" description="Skip forward (seconds)" />
+	<setting name="videosFolder" value="" description="Videos folder, e.g. sd:/videos/ or smb1:/" />
+</section>
+
+<section name="DVD" description="DVD Settings">
+	<setting name="dvdDisabled" value="1" description="DVD area hidden (1) or shown (0). Only Wii consoles made before about mid-2008 can read DVD-Video" />
+</section>
+
+<section name="Music" description="Music Settings">
+	<setting name="musicFolder" value="" description="Music folder, e.g. sd:/music/" />
+	<setting name="screensaverArt" value="0" description="Display Art on Screensaver" />
+</section>
+
+<section name="Online Media" description="Online Media Settings">
+	<setting name="onlineCacheFill" value="20" description="Online cache fill % before playback" />
+	<setting name="onlineQuality" value="1" description="TV channel quality (0 lowest, 1 360p, 2 480p, 3 720p, 4 highest)" />
+	<setting name="onlineFrameDrop" value="2" description="Online Media frame dropping (0 off, 1 auto, 2 always)" />
+	<setting name="onlineSkipLoop" value="1" description="Online Media: skip deblocking filter" />
+	<setting name="onlineStopSlow" value="1" description="Online Media: stop channels too heavy for the Wii" />
+	<setting name="onlineCheckCerts" value="0" description="https: refuse sites with a certificate that is not valid (0/1)" />
+</section>
+
+<!--
+  Network shares. Up to 9 of each (name="0" to name="8").
+  An SMB entry with an empty share, or an FTP entry with an empty ip,
+  is not shown. If displayname is empty, the share name is shown.
+
+  SMB: Windows shared folders, NAS and routers. SMB2/SMB3 is tried first,
+  then the old SMB1. Leave user and pwd empty to log in as guest.
+  FTP: passive="1" works through most routers; use 0 only if your
+  server needs active mode.
+-->
+<section name="Network" description="Network Settings">
+	<smbshare name="0">
+		<variable name="displayname" value="SMB prova" description="Name shown in the menu (optional)" />
+		<variable name="ip" value="@HOST@" description="Server address, e.g. 192.168.1.10" />
+		<variable name="share" value="prova" description="Shared folder name, e.g. Videos" />
+		<variable name="user" value="wii" description="Username (empty = guest)" />
+		<variable name="pwd" value="wii" description="Password" />
+	</smbshare>
+	<ftpsite name="0">
+		<variable name="displayname" value="FTP prova" description="Name shown in the menu (optional)" />
+		<variable name="ip" value="@HOST@" description="Server address, e.g. 192.168.1.10" />
+		<variable name="port" value="2121" description="Port" />
+		<variable name="folder" value="/" description="Starting folder" />
+		<variable name="user" value="anonymous" description="Username (empty = anonymous)" />
+		<variable name="pwd" value="wii@prova" description="Password" />
+		<variable name="passive" value="1" description="Passive mode (0/1)" />
+	</ftpsite>
+</section>
+
+</file>

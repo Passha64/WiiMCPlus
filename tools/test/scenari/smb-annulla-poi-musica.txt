@@ -1,0 +1,54 @@
+descrizione Video SMB lento annullato con B, poi una canzone dalla Musica (SMB, Musica): parte e si sente, il menu risponde
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+host lenta smb 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 2500
+foto apertura
+premi B
+aspetta-log 40000 gui: opening cancelled, back to the list
+host lenta smb 0
+aspetta 2000
+# area Musica (cuffie)
+punta-area musica
+aspetta 500
+premi A
+aspetta 3000
+foto musica
+# SMB prova, Musica, tono-440
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/ open
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 3000
+foto canzone
+fine
+atteso gui: loading cancelled with B
+
+atteso Playing smb1:/Musica/tono

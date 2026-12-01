@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1,Canale di prova
+http://@HOST@:8080/Video/contatore.mp4

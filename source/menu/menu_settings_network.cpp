@@ -18,12 +18,18 @@
 
 #include "libwiigui/gui.h"
 #include "menu.h"
-#include "menu_internal.h" // names shared with menu.cpp
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
+#include "look/look.h" // new look (docs/LOOK.md)
+#include "menu_internal.h"
+#include "menu_settings.h" // names shared with menu.cpp
 #include "wiimc.h"         // SILENT
 #include "settings.h"
+#include "settings_table.h" // SettingNext
 #include "networkop.h"     // CloseShare, CloseFTP
 #include "utils/gettext.h"
 #include "filelist.h"
+#include "pointer.h"       // ListTextSize
+#include "menu_screenarea.h"
 
 // current index of FTP/SMB share being edited
 static int netEditIndex = 0;
@@ -36,14 +42,38 @@ void MenuSettingsNetwork()
 	
 	// find all currently set SMB/FTP entries
 	int map[MAX_OPTIONS];
+
+	// the drafts (sec-Rete-B): a section DLNA with one row (its meaning under
+	// the name), a section of the shares (the address under the name), Add
+	// SMB / Add FTP as two pills under them
+	char shareAddr[MAX_OPTIONS][60];
+
+	// first line: when the network starts (user 27/11: from General); map -2
+	snprintf(options.name[i], sizeof(options.name[0]), "Start Network");
+	snprintf(options.value[i], sizeof(options.value[0]), "%s", WiiSettings.networkStart ? "When Needed" : "At Start");
+	options.icon[i] = 0;
+	map[i] = -2;
+	i++;
+
+	// then: DLNA Folder Memory, switched with A (fix322); map -1
+	snprintf(options.name[i], sizeof(options.name[0]), "Remember the DLNA folders");
+	snprintf(options.value[i], sizeof(options.value[0]), "%s", WiiSettings.dlnaFolderMemory ? "On" : "Off");
+	options.icon[i] = 0;
+	map[i] = -1;
+	i++;
 	
 	for(int j=0; j < MAX_SHARES; j++)
 	{
 		if(WiiSettings.smbConf[j].share[0] != 0)
 		{
 			options.icon[i] = ICON_SMB;
-			options.value[i][0] = 0;
 			map[i] = j;
+			// under the name: where it is (the value: "›" on the right)
+			if(WiiSettings.smbConf[j].ip[0])
+				snprintf(shareAddr[i], sizeof(shareAddr[0]), "%s \xc2\xb7 %s", WiiSettings.smbConf[j].ip, WiiSettings.smbConf[j].share);
+			else
+				snprintf(shareAddr[i], sizeof(shareAddr[0]), "%s", WiiSettings.smbConf[j].share);
+			snprintf(options.value[i], sizeof(options.value[0]), "%s", shareAddr[i]);
 
 			if(WiiSettings.smbConf[j].displayname[0] != 0)
 				snprintf(options.name[i], sizeof(options.name[0]), "%s", WiiSettings.smbConf[j].displayname);
@@ -57,86 +87,103 @@ void MenuSettingsNetwork()
 		if(WiiSettings.ftpConf[j].ip[0] != 0)
 		{
 			options.icon[i] = ICON_FTP;
-			options.value[i][0] = 0;
 			map[i] = j + MAX_SHARES;
+			if(WiiSettings.ftpConf[j].port > 0)
+				snprintf(shareAddr[i], sizeof(shareAddr[0]), "%s \xc2\xb7 %s %d", WiiSettings.ftpConf[j].ip, gettext("port"), WiiSettings.ftpConf[j].port);
+			else
+				snprintf(shareAddr[i], sizeof(shareAddr[0]), "%s", WiiSettings.ftpConf[j].ip);
+			snprintf(options.value[i], sizeof(options.value[0]), "%s", shareAddr[i]);
 
 			if(WiiSettings.ftpConf[j].displayname[0] != 0)
 				snprintf(options.name[i], sizeof(options.name[0]), "%s", WiiSettings.ftpConf[j].displayname);
 			else
-				snprintf(options.name[i], 60, "%s@%s/%s", WiiSettings.ftpConf[j].user, WiiSettings.ftpConf[j].ip, WiiSettings.ftpConf[j].folder);
+				snprintf(options.name[i], 60, "%s@%s/%s", WiiSettings.ftpConf[j].user[0] ? WiiSettings.ftpConf[j].user : "anonymous", WiiSettings.ftpConf[j].ip, WiiSettings.ftpConf[j].folder);
 			i++;
 		}
 	}
 
 	options.length = i;
 
-	GuiText titleTxt("Settings - Network", 28, (GXColor){255, 255, 255, 255});
-	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	titleTxt.SetPosition(49, 100);
+	// the drafts: "Settings › Network" as the other settings (menu_settings.cpp),
+	// "Settings › " lighter, made of translated pieces
+	char title[100];
+	snprintf(title, sizeof(title), "%s \xe2\x80\xba ", gettext("Settings"));
+	GuiText titleTxt(title, LOOK_PATH, look.text2);
+	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	titleTxt.SetPosition(LOOK_MARGIN, LOOK_NAV_Y + 20 - screenheight / 2);
+	GuiText lastTxt("Network", LOOK_PATH, look.text);
+	lastTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	lastTxt.SetPosition(LOOK_MARGIN + titleTxt.GetTextWidth(), LOOK_NAV_Y + 20 - screenheight / 2);
 
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-	GuiImageData iconSMB(icon_smb_png);
-	GuiImageData iconFTP(icon_ftp_png);
 
-	GuiText backBtnTxt("Go back", 18, (GXColor){255, 255, 255, 255});
-	backBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnTxt.SetPosition(-6, 10);
-	GuiImage backBtnImg(btnBottom);
-	GuiImage backBtnImgOver(btnBottomOver);
-	if(screenwidth > 640) {
-		backBtnImg.SetScaleX(1.112f);
-		backBtnImgOver.SetScaleX(1.112f);
-	}
-	GuiImage backBtnArrow(arrowRightSmall);
-	backBtnArrow.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnArrow.SetPosition(backBtnTxt.GetTextWidth()/2 + 6, 11);
-	GuiButton backBtn(screenwidth, btnBottom->GetHeight());
-	backBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	backBtn.SetPosition(0, 0);
-	backBtn.SetLabel(&backBtnTxt);
-	backBtn.SetImage(&backBtnImg);
-	backBtn.SetImageOver(&backBtnImgOver);
-	backBtn.SetIcon(&backBtnArrow);
+	LookBackBar backBtn("Go back"); // drawn, new look (docs/LOOK.md)
 	backBtn.SetTrigger(trigA);
 	backBtn.SetTrigger(trigB);
 
-	GuiText addsmbBtnTxt("Add SMB Share", 20, (GXColor){255, 255, 255, 255});
-	addsmbBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	GuiImage addsmbBtnImg(&btnOutline);
-	GuiImage addsmbBtnImgOver(&btnOutlineOver);
-	GuiButton addsmbBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-	addsmbBtn.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-	addsmbBtn.SetPosition(-130, -90);
-	addsmbBtn.SetLabel(&addsmbBtnTxt);
+	// Add SMB / Add FTP: two pills 264x46 at y 362, a "+" before the words
+	GuiImageData plusData(look_plus_png);
+	GuiText addsmbBtnTxt("Add SMB", 19, look.text);
+	GuiImage addsmbPlus(&plusData);
+	LookBox addsmbBtnImg(264, 46, look.button, 23); addsmbBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox addsmbBtnImgOver(264, 46, look.button, 23); addsmbBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton addsmbBtn(264, 46);
+	addsmbBtn.SetPosition(LOOK_MARGIN, 362);
 	addsmbBtn.SetImage(&addsmbBtnImg);
 	addsmbBtn.SetImageOver(&addsmbBtnImgOver);
 	addsmbBtn.SetTrigger(trigA);
 	addsmbBtn.SetEffectGrow();
-	
-	GuiText addftpBtnTxt("Add FTP Site", 20, (GXColor){255, 255, 255, 255});
-	addftpBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	GuiImage addftpBtnImg(&btnOutline);
-	GuiImage addftpBtnImgOver(&btnOutlineOver);
-	GuiButton addftpBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-	addftpBtn.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-	addftpBtn.SetPosition(130, -90);
-	addftpBtn.SetLabel(&addftpBtnTxt);
+
+	GuiText addftpBtnTxt("Add FTP", 19, look.text);
+	GuiImage addftpPlus(&plusData);
+	LookBox addftpBtnImg(264, 46, look.button, 23); addftpBtnImg.SetRing(look.buttonRing, 2);
+	LookBox addftpBtnImgOver(264, 46, look.button, 23); addftpBtnImgOver.SetRing(look.buttonRing, 4);
+	GuiButton addftpBtn(264, 46);
+	addftpBtn.SetPosition(screenwidth - LOOK_MARGIN - 264, 362);
 	addftpBtn.SetImage(&addftpBtnImg);
 	addftpBtn.SetImageOver(&addftpBtnImgOver);
 	addftpBtn.SetTrigger(trigA);
 	addftpBtn.SetEffectGrow();
 
 	// a translation longer than the button ran over its edge (photo, fix202):
-	// smaller letters until it fits
-	FitTextWidth(&addsmbBtnTxt, btnOutline.GetWidth() - 24);
-	FitTextWidth(&addftpBtnTxt, btnOutline.GetWidth() - 24);
+	// smaller letters until it fits; the "+" and the words together in the middle
+	FitTextWidth(&addsmbBtnTxt, 264 - 60);
+	FitTextWidth(&addftpBtnTxt, 264 - 60);
+	GuiText *addTxt[2] = { &addsmbBtnTxt, &addftpBtnTxt };
+	GuiImage *addPlus[2] = { &addsmbPlus, &addftpPlus };
+	GuiButton *addBtn[2] = { &addsmbBtn, &addftpBtn };
+	for(int k = 0; k < 2; k++)
+	{
+		int tw = 22 + 8 + addTxt[k]->GetTextWidth(), x0 = (264 - tw) / 2;
+		addPlus[k]->SetTint(look.text);
+		addPlus[k]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+		addPlus[k]->SetPosition(x0, 0);
+		addTxt[k]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+		addTxt[k]->SetPosition(x0 + 30, -1);
+		addBtn[k]->SetIcon(addPlus[k]);
+		addBtn[k]->SetLabel(addTxt[k]);
+	}
 
-	GuiOptionBrowser optionBrowser(screenwidth, 6, &options);
-	optionBrowser.SetPosition(0, 150);
-	optionBrowser.SetCol1Position(30);
+	// the titles of the two sections, small capitals in the accent colour
+
+	// the meaning of the DLNA row under its name
+	const char *dlnaOn = "Yes: back to the last folder";
+	const char *dlnaOff = "No: it starts from the beginning";
+
+	// rows 56 (two lines whatever the Row Size), 3 shown: DLNA and 2 shares;
+	// 30 px under DLNA for the shares' title (sec-Rete-B: rows at 140 / 226)
+	GuiOptionBrowser optionBrowser(screenwidth, 6, &options, 56);
+	// the section titles of the list (user 28/11: as every settings page)
+	optionBrowser.SetSectionTitle(0, "Connection");
+	optionBrowser.SetSectionTitle(1, "DLNA");
+	if(options.length > 2)
+		optionBrowser.SetSectionTitle(2, "Your shares");
+	optionBrowser.SetListHeight(362 - 6 - LOOK_LIST_TOP); // over Add SMB / Add FTP
+	optionBrowser.SetSubText(1, WiiSettings.dlnaFolderMemory ? dlnaOn : dlnaOff);
+	optionBrowser.SetPosition(0, LOOK_LIST_TOP);
+	optionBrowser.SetCol1Position(optionBrowser.IconTextX()); // after the icons, which grow with Row Size (fix322)
 	optionBrowser.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
 	optionBrowser.TriggerUpdate();
+	SettingsPlaceRestore(MENU_SETTINGS_NETWORK, &optionBrowser); // back from a share: where it was
 
 	SuspendGui();
 	GuiWindow w(screenwidth, screenheight);
@@ -147,13 +194,34 @@ void MenuSettingsNetwork()
 		mainWindow->Append(&optionBrowser);
 	mainWindow->Append(&w);
 	mainWindow->Append(&titleTxt);
+	mainWindow->Append(&lastTxt);
 	ResumeGui();
 
 	while(menuCurrent == MENU_SETTINGS_NETWORK && !guiShutdown)
 	{
 		usleep(THREAD_SLEEP);
+		SIM_FRAME();
 
 		ret = optionBrowser.GetClickedOption();
+
+		if(ret >= 0 && map[ret] == -2)
+		{
+			SettingNext("networkStart");
+			snprintf(options.value[ret], sizeof(options.value[0]), "%s", WiiSettings.networkStart ? "When Needed" : "At Start");
+			optionBrowser.TriggerUpdate();
+			SaveSettings(SILENT);
+			continue;
+		}
+
+		if(ret >= 0 && map[ret] == -1)
+		{
+			WiiSettings.dlnaFolderMemory ^= 1;
+			snprintf(options.value[ret], sizeof(options.value[0]), "%s", WiiSettings.dlnaFolderMemory ? "On" : "Off");
+			optionBrowser.SetSubText(1, WiiSettings.dlnaFolderMemory ? dlnaOn : dlnaOff);
+			optionBrowser.TriggerUpdate();
+			SaveSettings(SILENT);
+			continue;
+		}
 
 		if((ret >= 0 && map[ret] < MAX_SHARES) || addsmbBtn.GetState() == STATE_CLICKED)
 		{
@@ -173,10 +241,12 @@ void MenuSettingsNetwork()
 			ChangeMenuNoHistory(MENU_SETTINGS);
 		}
 	}
+	SettingsPlaceSave(MENU_SETTINGS_NETWORK, &optionBrowser);
 	SuspendGui();
 	mainWindow->Remove(&optionBrowser);
 	mainWindow->Remove(&w);
 	mainWindow->Remove(&titleTxt);
+	mainWindow->Remove(&lastTxt);
 }
 
 void MenuSettingsNetworkSMB()
@@ -185,7 +255,6 @@ void MenuSettingsNetworkSMB()
 	int i = 0;
 	bool firstRun = true;
 	OptionList options;
-	wchar_t titleStr[100];
 	char shareName[100];
 	bool ip_failed = false; //try to use disp name for IP lookup
 
@@ -210,42 +279,27 @@ void MenuSettingsNetworkSMB()
 	else
 		snprintf(shareName, sizeof(shareName), "%s", WiiSettings.smbConf[netEditIndex].share);
 
-	swprintf(titleStr, 100, L"%s - %s", gettext("Settings - Network"), gettext(shareName));
+	// the drafts: "Settings › Network › name" as the other settings, the
+	// path lighter (menu_settings.cpp)
+	char title[100];
+	snprintf(title, sizeof(title), "%s \xe2\x80\xba %s \xe2\x80\xba ", gettext("Settings"), gettext("Network"));
+	GuiText titleTxt(title, LOOK_PATH, look.text2);
+	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	titleTxt.SetPosition(LOOK_MARGIN, LOOK_NAV_Y + 20 - screenheight / 2);
+	GuiText lastTxt(shareName, LOOK_PATH, look.text);
+	lastTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	lastTxt.SetPosition(LOOK_MARGIN + titleTxt.GetTextWidth(), LOOK_NAV_Y + 20 - screenheight / 2);
+	lastTxt.SetMaxWidth(screenwidth - 2 * LOOK_MARGIN - titleTxt.GetTextWidth());
 
-	GuiText titleTxt(NULL, 28, (GXColor){255, 255, 255, 255});
-	titleTxt.SetWText(titleStr);
-	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	titleTxt.SetPosition(49, 100);
 
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-
-	GuiText backBtnTxt("Go back", 18, (GXColor){255, 255, 255, 255});
-	backBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnTxt.SetPosition(-6, 10);
-	GuiImage backBtnImg(btnBottom);
-	GuiImage backBtnImgOver(btnBottomOver);
-	if(screenwidth > 640) {
-		backBtnImg.SetScaleX(1.112f);
-		backBtnImgOver.SetScaleX(1.112f);
-	}
-	GuiImage backBtnArrow(arrowRightSmall);
-	backBtnArrow.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnArrow.SetPosition(backBtnTxt.GetTextWidth()/2 + 6, 11);
-	GuiButton backBtn(screenwidth, btnBottom->GetHeight());
-	backBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	backBtn.SetPosition(0, 0);
-	backBtn.SetLabel(&backBtnTxt);
-	backBtn.SetImage(&backBtnImg);
-	backBtn.SetImageOver(&backBtnImgOver);
-	backBtn.SetIcon(&backBtnArrow);
+	LookBackBar backBtn("Go back"); // drawn, new look (docs/LOOK.md)
 	backBtn.SetTrigger(trigA);
 	backBtn.SetTrigger(trigB);
 	
-	GuiText deleteBtnTxt("Delete", 20, (GXColor){255, 255, 255, 255});
-	GuiImage deleteBtnImg(&btnOutline);
-	GuiImage deleteBtnImgOver(&btnOutlineOver);
-	GuiButton deleteBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText deleteBtnTxt("Delete", 20, look.text);
+	LookBox deleteBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); deleteBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox deleteBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); deleteBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton deleteBtn(LOOK_BTN_W, LOOK_BTN_H);
 	deleteBtn.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
 	deleteBtn.SetPosition(0, -90);
 	deleteBtn.SetLabel(&deleteBtnTxt);
@@ -255,7 +309,7 @@ void MenuSettingsNetworkSMB()
 	deleteBtn.SetEffectGrow();
 
 	GuiOptionBrowser optionBrowser(screenwidth, 6, &options);
-	optionBrowser.SetPosition(0, 150);
+	optionBrowser.SetPosition(0, LOOK_LIST_TOP);
 	optionBrowser.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
 
 	SuspendGui();
@@ -282,6 +336,7 @@ void MenuSettingsNetworkSMB()
 	mainWindow->Append(&optionBrowser);
 	mainWindow->Append(&w);
 	mainWindow->Append(&titleTxt);
+	mainWindow->Append(&lastTxt);
 	ResumeGui();
 
 	while(menuCurrent == MENU_SETTINGS_NETWORK_SMB && !guiShutdown)
@@ -379,6 +434,7 @@ void MenuSettingsNetworkSMB()
 	mainWindow->Remove(&optionBrowser);
 	mainWindow->Remove(&w);
 	mainWindow->Remove(&titleTxt);
+	mainWindow->Remove(&lastTxt);
 	CloseShare(netEditIndex+1);
 	// a changed network site is saved now, also with "only save on exit":
 	// otherwise it was lost if the program did not get to a clean exit
@@ -401,7 +457,6 @@ void MenuSettingsNetworkFTP()
 	int i = 0;
 	bool firstRun = true;
 	OptionList options;
-	wchar_t titleStr[100];
 	char siteName[100];
 
 	snprintf(options.name[i++], sizeof(options.name[0]), "Display Name");
@@ -431,42 +486,27 @@ void MenuSettingsNetworkFTP()
 		WiiSettings.ftpConf[netEditIndex].port,
 		WiiSettings.ftpConf[netEditIndex].folder);
 
-	swprintf(titleStr, 100, L"%s - %s", gettext("Settings - Network"), gettext(siteName));
+	// the drafts: "Settings › Network › name" as the other settings, the
+	// path lighter (menu_settings.cpp)
+	char title[100];
+	snprintf(title, sizeof(title), "%s \xe2\x80\xba %s \xe2\x80\xba ", gettext("Settings"), gettext("Network"));
+	GuiText titleTxt(title, LOOK_PATH, look.text2);
+	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	titleTxt.SetPosition(LOOK_MARGIN, LOOK_NAV_Y + 20 - screenheight / 2);
+	GuiText lastTxt(siteName, LOOK_PATH, look.text);
+	lastTxt.SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	lastTxt.SetPosition(LOOK_MARGIN + titleTxt.GetTextWidth(), LOOK_NAV_Y + 20 - screenheight / 2);
+	lastTxt.SetMaxWidth(screenwidth - 2 * LOOK_MARGIN - titleTxt.GetTextWidth());
 
-	GuiText titleTxt(NULL, 28, (GXColor){255, 255, 255, 255});
-	titleTxt.SetWText(titleStr);
-	titleTxt.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	titleTxt.SetPosition(49, 100);
 
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-
-	GuiText backBtnTxt("Go back", 18, (GXColor){255, 255, 255, 255});
-	backBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnTxt.SetPosition(-6, 10);
-	GuiImage backBtnImg(btnBottom);
-	GuiImage backBtnImgOver(btnBottomOver);
-	if(screenwidth > 640) {
-		backBtnImg.SetScaleX(1.112f);
-		backBtnImgOver.SetScaleX(1.112f);
-	}
-	GuiImage backBtnArrow(arrowRightSmall);
-	backBtnArrow.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnArrow.SetPosition(backBtnTxt.GetTextWidth()/2 + 6, 11);
-	GuiButton backBtn(screenwidth, btnBottom->GetHeight());
-	backBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	backBtn.SetPosition(0, 0);
-	backBtn.SetLabel(&backBtnTxt);
-	backBtn.SetImage(&backBtnImg);
-	backBtn.SetImageOver(&backBtnImgOver);
-	backBtn.SetIcon(&backBtnArrow);
+	LookBackBar backBtn("Go back"); // drawn, new look (docs/LOOK.md)
 	backBtn.SetTrigger(trigA);
 	backBtn.SetTrigger(trigB);
 	
-	GuiText deleteBtnTxt("Delete", 20, (GXColor){255, 255, 255, 255});
-	GuiImage deleteBtnImg(&btnOutline);
-	GuiImage deleteBtnImgOver(&btnOutlineOver);
-	GuiButton deleteBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
+	GuiText deleteBtnTxt("Delete", 20, look.text);
+	LookBox deleteBtnImg(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); deleteBtnImg.SetRing(look.buttonRing, 2); // the drafts: the colour of the chosen row, a light ring
+	LookBox deleteBtnImgOver(LOOK_BTN_W, LOOK_BTN_H, look.button, LOOK_BTN_H / 2); deleteBtnImgOver.SetRing(look.buttonRing, 4); // pointed at: a thicker ring
+	GuiButton deleteBtn(LOOK_BTN_W, LOOK_BTN_H);
 	deleteBtn.SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
 	deleteBtn.SetPosition(0, -90);
 	deleteBtn.SetLabel(&deleteBtnTxt);
@@ -481,7 +521,7 @@ void MenuSettingsNetworkFTP()
 		size = 6;
 
 	GuiOptionBrowser optionBrowser(screenwidth, size, &options);
-	optionBrowser.SetPosition(0, 150);
+	optionBrowser.SetPosition(0, LOOK_LIST_TOP);
 	optionBrowser.SetAlignment(ALIGN_LEFT, ALIGN_TOP);
 
 	SuspendGui();
@@ -507,6 +547,7 @@ void MenuSettingsNetworkFTP()
 	mainWindow->Append(&optionBrowser);
 	mainWindow->Append(&w);
 	mainWindow->Append(&titleTxt);
+	mainWindow->Append(&lastTxt);
 	ResumeGui();
 
 	while(menuCurrent == MENU_SETTINGS_NETWORK_FTP && !guiShutdown)
@@ -541,14 +582,14 @@ void MenuSettingsNetworkFTP()
 				if(OnScreenKeypad(tmpPort, 5))
 				{
 					if(tmpPort[0] == 0)
-						ErrorPrompt("Port cannot be blank!");
+						MessageShow(MSG_PORT_BLANK);
 					else if(!isnumeric(tmpPort))
-						ErrorPrompt("Port is not a number!");
+						MessageShow(MSG_PORT_NOT_NUMBER);
 					else
 					{
 						int port = atoi(tmpPort);
 						if(port < 4 || port > 49151)
-							ErrorPrompt("Port is outside the allowed range (4-49151)!");
+							MessageShow(MSG_PORT_RANGE);
 						else
 							WiiSettings.ftpConf[netEditIndex].port = port;
 					}
@@ -565,7 +606,11 @@ void MenuSettingsNetworkFTP()
 			snprintf(options.value[0], 40, "%s", WiiSettings.ftpConf[netEditIndex].displayname);
 			snprintf(options.value[1], 40, "%s", WiiSettings.ftpConf[netEditIndex].ip);
 			snprintf(options.value[2], 40, "%s", WiiSettings.ftpConf[netEditIndex].folder);
-			snprintf(options.value[3], 40, "%s", WiiSettings.ftpConf[netEditIndex].user);
+			// fix320: empty is an anonymous site, and it says so
+			if(WiiSettings.ftpConf[netEditIndex].user[0])
+				snprintf(options.value[3], 40, "%s", WiiSettings.ftpConf[netEditIndex].user);
+			else
+				snprintf(options.value[3], 40, "%s", gettext("Anonymous"));
 			snprintf(options.value[4], sizeof(options.value[0]), "********");
 			snprintf(options.value[5], sizeof(options.value[0]), "%d", WiiSettings.ftpConf[netEditIndex].port);
 			snprintf(options.value[6], sizeof(options.value[0]), "%s", WiiSettings.ftpConf[netEditIndex].passive ? "Passive" : "Active");
@@ -596,6 +641,7 @@ void MenuSettingsNetworkFTP()
 	mainWindow->Remove(&optionBrowser);
 	mainWindow->Remove(&w);
 	mainWindow->Remove(&titleTxt);
+	mainWindow->Remove(&lastTxt);
 	CloseFTP(netEditIndex+1);
 	SaveSettings(SILENT); // see the SMB site editor
 }

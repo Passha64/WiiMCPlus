@@ -1,0 +1,22 @@
+descrizione [16:9] Tema della SD "WiiMC Classic" (themes/classic, tools/look/theme_classic.py): sfondo, icone e logo del vecchio WiiMC; la griglia delle Impostazioni e la sezione Generale
+schermo 16:9
+durata 90
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+aspetta 9000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 2500
+punta 200 140
+aspetta 800
+foto griglia
+premi A
+aspetta 2500
+foto generale
+fine
+atteso theme: "WiiMC Classic" from
+atteso theme: 100 pictures of the theme
+atteso theme: background
+
+vietato must be

@@ -21,6 +21,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <ctype.h>
 #include <unistd.h>
 
 #include <sys/types.h>
@@ -1450,6 +1452,13 @@ int demux_control(demuxer_t *demuxer, int cmd, void *arg)
 
 
 
+#ifdef GEKKO
+// WiiMC+: the length the web list gave for the file now open (RiiTube's
+// fragmented MP4s tell none, user 28/11), 0 = none. Used only when the file
+// does not know its own: it comes before the guess from the bitrate
+double wii_list_length = 0;
+#endif
+
 double demuxer_get_time_length(demuxer_t *demuxer)
 {
     double get_time_ans;
@@ -1458,6 +1467,10 @@ double demuxer_get_time_length(demuxer_t *demuxer)
     // <= 0 means DEMUXER_CTRL_NOTIMPL or DEMUXER_CTRL_DONTKNOW
     if (demux_control
         (demuxer, DEMUXER_CTRL_GET_TIME_LENGTH, (void *) &get_time_ans) <= 0) {
+#ifdef GEKKO
+        if (wii_list_length > 0)
+            return wii_list_length;
+#endif
         if (sh_video && sh_video->i_bps && sh_audio && sh_audio->i_bps)
             get_time_ans = (double) (demuxer->movi_end -
                                      demuxer->movi_start) / (sh_video->i_bps +
@@ -1544,8 +1557,11 @@ int demuxer_add_attachment(demuxer_t *demuxer, const char *name,
 
     demuxer->attachments[demuxer->num_attachments].name = name ? strdup(name) : NULL;
     demuxer->attachments[demuxer->num_attachments].type = strdup(type);
-    demuxer->attachments[demuxer->num_attachments].data = malloc(size);
-    memcpy(demuxer->attachments[demuxer->num_attachments].data, data, size);
+    // WiiMC+ (27/11): name and type only, the data is never kept (the fonts
+    // of the MKV files took all the memory of the video; embedded fonts are
+    // not used, libass/ass_font.c)
+    (void)data;
+    demuxer->attachments[demuxer->num_attachments].data = NULL;
     demuxer->attachments[demuxer->num_attachments].data_size = size;
 
     return demuxer->num_attachments++;
@@ -1878,6 +1894,22 @@ int demuxer_default_audio_track(demuxer_t *d)
             return sh->aid;
     }
     return -1;
+}
+
+int wii_is_cc_name(const char *name)
+{
+    const char *p;
+    if (!name)
+        return 0;
+    for (p = name; *p; p++) {
+        // "cc" as a word (not "Accent"), or "caption"
+        if ((p == name || !isalnum((unsigned char)p[-1])) &&
+            strncasecmp(p, "cc", 2) == 0 && !isalnum((unsigned char)p[2]))
+            return 1;
+        if (strncasecmp(p, "caption", 7) == 0)
+            return 1;
+    }
+    return 0;
 }
 
 int demuxer_default_sub_track(demuxer_t *d)

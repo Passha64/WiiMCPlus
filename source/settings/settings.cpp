@@ -17,16 +17,20 @@
 
 #include "wiimc.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "fileop.h"
 #include "filebrowser.h"
 #include "input.h"
 #include "settings.h"
 #include "settings_internal.h"
+#include "settings_table.h"
 #include "onlinemedia.h"
 #include "utils/gettext.h"
 #include "utils/mem2_manager.h"
 #include "utils/tls.h"
 #include "player.h"
+#include "utils/safedir.h" // SafeMkdir: mkdir crashes on a device not mounted
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 struct SWiiSettings WiiSettings;
 static char * savebuffer = NULL;
@@ -329,101 +333,32 @@ prepareSettingsData ()
 	mxmlElementSetAttr(data, "app", APPNAME);
 	mxmlElementSetAttr(data, "version", APPVERSION);
 
-	// Global
-	createXMLSection("Global", "Global Settings");
-	createXMLSetting("language", "Language", toStr(WiiSettings.language));
-	createXMLSetting("volume", "Volume", toStr(WiiSettings.volume));
-	createXMLSetting("hideExtensions", "Hide filename extensions", toStr(WiiSettings.hideExtensions));
-	createXMLSetting("exitAction", "Exit action", toStr(WiiSettings.exitAction));
-	createXMLSetting("rumble", "Wiimote rumble", toStr(WiiSettings.rumble));
-	createXMLSetting("screensaverDelay", "Screensaver delay", toStr(WiiSettings.screensaverDelay));
-	createXMLSetting("inactivityShutdown", "Inactivity shutdown", toStr(WiiSettings.inactivityShutdown));
-	createXMLSetting("lockFolders", "Static folders", toStr(WiiSettings.lockFolders));
-	createXMLSetting("startArea", "Starting area", toStr(WiiSettings.startArea));
-	createXMLSetting("theme", "Theme", toStr(WiiSettings.theme));
-	createXMLSetting("debug", "Debug", toStr(WiiSettings.debug));
-	createXMLSetting("remotePower", "Wii Remote power button: 0 closes WiiMC, 1 turns off the remote", toStr(WiiSettings.remotePower));
-	createXMLSetting("sortMode", "Sort mode (Videos): 0 name, 1 date, 2 type", toStr(WiiSettings.sortMode));
-	createXMLSetting("musicSortMode", "Sort mode (Music): 3 track, 0 name, 1 date", toStr(WiiSettings.musicSortMode));
-	createXMLSetting("sortDescending", "Sort direction (Videos): 0 ascending, 1 descending", toStr(WiiSettings.sortDescending));
-	createXMLSetting("musicSortDescending", "Sort direction (Music): 0 ascending, 1 descending", toStr(WiiSettings.musicSortDescending));
-	createXMLSetting("advancedSettings", "Settings screens: 0 normal, 1 advanced too", toStr(WiiSettings.advancedSettings));
-	createXMLSetting("artwork", "Artwork Viewer", toStr(WiiSettings.artwork));
-	createXMLSetting("artworkFolder", "Artwork folder", WiiSettings.artworkFolder);
-	createXMLSetting("listsFolder", "My Lists folder (empty: lists in the WiiMC folder)", WiiSettings.listsFolder);
-	createXMLSetting("bannerLimit", "Amount of banners to shuffle", toStr(WiiSettings.bannerLimit));
-	createXMLSetting("bannerFolder", "Banner folder", WiiSettings.bannerFolder);
-	createXMLSetting("jpegQuality", "JPEG Resample", toStr(WiiSettings.jpegQuality));
-	createXMLSetting("night", "Night Filter", toStr(WiiSettings.night));
-	createXMLSetting("screenDim", "Burn-in Reduction", toStr(WiiSettings.screenDim));
-	createXMLSetting("doubleStrike", "Double Strike", toStr(WiiSettings.doubleStrike));
-	createXMLSetting("libass", "ASS Renderer", toStr(WiiSettings.libass));
-	createXMLSetting("saveExit", "Only save to device on exit", toStr(WiiSettings.saveExit));
-	createXMLSetting("force576p", "Force 576p 50Hz", toStr(WiiSettings.force576p));
-	createXMLSetting("tiledRender", "Render More Pixels", toStr(WiiSettings.tiledRender));
-	// Videos
-	createXMLSection("Videos", "Videos Settings");
-	createXMLSetting("videoZoomHor", "Horizontal video zoom", FtoStr(WiiSettings.videoZoomHor));
-	createXMLSetting("videoZoomVert", "Vertical video zoom", FtoStr(WiiSettings.videoZoomVert));
-	createXMLSetting("videoXshift", "Video X offset", toStr(WiiSettings.videoXshift));
-	createXMLSetting("videoYshift", "Video Y offset", toStr(WiiSettings.videoYshift));
-	createXMLSetting("frameDropping", "Frame dropping compensation", toStr(WiiSettings.frameDropping));
-	createXMLSetting("aspectRatio", "Aspect ratio", FtoStr(WiiSettings.aspectRatio));
-	createXMLSetting("cacheFill", "Cache Fill %", toStr(WiiSettings.cacheFill));
-	createXMLSetting("audioLanguage", "Audio language", WiiSettings.audioLanguage);
-	createXMLSetting("audioDelay", "Audio delay", FtoStr(WiiSettings.audioDelay));
-	createXMLSetting("autoResume", "Auto-resume", toStr(WiiSettings.autoResume));
-	createXMLSetting("autoPlayNextVideo", "Auto-play next video", toStr(WiiSettings.autoPlayNextVideo));
-	createXMLSetting("skipBackward", "Skip backward", toStr(WiiSettings.skipBackward));
-	createXMLSetting("skipForward", "Skip forward", toStr(WiiSettings.skipForward));
-	createXMLSetting("videosFolder", "Videos folder", WiiSettings.videosFolder);
-	createXMLSetting("videoFull", "Videos in Fullscreen", toStr(WiiSettings.videoFull));
-	createXMLSetting("audioNorm", "Volume Normalizer", toStr(WiiSettings.audioNorm));
-	createXMLSetting("videoDf", "Deflicker", toStr(WiiSettings.videoDf));
-	createXMLSetting("viWidth", "Set VI Width to Max", toStr(WiiSettings.viWidth));
-	createXMLSetting("skipLoop", "Skip Deblocking Filter", toStr(WiiSettings.skipLoop));
-	createXMLSetting("interlaceHandle", "How to handle interlacing", toStr(WiiSettings.interlaceHandle));
-	// Music
-	createXMLSection("Music", "Music Settings");
-	createXMLSetting("playOrder", "Play order", toStr(WiiSettings.playOrder));
-	createXMLSetting("songNames", "Song names: file name or title", toStr(WiiSettings.songNames));
-	createXMLSetting("screensaverArt", "Display Art on Screensaver", toStr(WiiSettings.screensaverArt));
-	createXMLSetting("nativeLoops", "Number of loops", toStr(WiiSettings.nativeLoops));
-	createXMLSetting("musicFolder", "Music folder", WiiSettings.musicFolder);
-	// DVD
-	createXMLSection("DVD", "DVD Settings");
-	createXMLSetting("dvdMenu", "DVD Menu", toStr(WiiSettings.dvdMenu));
-	createXMLSetting("dvdDisabled", "DVD Disabled", toStr(WiiSettings.dvdDisabled));
-	//createXMLSetting("dvdSyncType", "DVD Sync Type", toStr(WiiSettings.dvdSyncType));
-	// Online Media
-	createXMLSection("Online Media", "Online Media Settings");
-	createXMLSetting("onlineCacheFill", "Online Cache Fill %", toStr(WiiSettings.onlineCacheFill));
-	createXMLSetting("onlineQuality", "TV channel quality (0 lowest, 1 360p, 2 480p, 3 720p, 4 highest)", toStr(WiiSettings.onlineQuality));
-	createXMLSetting("onlineFrameDrop", "Online Media frame dropping (0 off, 1 auto, 2 always)", toStr(WiiSettings.onlineFrameDrop));
-	createXMLSetting("onlineSkipLoop", "Online Media: skip deblocking filter", toStr(WiiSettings.onlineSkipLoop));
-	createXMLSetting("onlineStopSlow", "Online Media: stop channels too heavy for the Wii", toStr(WiiSettings.onlineStopSlow));
-	createXMLSetting("onlineCheckCerts", "https: refuse sites with a certificate that is not valid (0/1)", toStr(WiiSettings.onlineCheckCerts));
-	createXMLSetting("onlinemediaFolder", "Online media folder", WiiSettings.onlinemediaFolder);
-	createXMLSetting("onlineBanners", "Online Screensaver", toStr(WiiSettings.onlineBanners));
-	// Network
-	createXMLSection("Network", "Network Settings");
-	for(int i=0; i<MAX_SHARES; i++)
-		createXMLSMBShare(i);
-	for(int i=0; i<MAX_SHARES; i++)
-		createXMLFTPSite(i);
-	// Subtitles
-	createXMLSection("Subtitles", "Subtitle Settings");
-	createXMLSetting("subtitleVisibility", "Subtitle visibility", toStr(WiiSettings.subtitleVisibility));
-	createXMLSetting("subtitleDelay", "Subtitle delay", FtoStr(WiiSettings.subtitleDelay));
-	createXMLSetting("subtitleLanguage", "Subtitle language", WiiSettings.subtitleLanguage);
-	createXMLSetting("subtitleCodepage", "Subtitle codepage", WiiSettings.subtitleCodepage);
-	createXMLSetting("subtitleColor", "Subtitle color", WiiSettings.subtitleColor);
-	createXMLSetting("subtitleSize", "Subtitle size", FtoStr(WiiSettings.subtitleSize));
-	createXMLSetting("borderstyle", "BorderStyle override", toStr(WiiSettings.borderstyle));
-	createXMLSetting("outline", "Outline override", FtoStr(WiiSettings.outline));
-	createXMLSetting("shadow", "Shadow override", FtoStr(WiiSettings.shadow));
-	createXMLSetting("bold", "Always bold typeface", toStr(WiiSettings.bold));
-	createXMLSetting("monofont", "Use monospaced font", toStr(WiiSettings.monofont));	
+	// every setting of the table (settings_table.cpp), section by section,
+	// in the order of the file; the Network section holds the shares
+	for(int sec = 0; sec < settingXmlSectionCount; sec++)
+	{
+		createXMLSection(settingXmlSections[sec].name, settingXmlSections[sec].desc);
+		if(strcmp(settingXmlSections[sec].name, "Network") == 0)
+		{
+			for(int i=0; i<MAX_SHARES; i++)
+				createXMLSMBShare(i);
+			for(int i=0; i<MAX_SHARES; i++)
+				createXMLFTPSite(i);
+			continue;
+		}
+		for(int i = 0; i < settingTableCount; i++)
+		{
+			const SettingDef *t = &settingTable[i];
+			if(strcmp(t->section, settingXmlSections[sec].name) != 0)
+				continue;
+			if(t->type == SET_INT)
+				createXMLSetting(t->key, t->desc, toStr(*(int *)t->ptr));
+			else if(t->type == SET_FLOAT)
+				createXMLSetting(t->key, t->desc, FtoStr(*(float *)t->ptr));
+			else
+				createXMLSetting(t->key, t->desc, (char *)t->ptr);
+		}
+	}
 
 	int datasize = mxmlSaveString(xml, (char *)savebuffer, SAVEBUFFERSIZE, XMLSaveCallback);
 
@@ -528,108 +463,7 @@ static void loadXMLFTPSite(int i)
  ***************************************************************************/
 void DefaultSettings ()
 {
-	memset(&WiiSettings, 0, sizeof(SWiiSettings));
-
-	// Global
-	WiiSettings.language = LANG_ENGLISH; // English unless the user picks another one
-	WiiSettings.volume = 50;
-	WiiSettings.hideExtensions = 1;
-	WiiSettings.exitAction = EXIT_AUTO;
-	WiiSettings.remotePower = REMOTE_POWER_EXIT;
-	WiiSettings.sortMode = SORT_NAME;
-	WiiSettings.musicSortMode = SORT_TRACK;
-	WiiSettings.sortDescending = -1;      // not saved yet: decided in FixInvalidSettings
-	WiiSettings.musicSortDescending = -1;
-	WiiSettings.advancedSettings = 0;
-	WiiSettings.rumble = 1;
-	WiiSettings.sleepTimer = 0;
-	WiiSettings.screensaverDelay = 300;
-	WiiSettings.inactivityShutdown = 2;
-	WiiSettings.lockFolders = 0;
-	WiiSettings.startArea = MENU_BROWSE_ONLINEMEDIA;
-	WiiSettings.theme = THEME_DEFAULT;
-	WiiSettings.artwork = 0;
-	WiiSettings.artworkFolder[0] = 0;
-	WiiSettings.listsFolder[0] = 0;
-	WiiSettings.bannerLimit = 0;
-	WiiSettings.bannerFolder[0] = 0;
-	WiiSettings.jpegQuality = 0;
-	WiiSettings.night = 0;
-	WiiSettings.screenDim = CONF_GetScreenSaverMode();
-	WiiSettings.doubleStrike = 0;
-	WiiSettings.libass = 1;
-	WiiSettings.saveExit = 1;
-	WiiSettings.force576p = 0;
-	WiiSettings.tiledRender = 0;
-	// Videos
-	WiiSettings.videoZoomHor = 1;
-	WiiSettings.videoZoomVert = 1;
-	WiiSettings.videoXshift = 0;
-	WiiSettings.videoYshift = 0;
-	WiiSettings.frameDropping = FRAMEDROPPING_AUTO;
-	WiiSettings.aspectRatio = -2;
-	WiiSettings.cacheFill = 30;
-	WiiSettings.audioLanguage[0] = 0;
-	WiiSettings.audioDelay = 0;
-	WiiSettings.autoResume = 1;
-	WiiSettings.autoPlayNextVideo = AUTOPLAY_OFF;
-	WiiSettings.skipBackward = 10;
-	WiiSettings.skipForward = 30;
-	WiiSettings.videosFolder[0] = 0;
-	WiiSettings.videoFull = 0;
-	WiiSettings.audioNorm = 0;
-	WiiSettings.videoDf = 0;
-	WiiSettings.viWidth = 0;
-	WiiSettings.skipLoop = 0;
-	WiiSettings.interlaceHandle = 1; //let TV handle it
-	// Music
-	WiiSettings.playOrder = PLAY_SINGLE;
-	WiiSettings.songNames = SONG_NAMES_FILE;
-	WiiSettings.screensaverArt = ART_NONE;
-	WiiSettings.nativeLoops = 1;
-	WiiSettings.musicFolder[0] = 0;
-	// DVD
-	WiiSettings.dvdMenu = 1;
-	WiiSettings.dvdDisabled = 1; // most Wii consoles (2008 and later) can't read DVD-Video
-	//WiiSettings.dvdSyncType = 0;
-	// Online Media
-	WiiSettings.onlineCacheFill = 20;
-	WiiSettings.onlineQuality = ONLINE_QUALITY_360;
-	WiiSettings.onlineFrameDrop = FRAMEDROPPING_ALWAYS;
-	WiiSettings.onlineSkipLoop = 1;
-	WiiSettings.onlineStopSlow = 1;
-	WiiSettings.onlineCheckCerts = 0; // the user's choice: open them anyway (fix224)
-	WiiSettings.onlinemediaFolder[0] = 0;
-	WiiSettings.onlineBanners = 1;
-	// Network
-	for(int i=0; i<MAX_SHARES; i++)
-	{
-		WiiSettings.smbConf[i].displayname[0] = 0;
-		WiiSettings.smbConf[i].ip[0] = 0;
-		WiiSettings.smbConf[i].share[0] = 0;
-		WiiSettings.smbConf[i].user[0] = 0;
-		WiiSettings.smbConf[i].pwd[0] = 0;
-	
-		WiiSettings.ftpConf[i].displayname[0] = 0;
-		WiiSettings.ftpConf[i].ip[0] = 0;
-		WiiSettings.ftpConf[i].folder[0] = 0;
-		WiiSettings.ftpConf[i].user[0] = 0;
-		WiiSettings.ftpConf[i].pwd[0] = 0;
-		WiiSettings.ftpConf[i].port = 21;
-		WiiSettings.ftpConf[i].passive = 0;
-	}
-	// Subtitles
-	WiiSettings.subtitleVisibility = 1;
-	WiiSettings.subtitleDelay = 0;
-	WiiSettings.subtitleLanguage[0] = 0;
-	WiiSettings.subtitleCodepage[0] = 0;
-	snprintf(WiiSettings.subtitleColor, sizeof(WiiSettings.subtitleColor), "FFFFFF00");
-	WiiSettings.subtitleSize = 2.5;
-	WiiSettings.borderstyle = 0;
-	WiiSettings.outline = -1;
-	WiiSettings.shadow = -1;
-	WiiSettings.bold = 0;
-	WiiSettings.monofont = 0;
+	SettingsTableDefaults(); // settings_table.cpp
 }
 
 /****************************************************************************
@@ -639,235 +473,7 @@ void DefaultSettings ()
  ***************************************************************************/
 static void FixInvalidSettings()
 {
-	// Global
-	// only the languages offered in the menu (the Cyrillic ones use cyr.ttf)
-	if(WiiSettings.language != LANG_ENGLISH && WiiSettings.language != LANG_SPANISH &&
-		WiiSettings.language != LANG_ITALIAN && WiiSettings.language != LANG_FRENCH &&
-		WiiSettings.language != LANG_GERMAN && WiiSettings.language != LANG_PORTUGUESE &&
-		WiiSettings.language != LANG_BRAZILIAN_PORTUGUESE && WiiSettings.language != LANG_JAPANESE &&
-		WiiSettings.language != LANG_RUSSIAN && WiiSettings.language != LANG_UKRAINIAN &&
-		WiiSettings.language != LANG_BULGARIAN)
-		WiiSettings.language = LANG_ENGLISH;
-	if(WiiSettings.volume < 0 || WiiSettings.volume > 100)
-		WiiSettings.volume = 50;
-	if(WiiSettings.hideExtensions != 1 && WiiSettings.hideExtensions != 0)
-		WiiSettings.hideExtensions = 1;
-	if(WiiSettings.exitAction < 0 || WiiSettings.exitAction > EXIT_LOADER)
-		WiiSettings.exitAction = EXIT_AUTO;
-	if(WiiSettings.remotePower != REMOTE_POWER_EXIT && WiiSettings.remotePower != REMOTE_POWER_REMOTE)
-		WiiSettings.remotePower = REMOTE_POWER_EXIT;
-	if(WiiSettings.sortMode != SORT_NAME && WiiSettings.sortMode != SORT_DATE && WiiSettings.sortMode != SORT_TYPE)
-		WiiSettings.sortMode = SORT_NAME;
-	if(WiiSettings.musicSortMode != SORT_TRACK && WiiSettings.musicSortMode != SORT_NAME && WiiSettings.musicSortMode != SORT_DATE)
-		WiiSettings.musicSortMode = SORT_TRACK;
-	if(WiiSettings.advancedSettings != 0 && WiiSettings.advancedSettings != 1)
-		WiiSettings.advancedSettings = 0;
-	// no direction saved yet (settings of before fix203): "Date" showed the
-	// newest first, so it keeps doing so; the other orders go A-Z
-	if(WiiSettings.sortDescending != 0 && WiiSettings.sortDescending != 1)
-		WiiSettings.sortDescending = (WiiSettings.sortMode == SORT_DATE);
-	if(WiiSettings.musicSortDescending != 0 && WiiSettings.musicSortDescending != 1)
-		WiiSettings.musicSortDescending = (WiiSettings.musicSortMode == SORT_DATE);
-	if(WiiSettings.rumble != 1 && WiiSettings.rumble != 0)
-		WiiSettings.rumble = 1;
-	if(WiiSettings.screensaverDelay < 120 || WiiSettings.screensaverDelay > 3600)
-		WiiSettings.screensaverDelay = 300;
-	if(WiiSettings.inactivityShutdown < 0 || WiiSettings.inactivityShutdown > 8)
-		WiiSettings.inactivityShutdown = 2;
-	if(WiiSettings.lockFolders != 1 && WiiSettings.lockFolders != 0)
-		WiiSettings.lockFolders = 0;
-	if(WiiSettings.startArea < MENU_BROWSE_VIDEOS || WiiSettings.startArea > MENU_BROWSE_ONLINEMEDIA)
-		WiiSettings.startArea = MENU_BROWSE_VIDEOS;
-	if(WiiSettings.dvdDisabled && WiiSettings.startArea == MENU_DVD)
-		WiiSettings.startArea = MENU_BROWSE_VIDEOS;
-	if(WiiSettings.theme < THEME_DEFAULT || WiiSettings.theme > THEME_RANDOM)
-		WiiSettings.theme = THEME_DEFAULT;
-	if(WiiSettings.artwork < 0 || WiiSettings.artwork > 1)
-		WiiSettings.artwork = 0;
-	if(WiiSettings.bannerLimit < 0 || WiiSettings.bannerLimit > 9999)
-		WiiSettings.bannerLimit = 0;
-	if(WiiSettings.jpegQuality < 0 || WiiSettings.jpegQuality > 1)
-		WiiSettings.jpegQuality = 0;
-	if(WiiSettings.night < 0 || WiiSettings.night > 1)
-		WiiSettings.night = 0;
-	if(WiiSettings.screenDim < 0 || WiiSettings.screenDim > 1)
-		WiiSettings.screenDim = 0;
-	if(WiiSettings.doubleStrike < 0 || WiiSettings.doubleStrike > 1)
-		WiiSettings.doubleStrike = 0;
-	if(WiiSettings.libass < 0 || WiiSettings.libass > 1)
-		WiiSettings.libass = 1;
-	if(WiiSettings.saveExit < 0 || WiiSettings.saveExit > 1)
-		WiiSettings.saveExit = 1;
-	if(WiiSettings.force576p < 0 || WiiSettings.force576p > 1)
-		WiiSettings.force576p = 0;
-	if(WiiSettings.tiledRender < 0 || WiiSettings.tiledRender > 2)
-		WiiSettings.tiledRender = 0;
-
-	CleanupPath(WiiSettings.artworkFolder);
-	CleanupPath(WiiSettings.bannerFolder);
-	CleanupPath(WiiSettings.listsFolder);
-
-	// Videos
-	if(WiiSettings.videoZoomHor < 0.5 || WiiSettings.videoZoomHor > 1.5)
-		WiiSettings.videoZoomHor = 1;
-	if(WiiSettings.videoZoomVert < 0.5 || WiiSettings.videoZoomVert > 1.5)
-		WiiSettings.videoZoomVert = 1;
-	if(WiiSettings.videoXshift < -50 || WiiSettings.videoXshift > 50)
-		WiiSettings.videoXshift = 0;
-	if(WiiSettings.videoYshift < -50 || WiiSettings.videoYshift > 50)
-		WiiSettings.videoYshift = 0;
-	if(WiiSettings.frameDropping < 0 || WiiSettings.frameDropping > FRAMEDROPPING_ALWAYS)
-		WiiSettings.frameDropping = FRAMEDROPPING_DISABLED;
-	if(WiiSettings.aspectRatio <= 0 || WiiSettings.aspectRatio > 2.36)
-		WiiSettings.aspectRatio = -2;
-	if(WiiSettings.cacheFill < 10 || WiiSettings.cacheFill > 100)
-		WiiSettings.cacheFill = 30;
-	if(WiiSettings.videoFull < 0 || WiiSettings.videoFull > 1)
-		WiiSettings.videoFull = 0;
-	if(WiiSettings.audioNorm < 0 || WiiSettings.audioNorm > 2)
-		WiiSettings.audioNorm = 0;
-	if(WiiSettings.videoDf < 0 || WiiSettings.videoDf > 1)
-		WiiSettings.videoDf = 0;
-	if(WiiSettings.viWidth < 0 || WiiSettings.viWidth > 1)
-		WiiSettings.viWidth = 0;
-	if(WiiSettings.skipLoop < 0 || WiiSettings.skipLoop > 1)
-		WiiSettings.skipLoop = 0;
-	if(WiiSettings.interlaceHandle < 0 || WiiSettings.interlaceHandle > 2)
-		WiiSettings.interlaceHandle = 0;
-
-	if(WiiSettings.audioLanguage[0] != 0)
-	{
-		bool found = false;
-		
-		for(int i=0; i < LANGUAGE_SIZE; i++)
-		{
-			if(strcmp(WiiSettings.audioLanguage, languages[i].abbrev) == 0)
-			{
-				found = true;
-				break;
-			}
-		}
-		if(!found)
-			WiiSettings.audioLanguage[0] = 0;
-	}
-
-	if(WiiSettings.audioDelay < -2 || WiiSettings.audioDelay > 2)
-		WiiSettings.audioDelay = 0;
-	if(WiiSettings.autoResume != 1 && WiiSettings.autoResume != 0)
-		WiiSettings.autoResume = 1;
-	if(WiiSettings.autoPlayNextVideo < 0 || WiiSettings.autoPlayNextVideo > AUTOPLAY_CONTINUOUS)
-		WiiSettings.autoPlayNextVideo = AUTOPLAY_OFF;
-	if(WiiSettings.skipBackward < 5 || WiiSettings.skipBackward > 1200)
-		WiiSettings.skipBackward = 10;
-	if(WiiSettings.skipForward < 5 || WiiSettings.skipForward > 1200)
-		WiiSettings.skipForward = 30;
-	CleanupPath(WiiSettings.videosFolder);
-
-	// Music
-	if(WiiSettings.playOrder < 0 || WiiSettings.playOrder > PLAY_THROUGH)
-		WiiSettings.playOrder = PLAY_SINGLE;
-	if(WiiSettings.songNames < SONG_NAMES_FILE || WiiSettings.songNames > SONG_NAMES_TITLE)
-		WiiSettings.songNames = SONG_NAMES_FILE;
-	if(WiiSettings.nativeLoops < 0 || WiiSettings.nativeLoops > 9999)
-		WiiSettings.nativeLoops = 0;
-	CleanupPath(WiiSettings.musicFolder);
-
-	// DVD
-	if(WiiSettings.dvdMenu != 0 && WiiSettings.dvdMenu > 12)
-		WiiSettings.dvdMenu = 1;
-	if(WiiSettings.dvdDisabled != 0 && WiiSettings.dvdDisabled != 1)
-		WiiSettings.dvdDisabled = 1; // most Wii consoles (2008 and later) can't read DVD-Video
-	//if(WiiSettings.dvdSyncType < 0 || WiiSettings.dvdSyncType > 2)
-		//WiiSettings.dvdSyncType = 0;
-
-	// Online Media
-	if(WiiSettings.onlineCacheFill < 5 || WiiSettings.onlineCacheFill > 100)
-		WiiSettings.onlineCacheFill = 20;
-	if(WiiSettings.onlineQuality < 0 || WiiSettings.onlineQuality >= ONLINE_QUALITY_MODES)
-		WiiSettings.onlineQuality = ONLINE_QUALITY_360;
-	if(WiiSettings.onlineFrameDrop < FRAMEDROPPING_DISABLED || WiiSettings.onlineFrameDrop > FRAMEDROPPING_ALWAYS)
-		WiiSettings.onlineFrameDrop = FRAMEDROPPING_ALWAYS;
-	if(WiiSettings.onlineSkipLoop != 0 && WiiSettings.onlineSkipLoop != 1)
-		WiiSettings.onlineSkipLoop = 1;
-	if(WiiSettings.onlineStopSlow != 0 && WiiSettings.onlineStopSlow != 1)
-		WiiSettings.onlineStopSlow = 1;
-	if(WiiSettings.onlineCheckCerts != 0 && WiiSettings.onlineCheckCerts != 1)
-		WiiSettings.onlineCheckCerts = 0;
-	tls_check_certs = WiiSettings.onlineCheckCerts; // read by utils/tls.c
-
-	if(!IsOnlineMediaPath(WiiSettings.onlinemediaFolder))
-		CleanupPath(WiiSettings.onlinemediaFolder);
-	
-	if(WiiSettings.onlineBanners < 0 || WiiSettings.onlineBanners > 1)
-		WiiSettings.onlineBanners = 1;
-
-	// Network
-	for(int i=0; i<MAX_SHARES; i++)
-	{
-		if(WiiSettings.ftpConf[i].port < 4 || WiiSettings.ftpConf[i].port > 49151)
-			WiiSettings.ftpConf[i].port = 21;
-
-		if(WiiSettings.ftpConf[i].passive != 0) // only 0 (active) or 1 (passive)
-			WiiSettings.ftpConf[i].passive = 1;
-	}
-	
-	// Subtitles
-	if(WiiSettings.subtitleVisibility < 0 || WiiSettings.subtitleVisibility > 1)
-		WiiSettings.subtitleVisibility = 1;
-	if(WiiSettings.subtitleDelay < -60 || WiiSettings.subtitleDelay > 60)
-		WiiSettings.subtitleDelay = 0;
-
-	if(WiiSettings.subtitleLanguage[0] != 0)
-	{
-		bool found = false;
-		
-		for(int i=0; i < LANGUAGE_SIZE; i++)
-		{
-			if(strcmp(WiiSettings.subtitleLanguage, languages[i].abbrev) == 0)
-			{
-				found = true;
-				break;
-			}
-		}
-		if(!found)
-			WiiSettings.subtitleLanguage[0] = 0;
-	}
-
-	if(WiiSettings.subtitleCodepage[0] != 0)
-	{
-		bool found = false;
-		for(int i=0; i < CODEPAGE_SIZE; i++)
-		{
-			if(strcmp(WiiSettings.subtitleCodepage, codepages[i].cpname) == 0)
-			{
-				found = true;
-				break;
-			}
-		}
-		if(!found)
-			WiiSettings.subtitleCodepage[0] = 0;
-	}
-	
-	if(WiiSettings.subtitleColor[0] == 0 || strlen(WiiSettings.subtitleColor) < 8 ||
-	(strcmp(WiiSettings.subtitleColor, "00000000") != 0 && 
-		strcmp(WiiSettings.subtitleColor, "FFFFFF00") != 0 && 
-		strcmp(WiiSettings.subtitleColor, "FFFF0000") != 0 && 
-		strcmp(WiiSettings.subtitleColor, "FF000000") != 0))
-		snprintf(WiiSettings.subtitleColor, sizeof(WiiSettings.subtitleColor), "FFFFFF00");
-	
-	if(WiiSettings.subtitleSize > 5 || WiiSettings.subtitleSize < 1)
-		WiiSettings.subtitleSize = 2.0;
-	
-	if(WiiSettings.borderstyle < 0 || WiiSettings.borderstyle > 4)
-		WiiSettings.borderstyle = 0;
-	if(WiiSettings.outline < -1 || WiiSettings.outline > 10)
-		WiiSettings.outline = -1;
-	if(WiiSettings.shadow < -1 || WiiSettings.shadow > 10)
-		WiiSettings.shadow = -1;
-	if(WiiSettings.bold < 0 || WiiSettings.bold > 1)
-		WiiSettings.bold = 0;
-	if(WiiSettings.monofont < 0 || WiiSettings.monofont > 1)
-		WiiSettings.monofont = 0;
+	SettingsTableCheck(); // settings_table.cpp
 }
 
 /****************************************************************************
@@ -876,8 +482,12 @@ static void FixInvalidSettings()
 bool
 SaveSettings (bool silent)
 {
+	if(appDeviceGone) // docs/DEVICES.md
+	{
+		printf("settings: not saved, the device with WiiMC+'s folder is not there\n");
+		return false;
+	}
 	char filepath[1024] = { 0 };
-	wchar_t msg[512];
 	int datasize;
 	int offset = 0;
 	DIR *dir = NULL;
@@ -887,9 +497,9 @@ SaveSettings (bool silent)
 	// We'll save using the first available method (probably SD) since this
 	// is the method settings will be loaded from by default
 
-	if(appPath[0] != 0)
+	if(AppFolderKnown())
 	{
-		snprintf(filepath, sizeof(filepath), "%s/settings.xml", appPath);
+		AppFilePath(APPFILE_SETTINGS, filepath, sizeof(filepath));
 	}
 	else
 	{
@@ -909,7 +519,7 @@ SaveSettings (bool silent)
 		if(d == 0)
 		{
 			if(!silent)
-				ErrorPrompt("Could not find a valid SD or USB device - one is required for normal operation.");
+				MessageShow(MSG_NO_STORAGE);
 			return false;
 		}
 
@@ -939,12 +549,11 @@ SaveSettings (bool silent)
 			dir = opendir(filepath);
 			if (!dir)
 			{
-				if(mkdir(filepath, 0777) != 0)
+				if(SafeMkdir(filepath, 0777) != 0)
 				{
 					if(!silent)
 					{
-						swprintf(msg, 512, L"%s %s", gettext("Could not create folder"), filepath);
-						ErrorPrompt(msg);
+						MessageShow(MSG_FOLDER_CREATE, filepath);
 					}
 					return false;
 				}
@@ -959,12 +568,11 @@ SaveSettings (bool silent)
 			dir = opendir(filepath);
 			if (!dir)
 			{
-				if(mkdir(filepath, 0777) != 0)
+				if(SafeMkdir(filepath, 0777) != 0)
 				{
 					if(!silent)
 					{
-						swprintf(msg, 512, L"%s %s", gettext("Could not create folder"), filepath);
-						ErrorPrompt(msg);
+						MessageShow(MSG_FOLDER_CREATE, filepath);
 					}
 					return false;
 				}
@@ -1001,7 +609,7 @@ SaveSettings (bool silent)
 		end[0] = 0; // strip filename
 
 		// save restore points
-		snprintf(filepath, sizeof(filepath), "%s/%s", appPath, "restore_points");
+		AppFilePath(APPFILE_RESTORE_POINTS, filepath, sizeof(filepath));
 		char * buff = Player_SaveRestorePoints(filepath);
 
 		if(buff)
@@ -1014,8 +622,7 @@ SaveSettings (bool silent)
 
 	if(!silent)
 	{
-		swprintf(msg, 512, L"%s %s", gettext("Could not save settings to"), filepath);
-		ErrorPrompt(msg);
+		MessageShow(MSG_SETTINGS_SAVE, filepath);
 	}
 	return false;
 }
@@ -1023,7 +630,10 @@ SaveSettings (bool silent)
 /****************************************************************************
  * Load settings from specified file
  ***************************************************************************/
-static bool LoadSettingsFile(char * filepath)
+// from: NULL for a file the user edits (settings.default.xml); otherwise
+// settings.xml is read from its best copy (docs/SAFE-SAVING.md) and from
+// says which, SAFE_FROM_NONE when there is no good one
+static bool LoadSettingsFile(char * filepath, SafeFrom *from = NULL)
 {
 	bool result = false;
 	int offset = 0;
@@ -1034,7 +644,10 @@ static bool LoadSettingsFile(char * filepath)
 		return false;
 
 	memset(savebuffer, 0, SAVEBUFFERSIZE);
-	offset = LoadFile(savebuffer, SAVEBUFFERSIZE-1, filepath, SILENT); // keep the final 0 for the xml parser
+	if(from)
+		offset = LoadSavedFile(savebuffer, SAVEBUFFERSIZE, filepath, from);
+	else
+		offset = LoadFile(savebuffer, SAVEBUFFERSIZE-1, filepath, SILENT); // keep the final 0 for the xml parser
 
 	if (offset > 0)
 	{
@@ -1078,97 +691,24 @@ static bool LoadSettingsFile(char * filepath)
 
 			if(result)
 			{
-				// Global
-				loadXMLSetting(&WiiSettings.language, "language");
-				loadXMLSetting(&WiiSettings.volume, "volume");
-				loadXMLSetting(&WiiSettings.hideExtensions, "hideExtensions");
-				loadXMLSetting(&WiiSettings.exitAction, "exitAction");
-				loadXMLSetting(&WiiSettings.rumble, "rumble");
-				loadXMLSetting(&WiiSettings.screensaverDelay, "screensaverDelay");
-				loadXMLSetting(&WiiSettings.inactivityShutdown, "inactivityShutdown");
-				loadXMLSetting(&WiiSettings.lockFolders, "lockFolders");
-				loadXMLSetting(&WiiSettings.startArea, "startArea");
-				loadXMLSetting(&WiiSettings.theme, "theme");
-				loadXMLSetting(&WiiSettings.debug, "debug");
-				loadXMLSetting(&WiiSettings.remotePower, "remotePower");
-				loadXMLSetting(&WiiSettings.sortMode, "sortMode");
-				loadXMLSetting(&WiiSettings.musicSortMode, "musicSortMode");
-				loadXMLSetting(&WiiSettings.sortDescending, "sortDescending");
-				loadXMLSetting(&WiiSettings.musicSortDescending, "musicSortDescending");
-				loadXMLSetting(&WiiSettings.advancedSettings, "advancedSettings");
-				loadXMLSetting(&WiiSettings.artwork, "artwork");
-				loadXMLSetting(WiiSettings.artworkFolder, "artworkFolder", sizeof(WiiSettings.artworkFolder));
-				loadXMLSetting(WiiSettings.listsFolder, "listsFolder", sizeof(WiiSettings.listsFolder));
-				loadXMLSetting(&WiiSettings.bannerLimit, "bannerLimit");
-				loadXMLSetting(WiiSettings.bannerFolder, "bannerFolder", sizeof(WiiSettings.bannerFolder));
-				loadXMLSetting(&WiiSettings.jpegQuality, "jpegQuality");
-				loadXMLSetting(&WiiSettings.night, "night");
-				loadXMLSetting(&WiiSettings.screenDim, "screenDim");
-				loadXMLSetting(&WiiSettings.doubleStrike, "doubleStrike");
-				loadXMLSetting(&WiiSettings.libass, "libass");
-				loadXMLSetting(&WiiSettings.saveExit, "saveExit");
-				loadXMLSetting(&WiiSettings.force576p, "force576p");
-				loadXMLSetting(&WiiSettings.tiledRender, "tiledRender");
-				// Videos
-				loadXMLSetting(&WiiSettings.videoZoomHor, "videoZoomHor");
-				loadXMLSetting(&WiiSettings.videoZoomVert, "videoZoomVert");
-				loadXMLSetting(&WiiSettings.videoXshift, "videoXshift");
-				loadXMLSetting(&WiiSettings.videoYshift, "videoYshift");
-				loadXMLSetting(&WiiSettings.frameDropping, "frameDropping");
-				loadXMLSetting(&WiiSettings.aspectRatio, "aspectRatio");
-				loadXMLSetting(&WiiSettings.cacheFill, "cacheFill");
-				loadXMLSetting(WiiSettings.audioLanguage, "audioLanguage", sizeof(WiiSettings.audioLanguage));
-				loadXMLSetting(&WiiSettings.audioDelay, "audioDelay");
-				loadXMLSetting(&WiiSettings.autoResume, "autoResume");
-				loadXMLSetting(&WiiSettings.autoPlayNextVideo, "autoPlayNextVideo");
-				loadXMLSetting(&WiiSettings.skipBackward, "skipBackward");
-				loadXMLSetting(&WiiSettings.skipForward, "skipForward");
-				loadXMLSetting(WiiSettings.videosFolder, "videosFolder", sizeof(WiiSettings.videosFolder));
-				loadXMLSetting(&WiiSettings.videoFull, "videoFull");
-				loadXMLSetting(&WiiSettings.audioNorm, "audioNorm");
-				loadXMLSetting(&WiiSettings.videoDf, "videoDf");
-				loadXMLSetting(&WiiSettings.viWidth, "viWidth");
-				loadXMLSetting(&WiiSettings.skipLoop, "skipLoop");
-				loadXMLSetting(&WiiSettings.interlaceHandle, "interlaceHandle");
-				// Music
-				loadXMLSetting(&WiiSettings.playOrder, "playOrder");
-				loadXMLSetting(&WiiSettings.songNames, "songNames");
-				loadXMLSetting(&WiiSettings.screensaverArt, "screensaverArt");
-				loadXMLSetting(&WiiSettings.nativeLoops, "nativeLoops");
-				loadXMLSetting(WiiSettings.musicFolder, "musicFolder", sizeof(WiiSettings.musicFolder));
-				// DVD
-				loadXMLSetting(&WiiSettings.dvdMenu, "dvdMenu");
-				loadXMLSetting(&WiiSettings.dvdDisabled, "dvdDisabled");
-			//	loadXMLSetting(&WiiSettings.dvdSyncType, "dvdSyncType");
-				// Online Media
-				loadXMLSetting(&WiiSettings.onlineCacheFill, "onlineCacheFill");
-				loadXMLSetting(&WiiSettings.onlineQuality, "onlineQuality");
-				loadXMLSetting(&WiiSettings.onlineFrameDrop, "onlineFrameDrop");
-				loadXMLSetting(&WiiSettings.onlineSkipLoop, "onlineSkipLoop");
-				loadXMLSetting(&WiiSettings.onlineStopSlow, "onlineStopSlow");
-				loadXMLSetting(&WiiSettings.onlineCheckCerts, "onlineCheckCerts");
-				loadXMLSetting(WiiSettings.onlinemediaFolder, "onlinemediaFolder", sizeof(WiiSettings.onlinemediaFolder));
-				loadXMLSetting(&WiiSettings.onlineBanners, "onlineBanners");
-				// Network
-				
+				// every setting of the table (settings_table.cpp)
+				SettingsTableBeforeLoad();
+				for(int i = 0; i < settingTableCount; i++)
+				{
+					const SettingDef *t = &settingTable[i];
+					if(t->type == SET_INT)
+						loadXMLSetting((int *)t->ptr, t->key);
+					else if(t->type == SET_FLOAT)
+						loadXMLSetting((float *)t->ptr, t->key);
+					else
+						loadXMLSetting((char *)t->ptr, t->key, t->size);
+				}
 				for(int i=0; i<MAX_SHARES; i++)
 				{
 					loadXMLSMBShare(i);
 					loadXMLFTPSite(i);
 				}
-				
-				// Subtitles
-				loadXMLSetting(&WiiSettings.subtitleVisibility, "subtitleVisibility");
-				loadXMLSetting(&WiiSettings.subtitleDelay, "subtitleDelay");
-				loadXMLSetting(WiiSettings.subtitleLanguage, "subtitleLanguage", sizeof(WiiSettings.subtitleLanguage));
-				loadXMLSetting(WiiSettings.subtitleCodepage, "subtitleCodepage", sizeof(WiiSettings.subtitleCodepage));
-				loadXMLSetting(WiiSettings.subtitleColor, "subtitleColor", sizeof(WiiSettings.subtitleColor));
-				loadXMLSetting(&WiiSettings.subtitleSize, "subtitleSize");
-				loadXMLSetting(&WiiSettings.borderstyle, "borderstyle");
-				loadXMLSetting(&WiiSettings.outline, "outline");
-				loadXMLSetting(&WiiSettings.shadow, "shadow");
-				loadXMLSetting(&WiiSettings.bold, "bold");
-				loadXMLSetting(&WiiSettings.monofont, "monofont");
+				SettingsTableAfterLoad(); // conversions of older files, once
 			}
 			mxmlDelete(xml);
 		}
@@ -1191,15 +731,19 @@ static void CopyDefaultFile(char *filepath, const char *defname)
 		return;
 
 	char defpath[MAXPATHLEN];
-	snprintf(defpath, MAXPATHLEN, "%s/%s", appPath, defname);
+	AppFilePath(defname, defpath, MAXPATHLEN);
 	if(stat(defpath, &st) != 0 || st.st_size <= 0 || st.st_size > SAVEBUFFERSIZE)
 		return;
 
-	char *buf = (char *)mem2_malloc(st.st_size, MEM2_OTHER);
+	// one byte more than the file: LoadFile reads a file only when it is
+	// smaller than the room it gets (with the same size it read nothing, and
+	// the starting Online Media list was never copied: user 28/11, 1.1.0)
+	char *buf = (char *)mem2_malloc(st.st_size + 1, MEM2_OTHER);
 	if(!buf)
 		return;
 
-	size_t size = LoadFile(buf, st.st_size, defpath, SILENT);
+	size_t size = LoadFile(buf, st.st_size + 1, defpath, SILENT);
+	printf("first start: %s %s\n", defname, size > 0 ? "copied" : "NOT copied (not read)");
 	if(size > 0)
 		SaveFile(buf, filepath, size, SILENT);
 	mem2_free(buf, MEM2_OTHER);
@@ -1212,34 +756,33 @@ bool LoadSettings()
 	if(settingsLoaded) // already attempted loading
 		return true;
 
-	if(appPath[0] == 0)
+	if(!AppFolderKnown())
 		return false;
 
 	bool settingsFound = false;
 	char filepath[MAXPATHLEN];
 
-	snprintf(filepath, sizeof(filepath), "%s/settings.xml", appPath);
-	settingsFound = LoadSettingsFile(filepath);
+	AppFilePath(APPFILE_SETTINGS, filepath, sizeof(filepath));
+	SafeFrom from;
+	settingsFound = LoadSettingsFile(filepath, &from);
 
-	// first start (no settings.xml yet): use the editable starting file
-	// shipped with the app. settings.xml is written from it on exit
-	if(!settingsFound)
+	// first start (no settings.xml yet), or no good copy of it after a power
+	// cut (docs/SAFE-SAVING.md): use the editable starting file shipped with
+	// the app. settings.xml is written from it on exit. A good settings.xml of
+	// another version is not replaced (the defaults of the code are used)
+	if(!settingsFound && from == SAFE_FROM_NONE)
 	{
-		struct stat st;
-		if(stat(filepath, &st) != 0)
-		{
-			snprintf(filepath, sizeof(filepath), "%s/settings.default.xml", appPath);
-			settingsFound = LoadSettingsFile(filepath);
-		}
+		AppFilePath(APPFILE_SETTINGS_DEFAULT, filepath, sizeof(filepath));
+		settingsFound = LoadSettingsFile(filepath);
 	}
 
 	// the authorities' certificates for https, read at the first secure
 	// connection (fix224)
-	snprintf(filepath, sizeof(filepath), "%s/cacert.pem", appPath);
+	AppFilePath(APPFILE_CACERT, filepath, sizeof(filepath));
 	tls_set_ca_file(filepath);
 
-	snprintf(filepath, sizeof(filepath), "%s/onlinemedia.xml", appPath);
-	CopyDefaultFile(filepath, "onlinemedia.default.xml");
+	AppFilePath(APPFILE_ONLINEMEDIA, filepath, sizeof(filepath));
+	CopyDefaultFile(filepath, APPFILE_ONLINEMEDIA_DEFAULT);
 	LoadOnlineMediaFile(filepath);
 
 	settingsLoaded = true; // attempted to load settings
@@ -1268,12 +811,12 @@ bool LoadSettings()
 		if(WiiSettings.debug == 5)
 			WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC);
 
-		snprintf(filepath, sizeof(filepath), "%s/restore_points", appPath);
+		AppFilePath(APPFILE_RESTORE_POINTS, filepath, sizeof(filepath));
 		char *buffer = (char *)mem2_malloc(50*1024, MEM2_OTHER);
 
 		if(buffer)
 		{
-			int size = LoadFile(buffer, 50*1024, filepath, SILENT);
+			int size = LoadSavedFile(buffer, 50*1024, filepath, NULL);
 			if(size > 0)
 				Player_LoadRestorePoints(buffer, size);
 			mem2_free(buffer, MEM2_OTHER);

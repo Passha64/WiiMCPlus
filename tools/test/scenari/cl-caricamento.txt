@@ -1,0 +1,22 @@
+descrizione [Classic] Il riquadro di caricamento (connessione SMB) e il logo più grande (logoSize 125) col tema WiiMC Classic (utente 26/11: "lo sfondo viola durante il caricamento è un pugno nell'occhio")
+durata 90
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta 600
+foto caricamento-1
+aspetta 700
+foto caricamento-2
+aspetta-log 60000 connected to
+aspetta 1500
+foto dopo
+fine

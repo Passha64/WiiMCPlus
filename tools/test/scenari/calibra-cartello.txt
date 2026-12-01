@@ -1,0 +1,65 @@
+descrizione Calibra la TV: nei bordi si aprono le barre colorate e il cartello (tre volte, come l'utente 29/11), poi Avanti: il riepilogo deve rispondere (registro utente: "GUI stopped for 5 s, held by main" sul riepilogo)
+durata 150
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta 320 141
+aspetta 500
+premi A
+aspetta 2000
+puntatore-via
+premi A
+aspetta 1500
+premi A
+aspetta 1500
+premi A
+aspetta 2500
+foto bordi
+punta 250 240
+aspetta 500
+premi A
+aspetta 2500
+foto barre
+premi B
+aspetta 1500
+punta 400 240
+aspetta 500
+premi A
+aspetta 2500
+foto cartello
+premi A
+aspetta 1500
+punta 400 240
+aspetta 500
+premi A
+aspetta 2000
+premi A
+aspetta 1500
+punta 400 240
+aspetta 500
+premi A
+aspetta 2000
+premi B
+aspetta 1500
+punta 512 440
+aspetta 500
+premi A
+aspetta 3000
+foto riepilogo
+puntatore-via
+aspetta 6000
+premi A
+aspetta 2500
+punta-sezione 1
+aspetta 500
+premi A
+aspetta 2500
+foto dopo
+fine
+atteso calibration: test card
+atteso calibration: done (TV CRT
+vietato GUI stopped

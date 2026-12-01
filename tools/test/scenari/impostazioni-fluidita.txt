@@ -1,0 +1,57 @@
+descrizione Fluidità (utente 27/11): Video > Fluidità dei video pesanti apre il pannello e mette Massima fluidità; Online > Fluidità dei canali mette Qualità; l'attesa a parole
+durata 160
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+# Video
+punta-sezione 4
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+# Lingua audio, Riprendi, Video seguente, poi IMMAGINE E SUONO: Fluidità
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 800
+premi A
+aspetta 1500
+foto pannello-video
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta 1500
+foto video-fluida
+premi B
+aspetta 2500
+# Online e radio
+punta-sezione 8
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+puntatore-via
+aspetta 300
+premi A
+aspetta 1500
+foto pannello-canali
+premi SU
+aspetta 500
+premi A
+aspetta 1500
+foto canali-qualita
+fine
+atteso settings: video smoothness Smoothest
+atteso settings: channel smoothness Quality

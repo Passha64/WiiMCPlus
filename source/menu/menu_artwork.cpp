@@ -16,9 +16,11 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <wiiuse/wpad.h>
+#include "menu_draw.h" // DrawSetup2D
 
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "netmanager.h"   // NetUpCount
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "settings.h"
@@ -141,6 +143,28 @@ static bool SongCoverValid()
 // buttons (fix273, user's photo). 448 as the JPEGs (jmemsrc.cpp)
 #define THUMB_MAX_SIDE 448
 
+// The cover panel on the right (menu_browse.cpp): its top right corner,
+// under the line with the path. Kept here so whoever moves the cover away
+// (the screensaver) can put it back where the panel is: the screensaver put
+// it back at its old place, from before the line with the path, over that
+// line (user's video 17/11, after listening to a radio with the remote off).
+static int panelRight = -34, panelTop = 91;
+
+void ArtworkPanelPlace(int right, int top)
+{
+	panelRight = right;
+	panelTop = top;
+	ArtworkPanelRestore();
+}
+
+void ArtworkPanelRestore()
+{
+	if(!thumbImg)
+		return;
+	thumbImg->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
+	thumbImg->SetPosition(panelRight, panelTop);
+}
+
 static void DeleteThumbData(GuiImageData *data)
 {
 	if(!data)
@@ -162,10 +186,27 @@ void *ThumbThread (void *arg)
 	// thumbThreadHalt is cleared by the creator before the thread starts
 	char *dlBNR = (char *)mem2_malloc(4, MEM2_DESC);
 
+	// a cover from the web that did not come: the entry and the count of the
+	// network's comings up then (user 24/11: right after the start, with the
+	// network not up yet, the selected radio never got its cover until the
+	// selection moved). Tried again when the network comes up, if that entry
+	// is still the selected one
+	BROWSERENTRY *retryIndex = NULL;
+	unsigned retryUp = 0;
+
 	while(!thumbThreadHalt)
 	{
 		// (the panel shows the artwork of the selected entry only; the cover of
 		// the song playing is shown by the music player screen)
+		if(!thumbLoad && retryIndex && NetUpCount() != retryUp)
+		{
+			if(retryIndex == thumbIndex)
+			{
+				printf("artwork: the network is up, the cover tried again\n");
+				thumbLoad = true;
+			}
+			retryIndex = NULL;
+		}
 
 		if(thumbBuffer && thumbLoad)
 		{
@@ -270,6 +311,13 @@ void *ThumbThread (void *arg)
 					// loadIndex->year/desc were set to freed memory here and then freed
 					// again (in the wrong heap) when the list was cleared: heap corruption
 					secure_type = false;
+					if(read <= 0 && loadImage[0] == 'h')
+					{
+						retryIndex = loadIndex; // again when the network comes up
+						retryUp = NetUpCount();
+					}
+					else
+						retryIndex = NULL;
 				} else if(!bannerSSactive && (!loadHasImage || strncmp(loadImage, "smb", 3) == 0)) // SMB crashes; no image = nothing to do
 					read = 0;
 				else if(!bannerSSactive) {
@@ -351,7 +399,9 @@ void *ThumbThread (void *arg)
 				//banner pic
 					if(banner_pic == 1) {
 						//http banners
-						if(WiiSettings.onlineBanners) {
+						// from the internet only if an address came at start (the argument
+						// onlineBanners, wiimc.cpp), else the Banner Folder (user 27/11)
+						if(onlineBNR[0]) {
 							int BNRread = 0;
 							BNRread = http_request(onlineBNR, NULL, dlBNR, 4, SILENT);
 							if(BNRonce) {
@@ -377,7 +427,7 @@ void *ThumbThread (void *arg)
 							ShuffleBanners();
 							shuffleOnce = false;
 						}
-						if(!WiiSettings.onlineBanners) {
+						if(!onlineBNR[0]) {
 						#if 0
 							sprintf(banner_path,"%s%04d.jpg", WiiSettings.bannerFolder, numarray[cnt_tes]);
 							read = LoadFile(thumbBuffer, 880*1024, banner_path, SILENT);
@@ -450,11 +500,27 @@ void *ThumbThread (void *arg)
 				{
 					if(shown && !thumbThreadHalt) // leaving the menu: the GUI is being torn down
 					{
+						// made the size of the panel here, before it is shown, and
+						// drawn at its size: the picture handed over with its scale
+						// a moment later showed big for a frame on the Wii (user's
+						// video 21/11). The box as before: 256 wide (188 for the
+						// narrower pictures), the height of the screen less 100
+						bool resized = false;
+						{
+							int boxW = shown->GetWidth() == 256 ? 256 : 188, boxH = screenheight - 100;
+							float k = (shown->GetWidth() / (float)shown->GetHeight() > boxW / (float)boxH) ?
+								boxW / (float)shown->GetWidth() : boxH / (float)shown->GetHeight();
+							int nw = ((int)(shown->GetWidth() * k + 2)) & ~3, nh = ((int)(shown->GetHeight() * k + 2)) & ~3;
+							if(nw >= 4 && nh >= 4)
+								resized = shown->ResizeTo(nw, nh); // no memory: drawn with its scale as before
+						}
 						//Store current height for screensaver
 						thumbHeight = shown->GetHeight();
 						SuspendGui();
 						thumbImg->SetImage(shown);
-						if (thumbImg->GetWidth() == 256)
+						if (resized)
+							thumbImg->SetScale(1); // already the size of the panel
+						else if (thumbImg->GetWidth() == 256)
 							thumbImg->SetScale(256, screenheight-100);
 						else
 							thumbImg->SetScale(188, screenheight-100);
@@ -490,16 +556,9 @@ void *ThumbThread (void *arg)
 									}
 									break;
 								}
-								GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
-								GX_SetColorUpdate(GX_TRUE);
+								DrawSetup2D(); // no depth test (menu_draw.cpp)
 								GX_DrawDone();
-								if (flip_pending) {
-									VIDEO_SetNextFramebuffer(xfb[whichfb]);
-									VIDEO_Flush();
-									whichfb ^= 1;
-									flip_pending = false;
-									VIDEO_WaitVSync();
-								}
+								DrawFlip(); // the only swap of the screen buffers (menu_draw.cpp)
 		
 								int half_ht = vmode->efbHeight; // >> 2 causes trouble, but let's not do height.
 								int half_wh = vmode->fbWidth / 2;

@@ -46,7 +46,7 @@ float ass_font_scale = 1.;
 float ass_line_spacing = 0.;
 int ass_top_margin = 0;
 int ass_bottom_margin = 0;
-int extract_embedded_fonts = 1;
+int extract_embedded_fonts = 0; // WiiMC+ (27/11): fonts inside the ASS scripts are not kept (not used: libass/ass_font.c)
 char **ass_force_style_list = NULL;
 int ass_use_margins = 0;
 char* ass_color = NULL;
@@ -280,7 +280,11 @@ static void adjust_font_scale(ASS_Track* track)
 	//if(track && track->PlayResY == 288	&& (!track->PlayResX || track->PlayResX==384)) // embedded font not detected
 		//ass_font_scale = ((double)mplayerheight / (double)gx_height * mplayer_ass_font_scale * 2.0f)+3.0f;
 	//else
-		ass_font_scale = (double)mplayerheight / (double)gx_height * mplayer_ass_font_scale / 1.8f;
+		// fix497: the subtitles are drawn over the video at the size of the
+		// screen (vo_gekko.c), libass already fits them to the picture of the
+		// video: the size setting only (its middle, 1.5, = the file's own size).
+		// The old formula was for the letters drawn into the frames
+		ass_font_scale = mplayer_ass_font_scale / 1.25f; // measured against the same ASS file drawn by ffmpeg (fix497)
 }
 #endif
 
@@ -387,7 +391,10 @@ static void eosd_ass_update(struct mp_eosd_source *src, const struct mp_eosd_set
 		double dar = (double) (res->w - res->ml - res->mr) / (res->h - res->mt - res->mb);
 		ass_configure(ass_renderer, res->w, res->h, res->unscaled);
 		ass_set_margins(ass_renderer, res->mt, res->mb, res->ml, res->mr);
-		ass_set_aspect_ratio(ass_renderer, dar, (double)res->srcw / res->srch);
+		// fix497: the frame libass draws into is the screen itself (vo_gekko.c,
+		// nothing stretches it afterwards): the storage aspect is the display
+		// one, else an anamorphic video (640x480 shown 16:9) got narrow letters
+		ass_set_aspect_ratio(ass_renderer, dar, dar);
 		src->initialized = 1;
 	}
 	aimg = sub_visibility && ass_track && ts != MP_NOPTS_VALUE ?

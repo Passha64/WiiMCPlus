@@ -132,8 +132,24 @@ bool AddMem2Area (u32 size, const int index)
 
 	if(mem2_areas[index].size > 0 && !RemoveMem2Area(index))
 	{
-		_CPU_ISR_Restore(level);
-		return false;
+		// it cannot go back (something took MEM2 under it since, see
+		// RemoveMem2Area): big enough, emptied and used again; too small, a
+		// new one under the others (the old one is lost until the restart,
+		// it never overlaps what is under it)
+		if(mem2_areas[index].size >= size)
+		{
+			__lwp_heap_init(&mem2_areas[index].heap, mem2_areas[index].heap_ptr, mem2_areas[index].size, 32);
+#ifdef DEBUG_MEM2_LEVEL
+			mem2_areas[index].allocated = 0;
+#endif
+			_CPU_ISR_Restore(level);
+			printf("AddMem2Area: %i (%d) reuses its %d bytes\n", index, size, mem2_areas[index].size);
+			return true;
+		}
+		printf("AddMem2Area: %i (%d): the old area (%d) stays where it is, a new one under\n", index, size, mem2_areas[index].size);
+		mem2_areas[index].size = 0;
+		mem2_areas[index].heap_ptr = NULL;
+		mem2_areas[index].old_arena2hi = NULL;
 	}
 
 #ifdef DEBUG_MEM2_LEVEL
@@ -174,6 +190,20 @@ bool RemoveMem2Area(const int area)
 		return false;
 	}
 	
+	// Something took MEM2 from the top since this area was made (the
+	// network's heap of libogc, SYS_AllocArenaMem2Hi, when the network
+	// starts on demand): giving the area back would move the top over it,
+	// and the next area (a bigger font: Japanese or Chinese song titles of a
+	// radio) was written over the network's heap. "Exception (Program)" in
+	// mspace_memalign starting or changing a radio (21/11, 24/11, 26/11)
+	if(SYS_GetArena2Hi() != mem2_areas[area].heap_ptr)
+	{
+		_CPU_ISR_Restore(level);
+		printf("RemoveMem2Area: %i: memory taken under it since (top %p, area %p): kept\n",
+			area, SYS_GetArena2Hi(), mem2_areas[area].heap_ptr);
+		return false;
+	}
+
 	// a lower area is already inited - we cannot deinit this one yet
 	int i;
 

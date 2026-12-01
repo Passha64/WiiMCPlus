@@ -106,6 +106,7 @@ typedef struct mkv_track {
     float default_duration;
 
     int default_track;
+    int forced_track;
 
     void *private_data;
     size_t private_size;
@@ -883,6 +884,15 @@ static int demux_mkv_read_trackentry(demuxer_t *demuxer)
             break;
         }
 
+        case MATROSKA_ID_TRACKFLAGFORCED:
+        {
+            uint64_t num = ebml_read_uint(s, &l);
+            if (num == EBML_UINT_INVALID)
+                goto err_out;
+            track->forced_track = num;
+            break;
+        }
+
         case MATROSKA_ID_TRACKDEFAULTDURATION:
         {
             uint64_t num = ebml_read_uint(s, &l);
@@ -1252,14 +1262,12 @@ static int demux_mkv_read_attachments(demuxer_t *demuxer)
                     int x;
                     uint64_t num = ebml_read_length(s, &x);
                     l = x + num;
-                    free(data);
                     if (num > SIZE_MAX)
                         return 0;
-                    data = malloc(num);
-                    if (stream_read(s, data, num) != (int) num) {
-                        free(data);
-                        return 0;
-                    }
+                    // WiiMC+ (27/11): skipped, never read (the fonts of the
+                    // anime took all the memory of the video; embedded fonts
+                    // are not used): only its size is kept
+                    stream_skip(s, num);
                     data_size = num;
                     mp_msg(MSGT_DEMUX, MSGL_V,
                            "[mkv] |  + FileData, length " "%u\n",
@@ -1976,6 +1984,8 @@ static int demux_mkv_open_sub(demuxer_t *demuxer, mkv_track_t *track,
         memcpy(sh->extradata, track->private_data, track->private_size);
         sh->extradata_len = track->private_size;
         sh->default_track = track->default_track;
+        sh->forced_track = track->forced_track;
+        sh->cc_track = wii_is_cc_name(track->name);
     } else {
         mp_msg(MSGT_DEMUX, MSGL_ERR,
                MSGTR_MPDEMUX_MKV_SubtitleTypeNotSupported, track->codec_id);

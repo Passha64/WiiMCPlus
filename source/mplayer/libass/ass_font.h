@@ -48,6 +48,7 @@ typedef struct {
     ASS_Library *library;
     FT_Library ftlibrary;
     FT_Face faces[ASS_FONT_MAX_FACES];
+    const char *face_file[ASS_FONT_MAX_FACES]; // WiiMC+: the subtitle font of each face ("jp"...), NULL for the others
     ASS_ShaperFontData *shaper_priv;
     int n_faces;
     double scale_x, scale_y;    // current transform

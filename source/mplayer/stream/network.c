@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <ctype.h>
 
+#include "../../main/errors.h" // WII_NET_* (docs/ERRORS.md)
 #include "config.h"
 
 #include "mp_msg.h"
@@ -308,8 +309,8 @@ http_send_request( URL_t *url, off_t pos ) {
 			int t = tls_connect(fd, server_url->hostname, wii_connect_cancelled);
 			if( t!=TLS_OK ) {
 				extern int wii_net_error; // tcp.c
-				if( t==TLS_ERR_CERT ) wii_net_error = 4;
-				else if( t!=TLS_ERR_CANCEL ) wii_net_error = 3;
+				if( t==TLS_ERR_CERT ) wii_net_error = WII_NET_CERTIFICATE;
+				else if( t!=TLS_ERR_CANCEL ) wii_net_error = WII_NET_HTTPS;
 				closesocket(fd);
 				fd = -1;
 			}
@@ -433,6 +434,18 @@ http_seek( stream_t *stream, off_t pos ) {
 	fd = http_send_request( stream->streaming_ctrl->url, pos );
 	if( fd<0 ) return 0;
 
+#ifdef GEKKO
+	// while playing (a reconnection, a seek): the answer is waited for at
+	// most 8 s, the network manager's watch closes the socket after that
+	// (netretry.cpp; a DLNA video hung here for good, 19/11)
+	if( stream_net_in_cache ) {
+		extern void NetTryBegin(int fd);
+		extern void NetTryEnd(void);
+		NetTryBegin( fd );
+		http_hdr = http_read_response( fd );
+		NetTryEnd();
+	} else
+#endif
 	http_hdr = http_read_response( fd );
 
 	if( http_hdr==NULL ) { closesocket( fd ); return 0; }

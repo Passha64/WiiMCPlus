@@ -14,6 +14,7 @@
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "utils/gettext.h"
+#include "errors.h" // the catalogue of the playback errors (docs/ERRORS.md)
 
 // Set by MPlayer (mplayer.c, http.c) when a file is refused, fails or stops.
 // wii_error is also read by MenuBrowse() in menu.cpp: it stays declared there
@@ -68,13 +69,12 @@ char lastLoadFile[1024]; // the file of the last load: loadedFile is cleared whe
 bool ShowVideoError()
 {
 	char msg[512];
-	const char *title = "Error";
+	const char *title = WiiErrorTitle(wii_error); // the catalogue (main/errors.cpp)
 	bool online = IsOnlineStream(loadedFile[0] ? loadedFile : lastLoadFile);
 
 	switch(wii_error)
 	{
-		case 1: // larger than the video textures
-			title = "Video too heavy";
+		case WII_ERROR_RESOLUTION: // larger than the video textures
 			if(online)
 				snprintf(msg, sizeof(msg), gettext("This channel is %dx%d: too large for the Wii. Choose a channel at 480p or lower."),
 					wii_error_w, wii_error_h);
@@ -82,8 +82,7 @@ bool ShowVideoError()
 				snprintf(msg, sizeof(msg), gettext("This video is %dx%d: too large for the Wii (maximum 1280x1024). Convert it to 640x480 to watch it."),
 					wii_error_w, wii_error_h);
 			break;
-		case 2: // decoding can't keep up
-			title = "Video too heavy";
+		case WII_ERROR_TOO_SLOW: // decoding can't keep up
 			if(online)
 				snprintf(msg, sizeof(msg), gettext("Playback stopped: this channel (%dx%d) is too heavy for the Wii to play smoothly. Choose a channel at 480p or lower."),
 					wii_error_w, wii_error_h);
@@ -91,7 +90,7 @@ bool ShowVideoError()
 				snprintf(msg, sizeof(msg), gettext("Playback stopped: this video (%dx%d) is too heavy for the Wii to play smoothly. Convert it to 640x480 (H.264 Baseline or XviD)."),
 					wii_error_w, wii_error_h);
 			break;
-		case 3: // open failed
+		case WII_ERROR_OPEN:
 			if(wii_error_errno == ENOENT)
 				snprintf(msg, sizeof(msg), "%s", gettext("File not found. It may have been moved, renamed or deleted."));
 			else if(wii_error_errno == ENODEV)
@@ -99,19 +98,19 @@ bool ShowVideoError()
 			else
 				snprintf(msg, sizeof(msg), "%s", gettext("Could not open the file: the connection to the server failed or timed out. Try again."));
 			break;
-		case 4:
+		case WII_ERROR_FORMAT:
 			if(online)
 				snprintf(msg, sizeof(msg), "%s", gettext("This channel's format was not recognized: it may be encrypted or in a format WiiMC does not support. Choose another channel."));
 			else
 				snprintf(msg, sizeof(msg), "%s", gettext("File format not recognized. The file may be incomplete, damaged, or in a format WiiMC does not support."));
 			break;
-		case 5:
+		case WII_ERROR_READ:
 			snprintf(msg, sizeof(msg), "%s", gettext("The connection dropped while opening the file. The server may be busy or limiting you after many requests: wait a minute and try again."));
 			break;
-		case 6:
+		case WII_ERROR_NOCODEC:
 			snprintf(msg, sizeof(msg), "%s", gettext("Neither the video nor the audio of this file is in a supported format."));
 			break;
-		case 7: // network
+		case WII_ERROR_NET:
 			if(wii_http_status == 404 || wii_http_status == 410)
 				snprintf(msg, sizeof(msg), gettext("This link no longer works (HTTP %d): the file was removed or moved on the server."), wii_http_status);
 			else if(wii_http_status == 429)
@@ -126,22 +125,38 @@ bool ShowVideoError()
 				snprintf(msg, sizeof(msg), gettext("The server has a problem (HTTP %d). Try again later."), wii_http_status);
 			else if(wii_http_status > 0)
 				snprintf(msg, sizeof(msg), gettext("The server rejected the request (HTTP %d)."), wii_http_status);
-			else if(wii_net_error == 1)
+			else if(wii_net_error == WII_NET_LOST) // docs/NETWORK.md, "Lost while playing"
+				snprintf(msg, sizeof(msg), "%s", gettext("The connection was lost for 10 minutes: playback stopped. Check the cable or the WiFi and the internet connection, then try again."));
+			else if(wii_net_error == WII_NET_NOT_FOUND)
 				snprintf(msg, sizeof(msg), "%s", gettext("Server address not found. Check the link and your internet connection."));
-			else if(wii_net_error == 3) // https (fix224)
+			else if(wii_net_error == WII_NET_HTTPS) // fix224
 				snprintf(msg, sizeof(msg), "%s", gettext("The secure connection (https) to the server failed. Try again later, or choose another channel."));
-			else if(wii_net_error == 4)
+			else if(wii_net_error == WII_NET_CERTIFICATE)
 				snprintf(msg, sizeof(msg), "%s", gettext("The server's certificate is not valid (expired, or the Wii's date is wrong). To open it anyway, turn off Check Certificates in Settings - Online Media and Radio (advanced)."));
 			else
 				snprintf(msg, sizeof(msg), "%s", gettext("The server did not answer. It may be offline or overloaded. Try again later."));
 			break;
-		case 8: // a live channel stopped sending (stream_hls.c, fix217)
+		case WII_ERROR_NOMEM: // fix296
+			if(wii_error_w > 0 && online)
+				snprintf(msg, sizeof(msg), gettext("Playback stopped: the Wii does not have enough memory for this channel (%dx%d). Choose a channel at 480p or lower."),
+					wii_error_w, wii_error_h);
+			else if(wii_error_w > 0)
+				snprintf(msg, sizeof(msg), gettext("Playback stopped: the Wii does not have enough memory for this video (%dx%d). Convert it to 640x480 (H.264 Baseline or XviD)."),
+					wii_error_w, wii_error_h);
+			else
+				snprintf(msg, sizeof(msg), "%s", gettext("Playback stopped: the Wii does not have enough memory for this file."));
+			break;
+		case WII_ERROR_STUCK: // docs/PLAYBACK.md
+			snprintf(msg, sizeof(msg), "%s", gettext("The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."));
+			break;
+		case WII_ERROR_LOST: // fix217
 			snprintf(msg, sizeof(msg), "%s", gettext("The channel stopped: the server no longer sends it, or the connection is too slow. Try again, or choose another channel."));
 			break;
 		default:
 			return false;
 	}
 
+	printf("error %d (%s) told: %s\n", wii_error, WiiErrorName(wii_error), msg);
 	wii_error = 0;
 	SaveDebugLog(msg, loadedFile[0] ? loadedFile : lastLoadFile); // with the debug setting: what MPlayer said, for diagnosis
 	WindowPrompt(gettext(title), msg, "OK", NULL);

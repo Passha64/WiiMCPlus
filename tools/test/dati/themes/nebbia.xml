@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Chiaro neutro: grigio chiaro, grafite e blu -->
+<theme name="Nebbia" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#eceef1" bar="#ffffff" barLine="#5a6b85"
+    row="#ffffff" rowAlt="#f6f7f9" selection="#d6dbe4" selectionRing="#2f4a78"
+    text="#16181c" text2="#3a3e46" accent="#2f4a78" panel="#dadde2"
+    track="#c5c9d0" fill="#2f4a78" logo1="#d8283a" logo2="#c98a00"
+    bottomBar="#47597a" />
+</theme>

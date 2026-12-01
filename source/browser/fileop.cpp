@@ -12,13 +12,17 @@
 #include <string.h>
 #include <ogcsys.h>
 #include <dirent.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <ogc/machine/processor.h>
+#include <ogc/lwp_watchdog.h> // gettime, diff_msec
 
 #include "wiimc.h"
+#include "browse_area.h" // what each area shows
 #include "fileop.h"
 #include "networkop.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "filebrowser.h"
 #include "musicplaylist.h"
 #include "settings.h"
@@ -26,8 +30,12 @@
 #include "utils/natsort.h"
 #include "utils/gettext.h"
 #include "player.h"
+#include "player_state.h" // PlayerStripFor
 #include "devices/dlna.h" // DLNAGetTrack
+#include "pointer.h" // fileBrowserRows
 #include "songtitles.h"     // SongTagsLookup, SongTagsNeeded
+#include "utils/safesave.h" // SafeWriteFile, SafeLoadFile
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
 
 #define PARSESTACK (32*1024)
 
@@ -69,7 +77,7 @@ void ResumeParseThread()
 	parseHalt = 0;
 
 	if(parsethread == LWP_THREAD_NULL)
-		LWP_CreateThread (&parsethread, parsecallback, NULL, parsestack, PARSESTACK, 40);
+		ThreadStart(&parsethread, "parsecallback", parsecallback, NULL, parsestack, PARSESTACK, 40);
 	else
 		LWP_ResumeThread(parsethread);
 }
@@ -86,8 +94,20 @@ void SuspendParseThread()
 	if(parsethread == LWP_THREAD_NULL)
 		return;
 
+	// at most 5 s (docs/WAITS.md): the thread stops at its next check, but
+	// reading a folder of a slow or vanished server can keep it in one read
+	// for long, and the menu waited with it (frozen). The devices lock their
+	// own use (SMB, FTP), so going on is safe; the thread stops afterwards
+	u64 start = gettime();
 	while(!LWP_ThreadIsSuspended(parsethread))
+	{
+		if(diff_msec(start, gettime()) >= 5000)
+		{
+			printf("browser: the folder reading is still busy after 5 s (slow server?): going on without waiting\n");
+			break;
+		}
 		usleep(THREAD_SLEEP);
+	}
 }
 
 /****************************************************************************
@@ -106,8 +126,7 @@ void StopParseThread()
 		LWP_ResumeThread(parsethread);
 
 	// wait for thread to finish
-	LWP_JoinThread(parsethread, NULL);
-	parsethread = LWP_THREAD_NULL;
+	ThreadJoin(&parsethread);
 }
 
 /****************************************************************************
@@ -160,6 +179,14 @@ int FileSortCallback(const void *f1, const void *f2)
 	// If one is a file and one is a directory the directory is first.
 	if(((BROWSERENTRY *)f1)->type == TYPE_FOLDER && !(((BROWSERENTRY *)f2)->type == TYPE_FOLDER)) return -1;
 	if(!(((BROWSERENTRY *)f1)->type == TYPE_FOLDER) && ((BROWSERENTRY *)f2)->type == TYPE_FOLDER) return 1;
+
+	// the favourites of My Lists (ICON_STAR, ICON_STAR_TV, mylists.cpp) on top
+	// of the lists, radios then channels, in any order and direction (bozze
+	// r3, t1)
+	int s1 = ((BROWSERENTRY *)f1)->icon == ICON_STAR ? 1 : ((BROWSERENTRY *)f1)->icon == ICON_STAR_TV ? 2 : 3;
+	int s2 = ((BROWSERENTRY *)f2)->icon == ICON_STAR ? 1 : ((BROWSERENTRY *)f2)->icon == ICON_STAR_TV ? 2 : 3;
+	if(s1 != s2)
+		return s1 - s2;
 
 	// the direction (fix203) turns the order of the folders among themselves
 	// and of the files among themselves; ".." and folders before files stay
@@ -252,11 +279,33 @@ void ResortBrowserKeepCursor(int rows)
 	BrowserUnlock();
 }
 
+// the rows the list really shows (path line, strips, Row Size)
+static int ShownRows()
+{
+	if(fileBrowserRows > 0)
+		return fileBrowserRows; // the rows really shown (path line, Row Size: fix322)
+	switch(PlayerStripFor(menuCurrent)) // the strip under the list (player_state.cpp)
+	{
+		case STRIP_VIDEO: return 10;
+		case STRIP_MUSIC: return 8;
+		default:          return 11;
+	}
+}
+
 void FindDirectory()
 {
 	int indexFound = -1;
 
 	BrowserLock(); // the entry found is kept in browser.selIndex
+	// back in a folder seen before: the same rows on the screen, the folder
+	// we came from chosen (it is the entry remembered when we went in)
+	if(BrowserRestoreView(ShownRows(), browser.lastdir))
+	{
+		findLoadedFile = 2;
+		BrowserUnlock();
+		browser.lastdir[0] = 0;
+		return;
+	}
 	BROWSERENTRY *i;
 	i=browser.first;
 	while(i!=NULL)
@@ -272,12 +321,7 @@ void FindDirectory()
 	// move to this file
 	if(indexFound > 0)
 	{
-		int pagesize = 11;
-
-		if(VideoImgVisible() && menuCurrent != MENU_BROWSE_MUSIC)
-			pagesize = 10;
-		else if(menuCurrent == MENU_BROWSE_MUSIC || (menuCurrent == MENU_BROWSE_ONLINEMEDIA && Player_IsAudioOnly()))
-			pagesize = 8;
+		int pagesize = ShownRows();
 
 		if(indexFound >= pagesize)
 		{
@@ -334,6 +378,16 @@ void FindFile()
 		entry->icon = ICON_PLAY;
 		foundArt = true;
 
+		// back from the video: the folder as the user left it (the video is
+		// the entry remembered when it was started)
+		if(BrowserRestoreView(ShownRows(), entry->file))
+		{
+			findLoadedFile = 2;
+			BrowserUnlock();
+			selectLoadedFile = false;
+			return;
+		}
+
 		if(!selectLoadedFile) // only move to the file when first returning from the video
 		{
 			BrowserUnlock();
@@ -342,12 +396,7 @@ void FindFile()
 		//else if(selectLoadedFile && findLoadedFile != 3 && menuCurrent == MENU_BROWSE_ONLINEMEDIA)
 			//return;
 
-		int pagesize = 11;
-
-		if(VideoImgVisible() && menuCurrent != MENU_BROWSE_MUSIC)
-			pagesize = 10;
-		else if(menuCurrent == MENU_BROWSE_MUSIC || (menuCurrent == MENU_BROWSE_ONLINEMEDIA && Player_IsAudioOnly()))
-			pagesize = 8;
+		int pagesize = ShownRows();
 
 		if(indexFound >= pagesize)
 		{
@@ -418,6 +467,9 @@ static bool ParseDirEntries()
 
 	int i = 0;
 	bool folderEnd = false;
+	// what this area shows: the navigation's rule (browse_area.cpp), looked
+	// up once per batch of entries
+	const AreaShows *shows = AreaWhatItShows(menuCurrent);
 	while(i < 20 && !parseHalt)
 	{
 		entry = readdir(dirHandle);
@@ -446,7 +498,7 @@ static bool ParseDirEntries()
 		{
 			GetExt(entry->d_name, ext);
 
-			if(menuCurrent == MENU_BROWSE_VIDEOS && IsSubtitleExt(ext))
+			if(shows->subtitles && IsSubtitleExt(ext))
 			{
 				BROWSERENTRY *s_entry = AddEntrySubs();
 				if(s_entry)
@@ -454,7 +506,7 @@ static bool ParseDirEntries()
 				if(!s_entry || !s_entry->file) // no mem (s_entry was dereferenced while NULL)
 				{
 					DeleteEntrySubs(s_entry);						
-					InfoPrompt("Warning", "This directory contains more entries than the maximum allowed. Not all entries will be visible.");
+					MessageShow(MSG_FOLDER_TOO_MANY);
 					entry = NULL;
 					break;						
 				}	
@@ -489,7 +541,7 @@ static bool ParseDirEntries()
 			// Music with "Song Names: Song Title" or sorted by track: tags
 			// read before are used at once, also for the sorting of this
 			// batch (the title thread reads the others)
-			if(!S_ISDIR(filestat.st_mode) && menuCurrent == MENU_BROWSE_MUSIC &&
+			if(!S_ISDIR(filestat.st_mode) && shows->songTags &&
 			   SongTagsNeeded() && IsAudioExt(ext) && f_entry->track == 0)
 			{
 				char titlepath[MAXPATHLEN], title[256];
@@ -503,7 +555,7 @@ static bool ParseDirEntries()
 			}
 
 			/* Video mode thumbnails */
-			if(f_entry && WiiSettings.artwork && (menuCurrent == MENU_BROWSE_VIDEOS || menuCurrent == MENU_BROWSE_MUSIC)) {
+			if(f_entry && WiiSettings.artwork && shows->artwork) {
 				GetFullPath(f_entry, entry->d_name);
 			//	sprintf(art_disp, entry->d_name); // Copy display name
 			//	GetDisplay(f_entry, art_disp, 256);
@@ -547,15 +599,16 @@ static bool ParseDirEntries()
 
 				f_entry->icon = ICON_NONE;
 
-				if(menuCurrent == MENU_BROWSE_VIDEOS)
+				if(shows->watchedMark)
 				{
+					f_entry->icon = f_entry->type == TYPE_FILE ? ICON_VIDEO : ICON_NONE; // new look
 					// check if this file was watched
 					GetFullPath(f_entry, entry->d_name);
 					char *partitionlabel = GetPartitionLabel(entry->d_name);
 					if(Player_FindRestorePoint(entry->d_name, partitionlabel))
 						f_entry->icon = ICON_CHECK;
 				}
-				else if(menuCurrent == MENU_BROWSE_MUSIC)
+				else if(shows->playlistMark)
 				{
 					// check if this file is in the playlist
 					if(MusicPlaylistFind(f_entry))
@@ -569,7 +622,7 @@ static bool ParseDirEntries()
 		else
 		{
 nomemParseDirEntries:		
-			InfoPrompt("Warning", "This directory contains more entries than the maximum allowed. Not all entries will be visible.");
+			MessageShow(MSG_FOLDER_TOO_MANY);
 			entry = NULL;
 			break;
 		}
@@ -634,32 +687,60 @@ void CancelParse()
 int
 ParseDirectory(bool waitParse)
 {
-	wchar_t msg[512];
 	int retry = 1;
+	int device = -1, devnum = -1;
+	bool netRestarted = false; // fix301: the network is started again once
 
 	CancelParse(); // a paused folder must not be read on into the new list
 	ResetFiles(); // reset browser
 
+	// a network folder can take long (a slow or vanished server): B stops it
+	// and goes back to the list of sources, without the error (fix299)
+	FindDevice(browser.dir, &device, &devnum);
+	bool netFolder = (device == DEVICE_SMB || device == DEVICE_FTP || device == DEVICE_DLNA);
+
 	// open the directory
 	while(dirHandle == NULL && retry == 1)
 	{
+		if(netFolder)
+			ShowNetWait();
 		dirHandle = opendir(browser.dir);
+		int openErr = errno;
+		if(netFolder && EndNetWait())
+		{
+			if(dirHandle) // the server answered just after B: a part of the list only
+			{
+				closedir(dirHandle);
+				dirHandle = NULL;
+			}
+			printf("browser: reading of %s stopped with B\n", browser.dir);
+			return -1;
+		}
+
+		// the Wii itself lost the network (cable out): the network manager
+		// starts it again and opens the source again; one more try before
+		// saying anything (fix301)
+		if(dirHandle == NULL && netFolder && !netRestarted && NetworkLost())
+		{
+			netRestarted = true;
+			if(NetRecoverSource(device, devnum, false))
+				continue;
+		}
 
 		if(dirHandle == NULL)
 		{
-			swprintf(msg, 512, L"%s %s", gettext("Error opening"), browser.dir);
-			retry = ErrorPromptRetry(msg);
+			if(device == DEVICE_DLNA && openErr == ETIMEDOUT) // dlna.c: no answer (fix299)
+				retry = MessageAskRetry(MSG_SERVER_NO_ANSWER);
+			else
+				retry = MessageAskRetry(MSG_FOLDER_OPEN, browser.dir);
 
 			if(retry)
 			{
-				int device = -1;
-				int devnum = -1;
 				FindDevice(browser.dir, &device, &devnum);
-
 				if(device == DEVICE_SD || device == DEVICE_USB)
 					Remount(device, NOTSILENT);
-				else if(device == DEVICE_SMB)
-					ReconnectShare(devnum, NOTSILENT);
+				else if(netFolder) // the network manager decides what to open again
+					NetRecoverSource(device, devnum, true);
 			}
 		}
 	}
@@ -678,7 +759,18 @@ ParseDirectory(bool waitParse)
 				break;
 
 			devEnd[1] = 0; // strip remaining file listing
+			if(netFolder)
+				ShowNetWait(); // a dead server: every level waits again (fix299)
 			dirHandle = opendir(browser.dir);
+			if(netFolder && EndNetWait())
+			{
+				if(dirHandle)
+				{
+					closedir(dirHandle);
+					dirHandle = NULL;
+				}
+				return -1;
+			}
 			if (dirHandle)
 				break;
 		}
@@ -722,6 +814,7 @@ ParseDirectory(bool waitParse)
 		CancelAction();
 	}
 
+	printf("browser: %s open, %d entries so far\n", browser.dir, browser.numEntries); // the tests wait for it
 	return browser.numEntries;
 }
 
@@ -769,7 +862,7 @@ size_t LoadFile (char * buffer, size_t buffersize, char *filepath, bool silent)
 			if(silent)
 				break;
 
-			retry = ErrorPromptRetry("Error opening file!");
+			retry = MessageAskRetry(MSG_FILE_OPEN);
 			continue;
 		}
 
@@ -820,9 +913,50 @@ size_t LoadFile (char * buffer, size_t buffersize, char *filepath, bool silent)
 }
 
 /****************************************************************************
+ * IsLocalPath: the path is on the SD card or a USB device (sd1:, usb1:...),
+ * where SaveFile writes safely (docs/SAFE-SAVING.md)
+ ***************************************************************************/
+static bool IsLocalPath(const char *path)
+{
+	return strncmp(path, "sd", 2) == 0 || strncmp(path, "usb", 3) == 0;
+}
+
+/****************************************************************************
+ * LoadSavedFile
+ *
+ * A file WiiMC+ saves itself (settings.xml, restore_points): the best copy
+ * there is, the file or, after a power cut, its .tmp or .bak
+ * (docs/SAFE-SAVING.md). No messages. A 0 follows the data in buffer.
+ ***************************************************************************/
+size_t LoadSavedFile(char *buffer, size_t buffersize, char *filepath, SafeFrom *from)
+{
+	size_t size = 0;
+	if(from)
+		*from = SAFE_FROM_NONE;
+
+	SuspendDeviceThread();
+	SuspendParseThread();
+	bool resumeParse = (dirHandle != NULL);
+
+	bool reached = ChangeInterface(filepath, SILENT);
+	DeviceUSBUse(filepath, true); // the network does not start meanwhile
+	if(reached)
+		size = SafeLoadFile(buffer, buffersize, filepath, from);
+	DeviceUSBUse(filepath, false);
+	if(!size && IsLocalPath(filepath))
+		NoteLocalFile(reached ? "not loaded:" : "not loaded (device not reachable):", filepath);
+
+	ResumeDeviceThread();
+	if(resumeParse && dirHandle)
+		ResumeParseThread();
+	return size;
+}
+
+/****************************************************************************
  * SaveFile
  * 
- * Writes the provided buffer to the specified filepath
+ * Writes the provided buffer to the specified filepath. On the SD card and
+ * USB devices safely: see SafeWriteFile (docs/SAFE-SAVING.md)
  ***************************************************************************/
 size_t SaveFile (char * buffer, char *filepath, size_t datasize, bool silent)
 {
@@ -832,7 +966,29 @@ size_t SaveFile (char * buffer, char *filepath, size_t datasize, bool silent)
 	FILE * file;
 
 	if(datasize == 0)
+	{
+		// nothing to write: only an empty restore_points (the last restore
+		// point was removed). On SD/USB the file is emptied, safely, so the
+		// old points do not come back at the next start; elsewhere nothing
+		// is done. Still 0: no data written
+		if(IsLocalPath(filepath))
+		{
+			SuspendDeviceThread();
+			SuspendParseThread();
+			bool resumeEmpty = (dirHandle != NULL);
+			if(ChangeInterface(filepath, SILENT))
+			{
+				DeviceUSBUse(filepath, true);
+				SafeWriteFile(filepath, "", 0);
+				DeviceUSBUse(filepath, false);
+			}
+			if(!ExitRequested)
+				ResumeDeviceThread();
+			if(resumeEmpty && dirHandle && !ExitRequested)
+				ResumeParseThread();
+		}
 		return 0;
+	}
 
 	ShowAction("Saving...");
 
@@ -847,27 +1003,43 @@ size_t SaveFile (char * buffer, char *filepath, size_t datasize, bool silent)
 	while(!written && retry)
 	{
 		if(!ChangeInterface(filepath, silent))
+		{
+			if(IsLocalPath(filepath))
+				NoteLocalFile("not saved (device not reachable):", filepath);
 			break;
-
-		file = fopen (filepath, "wb");
-
-		if(!file)
-		{
-			if(silent)
-				break;
-
-			retry = ErrorPromptRetry("Error creating file!");
-			continue;
 		}
-		while(written < datasize)
+
+		if(IsLocalPath(filepath))
 		{
-			if(datasize - written > 4096) nextwrite=4096;
-			else nextwrite = datasize-written;
-			writesize = fwrite (buffer+written, 1, nextwrite, file);
-			if(writesize != nextwrite) break; // write failure
-			written += writesize;
+			// SD and USB: through file.tmp, the old file kept until the new
+			// one is complete (a power cut cannot leave half a file)
+			DeviceUSBUse(filepath, true); // the network does not start meanwhile
+			if(SafeWriteFile(filepath, buffer, datasize))
+				written = datasize;
+			DeviceUSBUse(filepath, false);
 		}
-		fclose (file);
+		else
+		{
+			file = fopen (filepath, "wb");
+
+			if(!file)
+			{
+				if(silent)
+					break;
+
+				retry = MessageAskRetry(MSG_FILE_CREATE);
+				continue;
+			}
+			while(written < datasize)
+			{
+				if(datasize - written > 4096) nextwrite=4096;
+				else nextwrite = datasize-written;
+				writesize = fwrite (buffer+written, 1, nextwrite, file);
+				if(writesize != nextwrite) break; // write failure
+				written += writesize;
+			}
+			fclose (file);
+		}
 
 		if(written != datasize) written = 0;
 
@@ -875,7 +1047,10 @@ size_t SaveFile (char * buffer, char *filepath, size_t datasize, bool silent)
 			break;
 
 		if(!written)
-			retry = ErrorPromptRetry("Error saving file!");
+		{
+			NoteLocalFile("not saved:", filepath);
+			retry = MessageAskRetry(MSG_FILE_SAVE);
+		}
 	}
 
 	// go back to checking if devices were inserted/removed

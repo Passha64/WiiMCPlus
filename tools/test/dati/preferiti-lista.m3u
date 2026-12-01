@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-logo="http://@HOST@:8080/copertina.jpg",Radio Uno
+http://@HOST@:8090/live
+#EXTINF:-1,Radio Due
+http://@HOST@:8090/due
+#EXTINF:-1,Radio Tre
+http://@HOST@:8090/tre

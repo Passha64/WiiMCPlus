@@ -20,21 +20,40 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <math.h>
 
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "menu_internal.h"
 #include "menu_settings.h"
+#include "filelist.h" // the icons of the sections
 #include "wiimc.h"
 #include "settings.h"
+#include "settings_table.h"
+#include "menu_screenarea.h"
+#include "menu_scrolling.h"
 #include "player.h"       // Player_SetVolume, Player_SetTiled*, Player_Apply*, Player_UseMonoFont
 #include "fileop.h"        // CleanupPath
 #include "filebrowser.h"   // IsOnlineMediaPath
+#include "musicplaylist.h" // MusicShuffleSwitch, MusicRepeatSwitch
+#include "menu_nonstop.h"   // Non-stop music
 #include "mylists.h"       // MyListsFolder
+#include "settings_levels.h" // the choices made of more settings
+#include "menu_choicepanel.h"
+#include "look/look.h"       // LOOK_SAFE_RIGHT
+#include "video.h"           // Video576pOn
+#include "menu_calibrate.h"   // Calibrate the TV
+#include "look/look_sdthemes.h" // the themes of the SD
 #include "utils/gettext.h"
 #include "utils/tls.h"         // tls_check_certs
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 #define V(...) snprintf(out, len, __VA_ARGS__)
+// a section title in a table (user 28/11: the lists in sections, as Network):
+// no change function; the title goes over the next setting shown
+#define SECTION(t) { t, false, NULL, NULL, NULL, NULL }
 
 // next value of a list of choices (the first one after the last)
 static int NextOf(const int *list, int n, int current)
@@ -98,6 +117,12 @@ static void StartAreaChange()
 	if(WiiSettings.startArea == MENU_DVD && WiiSettings.dvdDisabled)
 		WiiSettings.startArea++;
 }
+// the network with WiiMC+ or only when a network source is opened: its start
+// keeps the USB drive unreadable (about 40 s with no network), offline users
+// would wait at every start (the user, 18/11)
+static void NetworkStartChange() { SettingNext("networkStart"); }
+static void NetworkStartValue(char *out, int len) { V("%s", WiiSettings.networkStart ? "When Needed" : "At Start"); }
+
 static void StartAreaValue(char *out, int len)
 {
 	switch(WiiSettings.startArea)
@@ -111,11 +136,57 @@ static void StartAreaValue(char *out, int len)
 }
 
 // fix245: Default, Blue, Green, Red, Orange, Grey, Random (menu_themes.cpp)
-static void ThemeChange() { WiiSettings.theme = (WiiSettings.theme + 1) % (THEME_RANDOM + 1); }
-static void ThemeValue(char *out, int len) { V("%s", ThemeName(WiiSettings.theme)); }
+// new look: then the themes of the SD (temi/<folder>/tema.xml), A-Z, and
+// back to Default (look_sdthemes.cpp)
+// the list of the themes (menu_themes.cpp, user 26/11): it was one press
+// for the next theme, seen only leaving the page
+static void ThemeChange()
+{
+	ThemeChoose();
+}
+static void ThemeValue(char *out, int len)
+{
+	if(WiiSettings.themeSd[0])
+		V("%s", ThemeSdTitle()); // its name in theme.xml (or the folder's)
+	else
+		V("%s", ThemeName(WiiSettings.theme));
+}
 
 static void RumbleChange() { WiiSettings.rumble ^= 1; }
 static void RumbleValue(char *out, int len) { V("%s", WiiSettings.rumble ? "On" : "Off"); }
+
+// the pointer (pointer.cpp, gui_filebrowser.cpp, gui_optionbrowser.cpp)
+static void StableClickChange() { WiiSettings.pointerStableClick ^= 1; }
+static void StableClickValue(char *out, int len) { V("%s", WiiSettings.pointerStableClick ? "On" : "Off"); }
+static void StickyRowsChange() { WiiSettings.pointerStickyRows ^= 1; }
+static void StickyRowsValue(char *out, int len) { V("%s", WiiSettings.pointerStickyRows ? "On" : "Off"); }
+// fix322: four heights to choose from, the text grows with the row
+static void RowSizeChange() { WiiSettings.listRowSize = (WiiSettings.listRowSize + 1) % 4; }
+static void RowSizeValue(char *out, int len)
+{
+	static const char *names[] = { "Small", "Normal", "Large", "Extra Large" };
+	V("%s", names[WiiSettings.listRowSize & 3]);
+}
+// the rows of the lists (user 01/12, after a WiiMC-SS user on GBAtemp: "MC+
+// shows less of each file name"): Normal (48, text 20: the new look, made
+// for CRT TVs and the pointer) or Compact (32, text 18: as WiiMC-SS)
+// Rows: Compact (0), Medium (2, between the two: user 01/12), Normal (1)
+static void RowHeightChange()
+{
+	int s = WiiSettings.listRowSize;
+	WiiSettings.listRowSize = s == 0 ? 2 : s == 2 ? 1 : 0;
+}
+static void RowHeightValue(char *out, int len)
+{
+	int s = WiiSettings.listRowSize;
+	V("%s", s == 0 ? "Compact" : s == 2 ? "Medium" : "Normal");
+}
+static void SteadyChange() { WiiSettings.pointerSteady = (WiiSettings.pointerSteady + 1) % (POINTER_STEADY_STRONG + 1); }
+static void SteadyValue(char *out, int len)
+{
+	static const char *names[] = { "Off", "Light", "Strong" };
+	V("%s", names[WiiSettings.pointerSteady]);
+}
 
 static void RemotePowerChange() // fix188, user's choice
 {
@@ -139,7 +210,7 @@ static void SleepTimerValue(char *out, int len)
 	if(WiiSettings.sleepTimer > 0)
 		V("%d %s", WiiSettings.sleepTimer, gettext("min"));
 	else
-		V("Off");
+		V("Switched Off"); // a choice of more values: a word, not the No pill (the drafts)
 }
 
 static void DiagnosticsChange()
@@ -202,36 +273,141 @@ static void ExtensionsValue(char *out, int len) { V("%s", WiiSettings.hideExtens
 static void BrowserFoldersChange() { WiiSettings.lockFolders ^= 1; }
 static void BrowserFoldersValue(char *out, int len) { V("%s", WiiSettings.lockFolders ? "Static" : "Use Last Browsed"); }
 
+// fix320: a section of its own, the pointer settings are many and grow
+// ---------------------------------------------------------------------------
+// Choices made of more settings (settings_levels.h), in a panel (the drafts
+// P3b, 9-Scelta): a row per level with what it does, the one in use ticked
+// ---------------------------------------------------------------------------
+
+static bool LevelPicked(ChoicePanel *, int, void *) { return false; } // the panel closes
+
+// the panel near the right edge, under the path line (as Non-stop radio);
+// the level chosen, or cur with B
+static int LevelPanel(const char *title, const char *const *rows, int n, int cur, const char *hint = NULL)
+{
+	ChoicePanel p(title);
+	p.SetTitleIcon(look_area_settings_png);
+	if(hint)
+		p.SetHint(hint);
+	p.SetWidth(LOOK_SAFE_RIGHT - LOOK_SAFE_LEFT); // the widest a window may be (LOOK_SAFE_*)
+	for(int i = 0; i < n; i++)
+		p.Add(rows[i], NULL, i == cur ? CHOICE_BOX_ON : CHOICE_BOX_OFF);
+	p.SetCursor(cur);
+	int got = p.Run(LOOK_SAFE_RIGHT, 100, LevelPicked, NULL);
+	// the A that chose is still down: let go first (else the row of the
+	// settings under the panel took it as a click: as Non-stop radio)
+	for(int i = 0; i < 5000 && !guiShutdown; i++)
+	{
+		WPADData *wp = userInput[0].wpad;
+		bool down = (wp && (wp->btns_h & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A))) ||
+			(userInput[0].pad.btns_h & PAD_BUTTON_A);
+		if(!down)
+			break;
+		usleep(200);
+	}
+	return got >= 0 && got < n ? got : cur;
+}
+
+static const char *const stabilityNames[] = { "Free", "Normal", "Stable", "Very Stable" };
+static void StabilityChange()
+{
+	static const char *const rows[] = { "Free: no help", "Normal: less shaking, the click does not slip",
+		"Stable: also keeps the pointer on the row", "Very Stable: shaking filtered out more" };
+	int l = LevelPanel(gettext("Pointer Stability"), rows, STABILITY_LEVELS, PointerStabilityGet());
+	PointerStabilitySet(l);
+	printf("settings: pointer stability %s\n", stabilityNames[l]);
+}
+static void StabilityValue(char *out, int len) { V("%s", stabilityNames[PointerStabilityGet()]); }
+
+static const char *const smoothNames[] = { "Best Quality", "Normal", "Smoothest" };
+static void VideoSmoothChange()
+{
+	static const char *const rows[] = { "Best Quality: every frame",
+		"Normal: frames skipped only when needed", "Smoothest: less detail, smoother" };
+	int l = LevelPanel(gettext("Heavy Video Smoothness"), rows, SMOOTH_LEVELS, VideoSmoothGet());
+	VideoSmoothSet(l);
+	printf("settings: video smoothness %s\n", smoothNames[l]);
+}
+static void VideoSmoothValue(char *out, int len) { V("%s", smoothNames[VideoSmoothGet()]); }
+
+static const char *const channelNames[] = { "Quality", "Smoothness" };
+static void ChannelSmoothChange()
+{
+	static const char *const rows[] = { "Quality: frames skipped only when needed",
+		"Smoothness: less detail, smoother" };
+	int l = LevelPanel(gettext("Channel Smoothness"), rows, CHANNEL_LEVELS, ChannelSmoothGet());
+	ChannelSmoothSet(l);
+	printf("settings: channel smoothness %s\n", channelNames[l]);
+}
+static void ChannelSmoothValue(char *out, int len) { V("%s", channelNames[ChannelSmoothGet()]); }
+
+// the buffers in words, the seconds in brackets (user 27/11): the place of
+// the value in its list gives the word
+static void BufferWords(char *out, int len, int secs, const int *list, int n)
+{
+	static const char *const five[] = { "Short", "Normal", "Long", "Very Long", "Longest" };
+	static const char *const four[] = { "Short", "Normal", "Long", "Longest" };
+	int i = 0;
+	while(i < n - 1 && list[i] != secs)
+		i++;
+	snprintf(out, len, "%s (%d s)", gettext(n == 4 ? four[i] : five[i]), secs);
+}
+
+static const SettingItem pointerItems[] = {
+	SECTION("Pointer"),
+	{ "Pointer Stability",   false, NULL, StabilityChange,      StabilityValue, "Less shaking and a click that does not slip" },
+	SECTION("Lists"),
+	{ "Click on the Scroll Bar", false, NULL, ScrollClickChange,    ScrollClickValue, "Where a click on the bar takes you." },
+	{ "Up/Down Held",        false, NULL, ScrollRepeatChange,   ScrollRepeatValue, "How the list scrolls." },
+	SECTION("Wii Remote"),
+	{ "Remote Rumble",       false, NULL, RumbleChange,         RumbleValue, "When the pointer goes over the buttons." },
+	{ "Power Button",        false, NULL, RemotePowerChange,    RemotePowerValue, "What the Power button of the remote does" },
+};
+
 static const SettingItem generalItems[] = {
-	{ "Language",            false, NULL, LanguageChange,       LanguageValue },
-	{ "Theme",               false, NULL, ThemeChange,          ThemeValue },
-	{ "Starting Area",       false, NULL, StartAreaChange,      StartAreaValue },
-	{ "Wii Remote Rumble",   false, NULL, RumbleChange,         RumbleValue },
-	{ "Remote Power Button", false, NULL, RemotePowerChange,    RemotePowerValue },
-	{ "Sleep Timer",         false, NULL, SleepTimerChange,     SleepTimerValue },
-	{ "Diagnostics",         false, NULL, DiagnosticsChange,    DiagnosticsValue }, // user's choice: normal (to send logs)
-	{ "Exit Action",         true,  NULL, ExitActionChange,     ExitActionValue },
-	{ "Inactivity Shutdown", true,  NULL, InactivityChange,     InactivityValue },
-	{ "File Extensions",     true,  NULL, ExtensionsChange,     ExtensionsValue },
-	{ "Browser Folders",     true,  NULL, BrowserFoldersChange, BrowserFoldersValue },
+	SECTION("Language and start"),
+	{ "Language",            false, NULL, LanguageChange,       LanguageValue, "The language of the menus and messages." },
+	{ "Starting Section",    false, NULL, StartAreaChange,      StartAreaValue, "Where WiiMC+ opens." },
+	SECTION("Turning off"),
+	{ "Turn-off Timer",      false, NULL, SleepTimerChange,     SleepTimerValue, "Turns the Wii off after a while." },
+	{ "Inactivity Shutdown", false, NULL, InactivityChange,     InactivityValue, "If you touch nothing." },
+	{ "Action on Exit",      false, NULL, ExitActionChange,     ExitActionValue, "What Home > Exit does." },
+	SECTION("Problems"),
+	{ "Diagnostics",         false, NULL, DiagnosticsChange,    DiagnosticsValue, "Saves what happens, to send if something goes wrong." }, // user's choice: normal (to send logs)
+};
+
+// Look (user 27/11: the theme and how the lists look, in a page of their own)
+static const SettingItem lookItems[] = {
+	SECTION("Theme"),
+	{ "Theme",               false, NULL, ThemeChange,          ThemeValue, "Colours and pictures." },
+	{ "Zoom of the Interface", false, NULL, ScreenAreaZoomChange, ScreenAreaZoomValue, "Texts and buttons bigger or smaller." },
+	SECTION("Lists"),
+	{ "Rows",                false, NULL, RowHeightChange,      RowHeightValue, "Compact: more files and more of each name, as in WiiMC (lists of files)." },
+	{ "Scroll Bar",          false, NULL, ScrollStyleChange,    ScrollStyleValue, "Always with its track: you see how far it goes." },
+	{ "File Extensions",     false, NULL, ExtensionsChange,     ExtensionsValue, "Film.mkv or just Film." },
 };
 
 // leaving General: the language and the theme chosen, the sleep timer from now
 static void GeneralLeave()
 {
 	ChangeLanguage();
-	ApplyThemeIfChanged();
 	SetSleepTimer();
+}
+
+// leaving Look: the theme chosen
+static void LookLeave()
+{
+	ApplyThemeIfChanged();
 }
 
 // ---------------------------------------------------------------------------
 // Screen
 // ---------------------------------------------------------------------------
 
-static void ZoomValue(char *out, int len) { V("%.2f%%, %.2f%%", WiiSettings.videoZoomHor*100, WiiSettings.videoZoomVert*100); }
-static void PositionValue(char *out, int len) { V("%d, %d", WiiSettings.videoXshift, WiiSettings.videoYshift); }
 
 static bool Is43TV() { return CONF_GetAspectRatio() != CONF_ASPECT_16_9; } // with a 16:9 TV it does nothing
+static void FillNarrowChange() { WiiSettings.fillNarrow43 ^= 1; }
+static void FillNarrowValue(char *out, int len) { V("%s", WiiSettings.fillNarrow43 ? "Fill" : "Whole"); }
 static void VideoFullChange()
 {
 	WiiSettings.videoFull ^= 1;
@@ -249,111 +425,110 @@ static void ScreensaverDelayValue(char *out, int len) { V("%d %s", (int)(WiiSett
 static void BurnInChange() { WiiSettings.screenDim ^= 1; }
 static void BurnInValue(char *out, int len) { V("%s", WiiSettings.screenDim ? "On" : "Off"); }
 
-static void EnhancedResChange()
-{
-	WiiSettings.tiledRender++;
-	if (WiiSettings.tiledRender > 2)
-		WiiSettings.tiledRender = 0;
-	if (WiiSettings.tiledRender == 1)
-		Player_SetTiledRender();
-	else if (WiiSettings.tiledRender == 2)
-		Player_SetTiledAuto();
-	else if (!WiiSettings.tiledRender)
-		Player_SetTiledOff();
-}
-static void EnhancedResValue(char *out, int len)
-{
-	switch(WiiSettings.tiledRender)
-	{
-		case 0:  V("Off"); break;
-		case 1:  V("On"); break;
-		default: V("Auto"); break;
-	}
-}
+bool Force576pShown() { return VIDEO_HaveComponentCable() && !hide576p; }
+// "European Videos at 576p" (user 28/11, bozza 11-Scelta576): Off, During
+// Videos Only (force576p 2: the Videos area and DVDs, playback.cpp
+// Video576pApply), Always (1, as before). A TV that does not accept it shows
+// nothing: a test that goes back by itself after 10 s
+static const char *const v576Names[] = { "Switched Off", "During Videos Only", "Always" };
+static int V576Level() { return WiiSettings.force576p == 1 ? 2 : WiiSettings.force576p == 2 ? 1 : 0; }
+// the panel, the test and the message: menu_calibrate.cpp (Choose576p)
+static void Force576pChange() { Choose576p(); }
+static void Force576pValue(char *out, int len) { V("%s", v576Names[V576Level()]); }
 
-static bool Force576pShown() { return VIDEO_HaveComponentCable() && !hide576p; }
-static void Force576pChange()
+/****************************************************************************
+ * The manual settings of the picture and the sound (user 01/12, after a CRT
+ * user on GBAtemp): Calibrate the TV sets them, and they can be changed by
+ * hand, each in the section where it is looked for. A choice made by hand
+ * stays until the calibration is done again
+ ***************************************************************************/
+// Double Strike (240p): the picture of the old consoles; not with 576p on
+static bool DoubleStrikeShown() { return !hide240p && WiiSettings.force576p == 0; }
+// the picture changes through ScreenChange (menu_calibrate.cpp): with the
+// menu drawing at the same time the Wii froze (user 01/12)
+static void DoubleStrikeApply()
 {
-	if(WiiSettings.doubleStrike == 1) {
-		SetDoubleStrikeOff();
-		WiiSettings.doubleStrike = 0;
-		WiiSettings.videoDf = 0;
-	}
-	WiiSettings.force576p ^= 1;
-	if(WiiSettings.force576p == 1)
-		Set576p();
-	else
-		Set576pOff();
-	if(WiiSettings.viWidth == 1)
-		SetVIscale();
-	else
-		SetVIscaleback();
+	if(WiiSettings.doubleStrike) SetDoubleStrike(); else SetDoubleStrikeOff();
+	if(WiiSettings.viWidth) SetVIscale(); else SetVIscaleback();
+	if(!WiiSettings.night) { if(WiiSettings.videoDf) SetDf(); else SetDfOff(); }
 }
-static void Force576pValue(char *out, int len) { V("%s", WiiSettings.force576p ? "On" : "Off"); }
-
-static bool DoubleStrikeShown() { return !hide240p; }
 static void DoubleStrikeChange()
 {
-	if(WiiSettings.force576p == 1) {
-		Set576pOff();
-		WiiSettings.force576p = 0;
-	}
 	WiiSettings.doubleStrike ^= 1;
-	if(WiiSettings.doubleStrike == 1) {
-		SetDoubleStrike();
-		WiiSettings.videoDf = 0; // Not necessary but if enabled when 240p gets turned off it will do nothing so reset it
-	} else {
-		SetDoubleStrikeOff();
-		WiiSettings.videoDf = 0;
-	}
-	if(WiiSettings.viWidth == 1)
-		SetVIscale();
-	else
-		SetVIscaleback();
+	ScreenChange(DoubleStrikeApply);
 }
 static void DoubleStrikeValue(char *out, int len) { V("%s", WiiSettings.doubleStrike ? "On" : "Off"); }
 
+// Deflicker: Darker Screen keeps its own filter (the choice is kept, used
+// when Darker Screen is off)
+static void DeflickerApply() { if(WiiSettings.videoDf) SetDf(); else SetDfOff(); }
 static void DeflickerChange()
 {
 	WiiSettings.videoDf ^= 1;
-	if (WiiSettings.night == 1) { // turn off night filter
-		nofade_cb();
-		WiiSettings.night = 0;
-		WiiSettings.videoDf ^= 1;
-	}
-	if (WiiSettings.doubleStrike == 1) // No df in 240p mode
-		WiiSettings.videoDf = 0;
-	if (WiiSettings.videoDf == 1)
-		SetDf();
-	else
-		SetDfOff();
+	if(!WiiSettings.night) ScreenChange(DeflickerApply); // with Darker Screen: used when it is turned off
 }
 static void DeflickerValue(char *out, int len) { V("%s", WiiSettings.videoDf ? "On" : "Off"); }
 
-static void ViWidthChange()
+// the width of the picture: 640 as the Wii, or 720 (as wide as the signal)
+static void PictureWidthApply() { if(WiiSettings.viWidth) SetVIscale(); else SetVIscaleback(); }
+static void PictureWidthChange()
 {
 	WiiSettings.viWidth ^= 1;
-	if(WiiSettings.viWidth == 1)
-		SetVIscale();
-	else
-		SetVIscaleback();
+	ScreenChange(PictureWidthApply);
 }
-static void ViWidthValue(char *out, int len) { V("%s", WiiSettings.viWidth ? "On" : "Off"); }
+static void PictureWidthValue(char *out, int len) { V("%s", WiiSettings.viWidth ? "720" : "640"); }
 
-static bool InterlacingShown() { return CONF_GetProgressiveScan() && VIDEO_HaveComponentCable(); }
-static void InterlacingChange()
+// Visible Area: the window of menu_screenarea.cpp (fix346, the one the user
+// confirmed); the videos follow the area (fix347), so no zoom or position of
+// the videos here (user 01/12)
+static void ScreenEdgesChange() { ScreenAreaWindow(); }
+
+// the videos wider than 670 drawn with more pixels (tiles): Off, On, Automatic
+static void SharperHdChange()
 {
-	++WiiSettings.interlaceHandle;
-	if(WiiSettings.interlaceHandle > 2)
-		WiiSettings.interlaceHandle = 0;
+	WiiSettings.tiledRender = (WiiSettings.tiledRender + 1) % 3;
+	if(WiiSettings.tiledRender == 1) Player_SetTiledRender();
+	else if(WiiSettings.tiledRender == 2) Player_SetTiledAuto();
+	else Player_SetTiledOff();
 }
-static void InterlacingValue(char *out, int len)
+static void SharperHdValue(char *out, int len)
 {
-	switch(WiiSettings.interlaceHandle)
+	static const char *const n[] = { "Off", "On", "Automatic" };
+	V("%s", n[WiiSettings.tiledRender % 3]);
+}
+
+// the delay of the sound, in seconds (- : the sound earlier)
+static void SoundDelayChange()
+{
+	char delay[8];
+	snprintf(delay, sizeof(delay), "%.2f", WiiSettings.audioDelay);
+	if(OnScreenKeypad(delay, 7, true))
 	{
-		case 0:  V("Original"); break;
-		case 1:  V("TV"); break;
-		default: V("Blur"); break;
+		float d = delay[0] ? atof(delay) : 0;
+		if(d < -2) d = -2;
+		if(d > 2) d = 2;
+		WiiSettings.audioDelay = d;
+	}
+}
+static void SoundDelayValue(char *out, int len) { snprintf(out, len, "%.2f %s", WiiSettings.audioDelay, gettext("sec")); }
+
+// the interlaced videos (DVDs above all), only with 480p: as they are, the
+// TV, or softened
+static bool InterlacedShown() { return CONF_GetProgressiveScan() > 0 && VIDEO_HaveComponentCable(); }
+static void InterlacedChange() { WiiSettings.interlaceHandle = (WiiSettings.interlaceHandle + 1) % 3; }
+static void InterlacedValue(char *out, int len)
+{
+	static const char *const n[] = { "As They Are", "The TV", "Softened" };
+	V("%s", n[WiiSettings.interlaceHandle % 3]);
+}
+
+static void CalibrateValue(char *out, int len)
+{
+	switch(CalibrationState())
+	{
+		case CAL_DONE:    V("Calibrated"); break;
+		case CAL_CHANGED: V("Redo: the Wii changed"); break;
+		default:          V("Not done"); break;
 	}
 }
 
@@ -361,26 +536,28 @@ static void NightChange()
 {
 	WiiSettings.night ^= 1;
 	if (WiiSettings.night == 1) {
-		WiiSettings.videoDf = 0;
-		nightfade_cb();
+		nightfade_cb(); // the deflicker is off while it is on, and comes back after (video.cpp)
 	} else
 		nofade_cb();
 }
 static void NightValue(char *out, int len) { V("%s", WiiSettings.night ? "On" : "Off"); }
 
 static const SettingItem screenItems[] = {
-	{ "Screen Zoom",              false, NULL,              ScreenZoomWindow,       ZoomValue },
-	{ "Screen Position",          false, NULL,              ScreenPositionWindow,   PositionValue },
-	{ "16:9 Video on 4:3 TV",     false, Is43TV,            VideoFullChange,        VideoFullValue },
-	{ "Screensaver Delay",        false, NULL,              ScreensaverDelayChange, ScreensaverDelayValue },
-	{ "Screen Burn-in Reduction", false, NULL,              BurnInChange,           BurnInValue },
-	{ "Enhanced Resolution",      true,  NULL,              EnhancedResChange,      EnhancedResValue },
-	{ "Force 576p",               true,  Force576pShown,    Force576pChange,        Force576pValue },
-	{ "Double Strike",            true,  DoubleStrikeShown, DoubleStrikeChange,     DoubleStrikeValue },
-	{ "Deflicker",                true,  NULL,              DeflickerChange,        DeflickerValue },
-	{ "Set VI Width to 720",      true,  NULL,              ViWidthChange,          ViWidthValue },
-	{ "Interlacing",              true,  InterlacingShown,  InterlacingChange,      InterlacingValue },
-	{ "Night Filter",             true,  NULL,              NightChange,            NightValue },
+	// user 28/11 (bozza 10-Schermo): the Calibration sets Visible Area, the
+	// zoom and position of the videos, Enhanced Resolution, Double Strike,
+	// Deflicker, VI width, Interlacing and Audio Delay (menu_calibrate.cpp)
+	SECTION("The TV"),
+	{ "Calibrate the TV",         false, NULL,              CalibrateTV,            CalibrateValue, "TV, sound and edges of the screen." },
+	{ "European Videos at 576p",  false, Force576pShown,    Force576pChange,        Force576pValue, "Without jerks, if the TV accepts it. Component cable only." },
+	{ "Double Strike (240p)",     false, DoubleStrikeShown, DoubleStrikeChange,     DoubleStrikeValue, "The picture of the old consoles: sharper on tube TVs." },
+	{ "16:9 Video on 4:3 TV",     false, Is43TV,            VideoFullChange,        VideoFullValue, "A wide video on a 4:3 TV: with bands, or the whole screen." },
+	{ "Narrow Videos on 4:3 TV",  false, Is43TV,            FillNarrowChange,       FillNarrowValue, "Bands at the sides: Fill makes every video as wide as the screen." },
+	SECTION("Picture"),
+	{ "Deflicker",                false, NULL,              DeflickerChange,        DeflickerValue, "Less flicker of thin lines on tube TVs; a little softer." },
+	{ "Picture Width",            false, NULL,              PictureWidthChange,     PictureWidthValue, "720: as wide as the signal, no black edges on flat TVs." },
+	{ "Visible Area",             false, NULL,              ScreenEdgesChange,      ScreenAreaValue, "Move the edges so that the whole menu is on the screen." },
+	SECTION("In the evening"),
+	{ "Darker Screen",            false, NULL,              NightChange,            NightValue, "Menus and videos darker, to watch in the evening." },
 };
 
 // ---------------------------------------------------------------------------
@@ -403,7 +580,7 @@ static void AutoPlayValue(char *out, int len)
 {
 	switch(WiiSettings.autoPlayNextVideo)
 	{
-		case AUTOPLAY_OFF:        V("Off"); break;
+		case AUTOPLAY_OFF:        V("Switched Off"); break;
 		case AUTOPLAY_ON:         V("Through"); break;
 		case AUTOPLAY_SHUFFLE:    V("Shuffle"); break;
 		case AUTOPLAY_LOOP:       V("Loop"); break;
@@ -418,20 +595,6 @@ static void SkipBackChange() { WiiSettings.skipBackward = NextOf(skipTimes, SKIP
 static void SkipBackValue(char *out, int len) { V("%d %s", WiiSettings.skipBackward, gettext("sec")); }
 static void SkipFwdChange() { WiiSettings.skipForward = NextOf(skipTimes, SKIP_TIMES, WiiSettings.skipForward); }
 static void SkipFwdValue(char *out, int len) { V("%d %s", WiiSettings.skipForward, gettext("sec")); }
-
-static void AudioDelayChange()
-{
-	char delay[8];
-	snprintf(delay, sizeof(delay), "%.2f", WiiSettings.audioDelay);
-	if(OnScreenKeypad(delay, 7, true))
-	{
-		if(delay[0] == 0)
-			WiiSettings.audioDelay = 0;
-		else
-			WiiSettings.audioDelay = atof(delay);
-	}
-}
-static void AudioDelayValue(char *out, int len) { V("%.1f %s", WiiSettings.audioDelay, gettext("sec")); }
 
 static void FrameDropChange()
 {
@@ -489,56 +652,60 @@ static void NormalizerChange()
 }
 static void NormalizerValue(char *out, int len) { V("%d%%", WiiSettings.audioNorm); }
 
-static void VideoCacheChange()
-{
-	WiiSettings.cacheFill += 10;
-	if (WiiSettings.cacheFill > 100)
-		WiiSettings.cacheFill = 10;
-}
-static void VideoCacheValue(char *out, int len) { V("%d%%", WiiSettings.cacheFill); }
+// reserves in seconds (docs/NETWORK.md); their values: the settings table
+static void VideoCacheChange() { SettingNext("videoReserve"); }
+static void VideoCacheValue(char *out, int len) { static const int l[] = { 2, 5, 10, 20, 30 }; BufferWords(out, len, WiiSettings.videoReserve, l, 5); }
 
 static void VideosFolderChange()
 {
 	OnScreenKeyboard(WiiSettings.videosFolder, MAXPATHLEN);
 	CleanupPath(WiiSettings.videosFolder);
 }
-static void VideosFolderValue(char *out, int len) { V("%s", WiiSettings.videosFolder); }
+static void VideosFolderValue(char *out, int len) { V("%s", WiiSettings.videosFolder[0] ? WiiSettings.videosFolder : gettext("Not set")); }
 
 static const SettingItem videoItems[] = {
-	{ "Audio Language",          false, NULL, AudioLanguageChange, AudioLanguageValue },
-	{ "Auto-Resume",             false, NULL, AutoResumeChange,    AutoResumeValue },
-	{ "Auto-Play Next Video",    false, NULL, AutoPlayChange,      AutoPlayValue },
-	{ "Skip Backward",           true,  NULL, SkipBackChange,      SkipBackValue },
-	{ "Skip Forward",            true,  NULL, SkipFwdChange,       SkipFwdValue },
-	{ "Audio Delay",             true,  NULL, AudioDelayChange,    AudioDelayValue },
-	{ "Frame Dropping",          true,  NULL, FrameDropChange,     FrameDropValue },
-	{ "Video Aspect Correction", true,  NULL, AspectChange,        AspectValue },
-	{ "Skip Deblocking Filter",  true,  NULL, DeblockChange,       DeblockValue },
-	{ "Volume Normalizer",       true,  NULL, NormalizerChange,    NormalizerValue },
-	{ "Buffer Before Playing",   true,  NULL, VideoCacheChange,    VideoCacheValue }, // was "Cache Fill"
-	{ "Videos Folder",           true,  NULL, VideosFolderChange,  VideosFolderValue },
+	SECTION("Language and resume"),
+	{ "Language of the Audio",   false, NULL, AudioLanguageChange, AudioLanguageValue, "If the video has more than one." },
+	{ "Resume Where You Were",   false, NULL, AutoResumeChange,    AutoResumeValue, "Remembers the spot of every video." },
+	{ "Next Video",              false, NULL, AutoPlayChange,      AutoPlayValue, "When a video ends." },
+	SECTION("Picture and sound"),
+	{ "Heavy Video Smoothness",  false, NULL, VideoSmoothChange,   VideoSmoothValue, "If a video jerks, it takes away detail." },
+	{ "Sharper HD Videos",       false, NULL, SharperHdChange,     SharperHdValue, "Wide videos with more pixels. Automatic: only those." },
+	{ "Even Volume",             false, NULL, NormalizerChange,    NormalizerValue, "Raises low voices, lowers the bangs." },
+	{ "Sound Delay",             false, NULL, SoundDelayChange,    SoundDelayValue, "If the voices come before or after the lips." },
+	SECTION("Buttons"),
+	{ "Jump Back",               false, NULL, SkipBackChange,      SkipBackValue, "How far back the button goes" },
+	{ "Jump Forward",            false, NULL, SkipFwdChange,       SkipFwdValue, "How far forward the button goes" },
+	SECTION("Videos from the network"),
+	{ "Wait Before Playing",     false, NULL, VideoCacheChange,    VideoCacheValue, "Longer: it starts later, stops less." }, // was "Cache Fill"
 };
 
 // ---------------------------------------------------------------------------
 // Music
 // ---------------------------------------------------------------------------
 
-static void PlayOrderChange()
+// the two switches of the music player (user 25/11), also here
+static void ShuffleChange() { MusicShuffleSwitch(); }
+static void ShuffleValue(char *out, int len) { V("%s", WiiSettings.musicShuffle ? "On" : "Off"); }
+// Non-stop music (menu_nonstop.cpp, user 25/11)
+static void NonStopChange() { NonStopSwitch(); }
+static void NonStopValue(char *out, int len) { V("%s", WiiSettings.nonStop ? "On" : "Off"); }
+static void NonStopRadioChange() { NonStopChooseRadio(); }
+static void NonStopRadioValue(char *out, int len)
 {
-	WiiSettings.playOrder++;
-	if(WiiSettings.playOrder > PLAY_THROUGH)
-		WiiSettings.playOrder = 0;
+	if(WiiSettings.nonStopName[0])
+		snprintf(out, len, "%s", WiiSettings.nonStopName); // a name: not translated
+	else
+		V("No radio");
 }
-static void PlayOrderValue(char *out, int len)
+static void RepeatChange() { MusicRepeatSwitch(); }
+static void RepeatValue(char *out, int len)
 {
-	switch(WiiSettings.playOrder)
+	switch(WiiSettings.musicRepeat)
 	{
-		case PLAY_SINGLE:     V("Single"); break;
-		case PLAY_CONTINUOUS: V("Continuous"); break;
-		case PLAY_SHUFFLE:    V("Shuffle"); break;
-		case PLAY_LOOP:       V("Loop"); break;
-		case PLAY_THROUGH:    V("Through"); break;
-		default:              out[0] = 0; break;
+		case REPEAT_ALL: V("The Whole Queue"); break;
+		case REPEAT_ONE: V("One Song"); break;
+		default:         V("Switched Off"); break;
 	}
 }
 
@@ -557,28 +724,37 @@ static void VolumeChange()
 }
 static void VolumeValue(char *out, int len) { V("%d%%", WiiSettings.volume); }
 
-static void LoopsChange()
+// how many times a game song starts again from its loop point: None, 1, 2
+// or 3 times (user 27/11; it was a number to type, 0000-9999)
+static void LoopsChange() { WiiSettings.nativeLoops = WiiSettings.nativeLoops >= 3 ? 0 : WiiSettings.nativeLoops + 1; }
+static void LoopsValue(char *out, int len)
 {
-	char limit[8];
-	snprintf(limit, sizeof(limit), "%04d", WiiSettings.nativeLoops);
-	if(OnScreenKeypad(limit, 4, true))
-		WiiSettings.nativeLoops = (limit[0] == 0) ? 0 : atoi(limit);
+	if(WiiSettings.nativeLoops <= 0)      V("No repeats");
+	else if(WiiSettings.nativeLoops == 1) V("1 time");
+	else                                  V(gettext("%d times"), WiiSettings.nativeLoops);
 }
-static void LoopsValue(char *out, int len) { V("%04d", WiiSettings.nativeLoops); }
 
 static void MusicFolderChange()
 {
 	OnScreenKeyboard(WiiSettings.musicFolder, MAXPATHLEN);
 	CleanupPath(WiiSettings.musicFolder);
 }
-static void MusicFolderValue(char *out, int len) { V("%s", WiiSettings.musicFolder); }
+static void MusicFolderValue(char *out, int len) { V("%s", WiiSettings.musicFolder[0] ? WiiSettings.musicFolder : gettext("Not set")); }
 
+static void ArtworkChange(); // Artwork section, below (the viewer is in Music now)
+static void ArtworkValue(char *out, int len);
 static const SettingItem musicItems[] = {
-	{ "Play Order",     false, NULL, PlayOrderChange,   PlayOrderValue },
-	{ "Song Names",     false, NULL, SongNamesChange,   SongNamesValue },
-	{ "Volume",         false, NULL, VolumeChange,      VolumeValue },
-	{ "Internal Loops", true,  NULL, LoopsChange,       LoopsValue },
-	{ "Music Folder",   true,  NULL, MusicFolderChange, MusicFolderValue },
+	SECTION("Order"),
+	{ "Shuffle",        false, NULL, ShuffleChange,     ShuffleValue, "The queue in a random order." },
+	{ "Repeat",         false, NULL, RepeatChange,      RepeatValue, "The whole queue or one song." },
+	SECTION("When the queue ends"),
+	{ "Music Without a Break", false, NULL, NonStopChange,     NonStopValue, "It goes on with more music." },
+	{ "Radio Without a Break", false, NULL, NonStopRadioChange, NonStopRadioValue, "A radio starts." },
+	SECTION("Listening"),
+	{ "Volume",         false, NULL, VolumeChange,      VolumeValue, "The one it starts with." },
+	{ "Song Names",     false, NULL, SongNamesChange,   SongNamesValue, "File name or title of the song." },
+	{ "Artwork Viewer", false, NULL, ArtworkChange,     ArtworkValue, "A big cover while it plays." },
+	{ "Repeats in Game Music", false, NULL, LoopsChange, LoopsValue, "ADX and BRSTM only: how many times it starts again." },
 };
 
 // ---------------------------------------------------------------------------
@@ -591,13 +767,20 @@ static void SubVisibilityValue(char *out, int len) { V("%s", WiiSettings.subtitl
 static void SubLanguageChange() { LanguageWindow(WiiSettings.subtitleLanguage); }
 static void SubLanguageValue(char *out, int len) { V("%s", languages[GetLangIndex(WiiSettings.subtitleLanguage)].language); }
 
-static void SubSizeChange()
+// the size in words (user 27/11): Normal is the size written in the file
+// (2.5, ass_mp.c), the others 0.8, 1.25 and 1.5 times it
+static const float subSizes[] = { 2.0f, 2.5f, 3.125f, 3.75f };
+static const char *const subSizeNames[] = { "Small", "Normal", "Large", "Extra Large" };
+static int SubSizeIndex()
 {
-	WiiSettings.subtitleSize += 0.5;
-	if(WiiSettings.subtitleSize > 5)
-		WiiSettings.subtitleSize = 1;
+	int best = 1;
+	for(int i = 0; i < 4; i++)
+		if(fabsf(WiiSettings.subtitleSize - subSizes[i]) < fabsf(WiiSettings.subtitleSize - subSizes[best]))
+			best = i;
+	return best;
 }
-static void SubSizeValue(char *out, int len) { V("%.1f", WiiSettings.subtitleSize); }
+static void SubSizeChange() { WiiSettings.subtitleSize = subSizes[(SubSizeIndex() + 1) % 4]; }
+static void SubSizeValue(char *out, int len) { V("%s", subSizeNames[SubSizeIndex()]); }
 
 static void SubDelayChange()
 {
@@ -613,19 +796,47 @@ static void SubDelayChange()
 			if(delayValue >= -60 && delayValue <= 60)
 				WiiSettings.subtitleDelay = delayValue;
 			else
-				ErrorPrompt("Invalid subtitle delay.");
+				MessageShow(MSG_SUBTITLE_DELAY);
 		}
 	}
 }
 static void SubDelayValue(char *out, int len) { V("%.2f %s", WiiSettings.subtitleDelay, gettext("sec")); }
 
+// the language of the text of subtitle files (user 27/11: was Codepage, a
+// list of 27 codes): Automatic (fix498 guesses UTF-8, Western, Cyrillic,
+// Greek), or the language, its codepage chosen here (the Windows one: the
+// most common in subtitle files)
+static const struct { const char *name; const char *cp; } textLangs[] = {
+	{ "Automatic", "" }, { "Western Europe", "Windows-1252" }, { "Central Europe", "Windows-1250" },
+	{ "Cyrillic", "Windows-1251" }, { "Greek", "Windows-1253" }, { "Turkish", "Windows-1254" },
+	{ "Baltic", "Windows-1257" }, { "Arabic", "Windows-1256" }, { "Hebrew", "Windows-1255" },
+	{ "Japanese", "shift_jis" }, { "Simplified Chinese", "gb2312" }, { "Traditional Chinese", "big5" },
+	{ "Korean", "cp949" }, { "Vietnamese", "Windows-1258" }, { "Thai", "ISO-8859-11" } };
+#define TEXT_LANGS (int)(sizeof(textLangs) / sizeof(textLangs[0]))
+static int TextLangIndex()
+{
+	for(int i = 0; i < TEXT_LANGS; i++)
+		if(strcasecmp(WiiSettings.subtitleCodepage, textLangs[i].cp) == 0)
+			return i;
+	return -1; // an older code (ISO-8859-5...): shown by its language
+}
+static void CodepageWindow()
+{
+	const char *rows[TEXT_LANGS];
+	for(int i = 0; i < TEXT_LANGS; i++)
+		rows[i] = gettext(textLangs[i].name);
+	int cur = TextLangIndex();
+	int l = LevelPanel(gettext("Language of the Subtitle Text"), rows, TEXT_LANGS, cur < 0 ? 0 : cur);
+	snprintf(WiiSettings.subtitleCodepage, sizeof(WiiSettings.subtitleCodepage), "%s", textLangs[l].cp);
+	printf("settings: subtitle text %s (%s)\n", textLangs[l].name, textLangs[l].cp[0] ? textLangs[l].cp : "guessed");
+}
 static void CodepageValue(char *out, int len)
 {
-	int i = GetCodepageIndex();
-	if(i == 0)
-		V("Default");
+	int i = TextLangIndex();
+	if(i >= 0)
+		V("%s", textLangs[i].name);
 	else
-		V("%s (%s)", codepages[i].cpname, gettext(codepages[i].language));
+		V("%s", gettext(codepages[GetCodepageIndex()].language));
 }
 
 static void SubColorChange()
@@ -655,13 +866,15 @@ static void MonoChange()
 static void MonoValue(char *out, int len) { V("%s", WiiSettings.monofont ? "On" : "Off"); }
 
 static const SettingItem subtitleItems[] = {
-	{ "Visibility", false, NULL, SubVisibilityChange, SubVisibilityValue },
-	{ "Language",   false, NULL, SubLanguageChange,   SubLanguageValue },
-	{ "Size",       false, NULL, SubSizeChange,       SubSizeValue },
-	{ "Delay",      true,  NULL, SubDelayChange,      SubDelayValue },
-	{ "Codepage",   true,  NULL, CodepageWindow,      CodepageValue },
-	{ "Color",      true,  NULL, SubColorChange,      SubColorValue },
-	{ "Monospaced", true,  NULL, MonoChange,          MonoValue },
+	SECTION("Which ones"),
+	{ "Show Subtitles", false, NULL, SubVisibilityChange, SubVisibilityValue, "With No only the forced ones start (parts in another language, signs)." },
+	{ "Language",   false, NULL, SubLanguageChange,   SubLanguageValue, "Which track to choose." },
+	SECTION("How they look"),
+	{ "Text Size",  false, NULL, SubSizeChange,       SubSizeValue, "Of the text." },
+	{ "Color",      false, NULL, SubColorChange,      SubColorValue, "Of the text" },
+	SECTION("Corrections"),
+	{ "Delay",      false, NULL, SubDelayChange,      SubDelayValue, "If they come before or after the voice." },
+	{ "Language of the Subtitle Text", false, NULL, CodepageWindow, CodepageValue, "If the letters come out wrong." },
 };
 
 // ---------------------------------------------------------------------------
@@ -676,7 +889,7 @@ static void ArtFolderChange()
 	OnScreenKeyboard(WiiSettings.artworkFolder, MAXPATHLEN);
 	CleanupPath(WiiSettings.artworkFolder);
 }
-static void ArtFolderValue(char *out, int len) { V("%s", WiiSettings.artworkFolder); }
+static void ArtFolderValue(char *out, int len) { V("%s", WiiSettings.artworkFolder[0] ? WiiSettings.artworkFolder : gettext("Not set")); }
 
 static void ScreensaverArtChange()
 {
@@ -688,7 +901,7 @@ static void ScreensaverArtValue(char *out, int len)
 {
 	switch(WiiSettings.screensaverArt)
 	{
-		case ART_NONE:     V("Off"); break;
+		case ART_NONE:     V("Nothing"); break;
 		case ART_TOP:      V("Top"); break;
 		case ART_SIDE:     V("Side"); break;
 		case ART_FULL:     V("Full"); break;
@@ -708,18 +921,19 @@ static void BannerFolderChange()
 	OnScreenKeyboard(WiiSettings.bannerFolder, MAXPATHLEN);
 	CleanupPath(WiiSettings.bannerFolder);
 }
-static void BannerFolderValue(char *out, int len) { V("%s", WiiSettings.bannerFolder); }
+static void BannerFolderValue(char *out, int len) { V("%s", WiiSettings.bannerFolder[0] ? WiiSettings.bannerFolder : gettext("Not set")); }
 
 static void JpegChange() { WiiSettings.jpegQuality ^= 1; }
 static void JpegValue(char *out, int len) { V("%s", WiiSettings.jpegQuality ? "On" : "Off"); }
 
+// Screensaver (user 27/11: its settings, from Screen and Artwork, together)
 static const SettingItem artworkItems[] = {
-	{ "Artwork Viewer",      false, NULL, ArtworkChange,        ArtworkValue },
-	{ "Art Folder",          true,  NULL, ArtFolderChange,      ArtFolderValue },
-	{ "Screensaver Art",     true,  NULL, ScreensaverArtChange, ScreensaverArtValue },
-	{ "Screensaver Banners", true,  NULL, BannersChange,        BannersValue },
-	{ "Banner Folder",       true,  NULL, BannerFolderChange,   BannerFolderValue },
-	{ "JPEG Resample",       true,  NULL, JpegChange,           JpegValue },
+	SECTION("When"),
+	{ "Screensaver Delay",        false, NULL, ScreensaverDelayChange, ScreensaverDelayValue, "If you touch nothing" },
+	{ "Screen Burn-in Reduction", false, NULL, BurnInChange,           BurnInValue, "Darkens the still picture (CRT and plasma TVs)." },
+	SECTION("What it shows"),
+	{ "Screensaver Art",     false, NULL, ScreensaverArtChange, ScreensaverArtValue, "The cover of the song playing." },
+	{ "Screensaver Banners", false, NULL, BannersChange,        BannersValue, "Pictures of the Banner Folder, in the Videos section." },
 };
 
 // ---------------------------------------------------------------------------
@@ -745,19 +959,16 @@ static void ListsFolderChange()
 	CleanupPath(WiiSettings.listsFolder);
 	MyListsFolder(dir, sizeof(dir)); // the default again: shown, not stored
 	char def[MAXPATHLEN];
-	snprintf(def, sizeof(def), "%s/lists", appPath);
+	AppFilePath(APPFILE_LISTS, def, sizeof(def));
 	if(strcmp(dir, def) == 0)
 		WiiSettings.listsFolder[0] = 0;
 }
 static void ListsFolderValue(char *out, int len) { MyListsFolder(out, len); }
 
-static void OnlineCacheChange()
-{
-	WiiSettings.onlineCacheFill += 5;
-	if(WiiSettings.onlineCacheFill > 100)
-		WiiSettings.onlineCacheFill = 5;
-}
-static void OnlineCacheValue(char *out, int len) { V("%d%%", WiiSettings.onlineCacheFill); }
+static void OnlineCacheChange() { SettingNext("onlineReserve"); }
+static void OnlineCacheValue(char *out, int len) { static const int l[] = { 5, 10, 20, 30, 60 }; BufferWords(out, len, WiiSettings.onlineReserve, l, 5); }
+static void RadioReserveChange() { SettingNext("radioReserve"); }
+static void RadioReserveValue(char *out, int len) { static const int l[] = { 4, 8, 15, 30 }; BufferWords(out, len, WiiSettings.radioReserve, l, 4); }
 
 static void OnlineBannersChange() { WiiSettings.onlineBanners = !WiiSettings.onlineBanners; }
 static void OnlineBannersValue(char *out, int len) { V("%s", WiiSettings.onlineBanners ? "On" : "Off"); }
@@ -813,15 +1024,28 @@ static void OnlineCheckCertsChange()
 static void OnlineCheckCertsValue(char *out, int len) { V("%s", WiiSettings.onlineCheckCerts ? "On" : "Off"); }
 
 static const SettingItem onlineItems[] = {
-	{ "Online Media Folder",   false, OnlineFolderShown, OnlineFolderChange,  OnlineFolderValue },
-	{ "Lists Folder",          false, NULL,              ListsFolderChange,   ListsFolderValue },
-	{ "Channel Quality",       false, NULL,              OnlineQualityChange, OnlineQualityValue },
-	{ "Channel Frame Dropping", false, NULL,             OnlineFrameDropChange, OnlineFrameDropValue },
-	{ "Stop Channels Too Heavy", false, NULL,            OnlineStopSlowChange, OnlineStopSlowValue },
-	{ "Channel Skip Deblocking Filter", true, NULL,      OnlineDeblockChange, OnlineDeblockValue },
-	{ "Buffer Before Playing", true,  NULL,              OnlineCacheChange,   OnlineCacheValue }, // was "Cache Fill"
-	{ "Check Certificates",    true,  NULL,              OnlineCheckCertsChange, OnlineCheckCertsValue },
-	{ "Banner Screensaver",    true,  NULL,              OnlineBannersChange, OnlineBannersValue },
+	SECTION("Channels and videos"),
+	{ "Channel Quality",       false, NULL,              OnlineQualityChange, OnlineQualityValue, "Higher = heavier." },
+	{ "Channel Smoothness",    false, NULL,              ChannelSmoothChange, ChannelSmoothValue, "If a channel jerks, it takes away detail." },
+	{ "Stop the Channels Too Heavy", false, NULL,            OnlineStopSlowChange, OnlineStopSlowValue, "Instead of letting them jerk." },
+	{ "Wait Before Playing",   false, NULL,              OnlineCacheChange,   OnlineCacheValue, "Longer: it starts later, stops less." }, // was "Cache Fill"
+	SECTION("Radio"),
+	{ "Reserve of the Radio",  false, NULL,              RadioReserveChange,  RadioReserveValue, "Longer: fewer breaks." },
+	SECTION("Security"),
+	{ "Check the Certificates", false, NULL,              OnlineCheckCertsChange, OnlineCheckCertsValue, "Safety of the https sites." },
+};
+
+// Folders (user 27/11: all of them in one place, as Kodi)
+static const SettingItem folderItems[] = {
+	SECTION("How they open"),
+	{ "Browser Folders",     false, NULL,              BrowserFoldersChange, BrowserFoldersValue, "Each section starts from its own or from the last." },
+	SECTION("The folders"),
+	{ "Videos (folder)",     false, NULL,              VideosFolderChange,  VideosFolderValue, "Where the Videos section opens." },
+	{ "Music (folder)",      false, NULL,              MusicFolderChange,   MusicFolderValue, "Where the Music section opens." },
+	{ "Covers (folder)",     false, NULL,              ArtFolderChange,     ArtFolderValue, "Where it takes the covers from." },
+	{ "Banners (folder)",    false, NULL,              BannerFolderChange,  BannerFolderValue, "The pictures of the screensaver." },
+	{ "Lists (folder)",      false, NULL,              ListsFolderChange,   ListsFolderValue, "Where it saves your lists." },
+	{ "Online Media (folder)", false, OnlineFolderShown, OnlineFolderChange,  OnlineFolderValue, "The file of the channels and radios." },
 };
 
 // ---------------------------------------------------------------------------
@@ -867,8 +1091,9 @@ static void DvdLeave()
 }
 
 static const SettingItem dvdItems[] = {
-	{ "DVD Menu",    false, NULL, DvdMenuChange,    DvdMenuValue },
-	{ "DVD Support", false, NULL, DvdSupportChange, DvdSupportValue },
+	{ "DVD Menu",    false, NULL, DvdMenuChange,    DvdMenuValue, "The menu of the disc, or straight to the film." },
+	{ "DVD Support", false, NULL, DvdSupportChange, DvdSupportValue, "Video DVDs: only some Wii consoles can read them." },
+	{ "Interlaced Videos", false, InterlacedShown, InterlacedChange, InterlacedValue, "DVDs in 480p: as they are, done by the TV, or softened." },
 };
 
 // ---------------------------------------------------------------------------
@@ -877,16 +1102,22 @@ static const SettingItem dvdItems[] = {
 
 #define ITEMS(a) a, (int)(sizeof(a)/sizeof(a[0]))
 
+// the tiles of the first screen (the drafts, tema-Impostazioni): an icon
+// and a line under the name. TO BE REORDERED with the user (the drafts'
+// eight sections; many settings will be the first start's questions)
 const SettingSection settingSections[] = {
-	{ MENU_SETTINGS_GLOBAL,      "General",                  false, ITEMS(generalItems),  GeneralLeave },
-	{ MENU_SETTINGS_SCREEN,      "Screen",                   false, ITEMS(screenItems),   NULL },
-	{ MENU_SETTINGS_VIDEOS,      "Videos",                   false, ITEMS(videoItems),    NULL },
-	{ MENU_SETTINGS_MUSIC,       "Music",                    false, ITEMS(musicItems),    NULL },
-	{ MENU_SETTINGS_SUBTITLES,   "Subtitles",                false, ITEMS(subtitleItems), NULL },
-	{ MENU_SETTINGS_ARTWORK,     "Artwork and Screensaver",  false, ITEMS(artworkItems),  NULL },
-	{ MENU_SETTINGS_ONLINEMEDIA, "Online Media and Radio",   false, ITEMS(onlineItems),   NULL },
-	{ MENU_SETTINGS_NETWORK,     "Network",                  false, NULL, 0,              NULL }, // a screen of its own
-	{ MENU_SETTINGS_DVD,         "DVD",                      true,  ITEMS(dvdItems),      DvdLeave },
+	{ MENU_SETTINGS_GLOBAL,      "General",                  false, ITEMS(generalItems),  GeneralLeave, look_set_general_png, "General" },
+	{ MENU_SETTINGS_LOOK,        "Look",                     false, ITEMS(lookItems),     LookLeave,    look_set_look_png,    "Look" },
+	{ MENU_SETTINGS_POINTER,     "Pointer and Remote",       false, ITEMS(pointerItems),  NULL,         look_set_pointer_png, "Pointer" },
+	{ MENU_SETTINGS_SCREEN,      "Screen",                   false, ITEMS(screenItems),   NULL,         look_set_screen_png,  "Screen" },
+	{ MENU_SETTINGS_VIDEOS,      "Videos",                   false, ITEMS(videoItems),    NULL,         look_set_video_png,   "Videos" },
+	{ MENU_SETTINGS_MUSIC,       "Music",                    false, ITEMS(musicItems),    NULL,         look_set_music_png,   "Music" },
+	{ MENU_SETTINGS_SUBTITLES,   "Subtitles",                false, ITEMS(subtitleItems), NULL,         look_set_subs_png,    "Subtitles" },
+	{ MENU_SETTINGS_ARTWORK,     "Screensaver",              false, ITEMS(artworkItems),  NULL,         look_set_saver_png,   "Screensaver" },
+	{ MENU_SETTINGS_ONLINEMEDIA, "Online Media and Radio",   false, ITEMS(onlineItems),   NULL,         look_set_online_png,  "Online and Radio" },
+	{ MENU_SETTINGS_FOLDERS,     "Folders",                  false, ITEMS(folderItems),   NULL,         look_set_folders_png, "Folders" },
+	{ MENU_SETTINGS_NETWORK,     "Network",                  false, NULL, 0,              NULL,         look_set_network_png, "Network" }, // a screen of its own
+	{ MENU_SETTINGS_DVD,         "DVD",                      false, ITEMS(dvdItems),      DvdLeave,     look_set_dvd_png,     "DVD" },
 };
 const int settingSectionCount = (int)(sizeof(settingSections)/sizeof(settingSections[0]));
 

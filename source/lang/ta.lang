@@ -669,3 +669,9 @@ msgstr "தரவு இல்லை"
 
 msgid "Server not responding"
 msgstr "சேவையகம் பதிலளிக்கவில்லை"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii-ஆல் நெட்வொர்க்குடன் இணைக்க முடியவில்லை. Wii அமைப்புகளில் இணைப்பைச் சரிபார்க்கவும் (USB நெட்வொர்க் அடாப்டர் பயன்படுத்தினால், அது செருகப்பட்டுள்ளதா என்றும் பார்க்கவும்)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USB டிரைவ் பதிலளிக்கவில்லை. அதற்கு Wii-இலிருந்து போதுமான மின்சாரம் கிடைக்காமல் இருக்கலாம்: சொந்த மின்சார இணைப்புள்ள USB ஹப்பை முயற்சிக்கவும், அல்லது மற்ற USB சாதனங்களை அகற்றவும்."

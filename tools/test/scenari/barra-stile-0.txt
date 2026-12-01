@@ -1,0 +1,36 @@
+descrizione La barra di scorrimento nello stile 0: ferma, puntata, dopo un clic in fondo al binario (vai al punto)
+durata 90
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione settingsV 2
+impostazione scrollStyle 0
+aspetta 30000
+punta-area impostazioni
+aspetta 1000
+premi A
+aspetta 3000
+# le sezioni sono riquadri (le bozze): la barra in Generale, una lista lunga
+punta-sezione 0
+aspetta 500
+premi A
+aspetta 4000
+punta 300 420
+aspetta 800
+foto ferma
+punta 593 200
+aspetta 800
+foto puntata
+# il cursore preso e trascinato giù di 150 punti tenendo A
+punta 593 170
+aspetta 500
+scendi-al-clic 150
+premi A 1200
+aspetta 1500
+foto trascinata
+punta 593 160
+aspetta 500
+punta 593 380
+aspetta 500
+premi A
+aspetta 1500
+foto dopo-clic
+fine

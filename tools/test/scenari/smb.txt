@@ -1,0 +1,32 @@
+descrizione Cartella SMB: si apre, si entra in Video, parte un video e si torna indietro
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+foto cartelle
+segna apro Video
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+foto video
+premi GIU
+aspetta 500
+premi A
+aspetta 15000
+foto riproduzione
+premi B
+aspetta 5000
+foto fermato
+fine
+atteso connected to
+vietato SMB2 failed
+vietato connection gone
+vietato reconnecting
+massimo 1 smb2 smb1: connected

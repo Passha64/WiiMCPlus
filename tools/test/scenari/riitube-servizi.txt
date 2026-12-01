@@ -1,0 +1,79 @@
+descrizione Gli altri servizi di RiiTube (server finto): Vimeo (MP4, durata nell'elenco), Dailymotion (durata 0, MPEG-TS), TV via IPTV (durata 9999999, MP4 a frammenti dal vivo). Ognuno: una richiesta per il video, la fine dello scaricamento non è una connessione persa
+durata 330
+server riitube
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-servizi.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+foto radice
+# righe: Le mie liste?, Dailymotion, TV, Vimeo (in ordine di nome)
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+segna vimeo
+aspetta-log 90000 Starting playback
+aspetta 12000
+foto vimeo
+premi DESTRA
+aspetta 4000
+foto vimeo-avanti
+premi B
+aspetta 3000
+premi HOME
+aspetta 3000
+premi B
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+segna dailymotion
+aspetta-log 90000 Starting playback
+aspetta 12000
+foto dailymotion
+premi DESTRA
+aspetta 4000
+premi B
+aspetta 3000
+premi HOME
+aspetta 3000
+premi B
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+segna iptv
+aspetta-log 90000 Starting playback
+aspetta 12000
+foto tv
+premi DESTRA
+aspetta 4000
+premi B
+aspetta 3000
+premi HOME
+aspetta 3000
+foto fine
+fine
+vietato radio: connection lost
+vietato error 7 (network) told
+vietato Error while parsing playlist

@@ -684,3 +684,9 @@ msgstr "Žiadne dáta"
 
 msgid "Server not responding"
 msgstr "Server neodpovedá"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "Wii sa nemohlo pripojiť k sieti. Skontrolujte pripojenie v Nastaveniach Wii (a ak používate sieťový adaptér USB, či je zapojený)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "USB disk neodpovedá. Možno nedostáva z Wii dostatok energie: skúste USB rozbočovač s vlastným napájaním alebo odpojte iné zariadenia USB."

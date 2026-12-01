@@ -895,6 +895,7 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 	int seekable=0;
 #ifdef GEKKO
 	extern int http_browser_headers;
+	extern int wii_http_octet; // stream.c
 	int browser_retry = 0;
 #endif
 	char *content_type;
@@ -909,6 +910,7 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 	streamtitle[0] = 0;
 	streamname_changed = 1;
 	streamtitle_changed = 1;
+	wii_http_octet = 0;
 #endif
 
 	do
@@ -940,7 +942,7 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 			}
 			else if(st >= 400 && url->hostname)
 				wii_http_same_host_ok = wii_http_ok_host[0] && !strcmp(wii_http_ok_host, url->hostname) &&
-					GetTimerMS() - wii_http_ok_ms < 15*60*1000;
+					(unsigned)GetTimerMS() - wii_http_ok_ms < 15*60*1000;
 		}
 #endif
 
@@ -1010,6 +1012,14 @@ static int http_streaming_start(stream_t *stream, int* file_format) {
 				}
 				// Look if we can use the Content-Type
 				content_type = http_get_field( http_hdr, "Content-Type" );
+#ifdef GEKKO
+				// a file sent as it is made (RiiTube: yt-dlp, ffmpeg): no
+				// type of its own, no length. Its end is the server's
+				// clean close (stream.c, wii_stream_finite)
+				wii_http_octet = !content_length && (!content_type ||
+					!strncasecmp(content_type, "application/octet-stream", 24) ||
+					!strncasecmp(content_type, "binary/octet-stream", 19));
+#endif
 				if( content_type!=NULL ) {
 					unsigned int i;
 
@@ -1174,6 +1184,77 @@ static int open_s2(stream_t *stream,int mode, void* opts, int* file_format) {
 	return fixup_open(stream, seekable);
 }
 
+
+#ifdef GEKKO
+// A live radio (no length, no seek): the server closed the connection or
+// sent nothing for 10 s. A new connection to the same address (after any
+// redirect), the sound goes on from there (docs/NETWORK.md). Called by the
+// cache thread (stream.c). 1: connected, 0: not now, -1: not an http radio
+int http_live_reconnect(stream_t *s)
+{
+	streaming_ctrl_t *sc = s->streaming_ctrl;
+	HTTP_header_t *h;
+	int fd;
+
+	if(!sc || !sc->url || (sc->streaming_read != scast_streaming_read && sc->streaming_read != nop_streaming_read))
+		return -1;
+	fd = http_send_request(sc->url, 0);
+	if(fd < 0)
+		return 0;
+	printf("radio: connected, request sent\n");
+	// the answer is waited for with no limit of its own: wii_radio_kick
+	// (stream.c) closes this socket after 8 s of silence (the app stopped
+	// for good when a server took the connection and said nothing, bench 17/11)
+	{
+		extern volatile int wii_radio_try_fd;
+		extern volatile unsigned wii_radio_try_ms;
+		wii_radio_try_ms = (unsigned)GetTimerMS();
+		wii_radio_try_fd = fd;
+		h = http_read_response(fd);
+		wii_radio_try_fd = -1;
+	}
+	if(!h || h->status_code != 200)
+	{
+		printf("radio: reconnect answered %d\n", h ? h->status_code : 0);
+		if(h) http_free(h);
+		closesocket(fd);
+		return 0;
+	}
+	if(sc->streaming_read == scast_streaming_read)
+	{
+		scast_data_t *sd = sc->data;
+		if(sd->is_ultravox)
+			sd->metaint = 0; // the first block says it
+		else
+		{
+			const char *mi = http_get_field(h, "Icy-MetaInt");
+			int metaint = mi ? atoi(mi) : 0;
+			if(metaint <= 0)
+			{
+				http_free(h);
+				closesocket(fd);
+				return 0;
+			}
+			sd->metaint = metaint;
+		}
+		sd->metapos = 0;
+	}
+	if(s->fd >= 0)
+		closesocket(s->fd);
+	s->fd = fd;
+	free(sc->buffer);
+	sc->buffer = NULL;
+	sc->buffer_size = sc->buffer_pos = 0;
+	if(h->body_size > 0 && (sc->buffer = malloc(h->body_size)))
+	{
+		memcpy(sc->buffer, h->body, h->body_size);
+		sc->buffer_size = h->body_size;
+	}
+	sc->status = streaming_playing_e;
+	http_free(h);
+	return 1;
+}
+#endif
 
 const stream_info_t stream_info_http1 = {
   "http streaming",

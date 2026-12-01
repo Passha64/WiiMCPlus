@@ -26,6 +26,11 @@ INCLUDES	:=
 #---------------------------------------------------------------------------------
 
 CFLAGS	= -g -Os -Wall -ffunction-sections -fdata-sections $(MACHDEP) $(INCLUDE) -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE
+# test channel (fix302): make TEST=1 TARGET=boot_test BUILD=build_test
+# writes every step to the screen and to apps/wiimcplus/channel_log.txt
+ifeq ($(TEST),1)
+CFLAGS	+= -DTEST_CHANNEL
+endif
 CXXFLAGS	=	$(CFLAGS)
 
 #---------------------------------------------------------------------------------

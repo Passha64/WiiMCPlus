@@ -130,6 +130,8 @@ static void cache_flush(cache_vars_t *s)
 extern int getMESS;
 extern int getWeird;
 extern int wii_hls_active; // stream_hls.c: a TV channel is open (fix270)
+extern volatile int wii_radio_reconnecting; // stream.c: a radio connecting again (up to 30 s)
+void wii_radio_kick(stream_t *s); // stream.c: a radio stalled 8 s: close its connection
 extern int waitReload;
 extern int cntReconnect;
 
@@ -257,11 +259,30 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
 	// fix270: also all along a TV channel (HLS): between two pieces the
 	// list is read again and the next piece connected, over https more than
 	// 0.8 s; with 0.8 s the channel was taken as ended (Pluto TV, "no video")
-	if((cache_seek_wait || wii_hls_active) && s->stream && wii_cache_on_network(s->stream) &&
-	   !stop_cache_thread && !wii_stream_closing && seek_waits < 1500)
+	// and a live radio (a web stream with no length): a gap of a second in
+	// the data over the internet is normal; with 0.8 s it was taken as the
+	// end of the stream and the next song of the playlist started (user's
+	// report, vocaloid.radioca.st). Up to 15 s now, "Buffering" meanwhile
+	// and while the connection is waited for (the network manager's rule,
+	// netretry.cpp: up to 10 minutes): the player stays here, e.g. after a
+	// seek outside the cache; it keeps drawing "Connection lost" and the seek
+	// is done when the connection is back. Before: the picture froze and the
+	// supervisor closed the video after 20 s (FTP, user's log 19/11)
 	{
+	extern volatile int wii_stream_reconnecting; // stream.c
+	extern int wii_net_wait_tick(void);          // mplayer.c: draws the wait, 1: the user asks for the menu
+	if((cache_seek_wait || wii_hls_active || wii_stream_reconnecting ||
+	    (s->stream && s->stream->type == STREAMTYPE_STREAM && s->stream->end_pos <= 0)) &&
+	   s->stream && wii_cache_on_network(s->stream) &&
+	   !stop_cache_thread && !wii_stream_closing && controlledbygui != 2 &&
+	   (seek_waits < 1500 || wii_radio_reconnecting || wii_stream_reconnecting))
+	{
+		wii_radio_kick(s->stream);
 		seek_waits++;
 		getWeird = 0;
+		if(wii_stream_reconnecting && wii_net_wait_tick())
+			return total; // a command of the user (menu, stop): the main loop takes it
+	}
 	}
 #endif
 	usec_sleep(READ_USLEEP_TIME); // 10ms
@@ -309,6 +330,22 @@ static int cache_read(cache_vars_t *s, unsigned char *buf, int size)
   
 #ifndef GEKKO
   cache_fill_status=(s->max_filepos-s->read_filepos)/(s->buffer_size / 100);
+#else
+  // a live radio: the cache thread updates the fill only when data arrives;
+  // with a server that stalls it stayed at the last value and the player
+  // never saw the reserve run out (docs/NETWORK.md)
+  // and a video whose connection was lost: the cache thread waits for the
+  // network manager's rule (netretry.cpp) and updates nothing; the player
+  // must see the cache run low to pause with "Connection lost" before it is
+  // empty (an empty cache ended the file: getMESS, bench 19/11)
+  {
+    extern volatile int wii_stream_reconnecting; // stream.c
+    // any network file (web, share): a read of the cache thread can take
+    // long (a share reconnecting), the fill must not stay at its last value
+    if(s->stream && wii_cache_on_network(s->stream) &&
+       (s->stream->type != STREAMTYPE_STREAM || s->stream->end_pos <= 0 || wii_stream_reconnecting) && !s->eof)
+      cache_fill_status=(s->max_filepos-s->read_filepos)*100.0/s->buffer_size;
+  }
 #endif
   return total;
 }
@@ -447,7 +484,10 @@ static int cache_fill(cache_vars_t *s)
 			//s->eof=0;
 				printf("retry read (%f): %i -> %s \n",cache_fill_status,s->stream->error,fileplaying);
 				
-				if(s->stream->error>3 && strncmp(fileplaying,"smb",3)==0)//only reset network in samba, maybe we can check internet streams later, samba can reconnect
+				// the Wii lost its own network (no IP): start it again. Was SMB
+				// only; DLNA, FTP and web files need it too (fix301)
+				if(s->stream->error>3 && (strncmp(fileplaying,"smb",3)==0 ||
+					strncmp(fileplaying,"ftp",3)==0 || strncmp(fileplaying,"http",4)==0))
 					CheckMplayerNetwork();
 		  }
   	    }
@@ -835,6 +875,17 @@ int stream_enable_cache(stream_t *stream,int size,int min,int seek_limit){
 	}
 #endif
 	if(s->eof) break; // file is smaller than prefill size
+#ifdef GEKKO
+	// opening given up with B: stop waiting at once. Before, only a queued
+	// command ended this wait, so with a slow server "Cancelling..." stayed
+	// until the prefill was complete (20 s and more)
+	if(controlledbygui == 2) {
+	  printf("cache: opening cancelled, prefill given up\n");
+	  cache_dbg_enable=0;
+	  res = 0;
+	  goto err_out;
+	}
+#endif
 	if(stream_check_interrupt(PREFILL_SLEEP_TIME)) {
 #ifdef GEKKO
 	  // a queued command is no reason to throw the cache away: without it
@@ -952,6 +1003,23 @@ int cache_stream_fill_buffer(stream_t *s){
 
 }
 
+#ifdef GEKKO
+// the part of the file the cache holds, in bytes (lo up to hi): the seeks in
+// a web file the server cannot seek go only there (mplayer.c, wiiSeek)
+int wii_cache_range(stream_t *stream, off_t *lo, off_t *hi)
+{
+  cache_vars_t *s;
+  if(!stream || !stream->cache_pid || !stream->cache_data)
+    return 0;
+  s = stream->cache_data;
+  LWP_MutexLock(cache_mutex);
+  *lo = s->min_filepos;
+  *hi = s->max_filepos;
+  LWP_MutexUnlock(cache_mutex);
+  return 1;
+}
+#endif
+
 int cache_stream_seek_long(stream_t *stream,off_t pos){
   cache_vars_t* s;
   off_t newpos;
@@ -1027,6 +1095,18 @@ int cache_do_control(stream_t *stream, int cmd, void *arg) {
 	usec_sleep(CONTROL_SLEEP_TIME);
 	if(getMESS != 0) //significant loop
 		return 0;
+#ifdef GEKKO
+	// the cache thread is waiting for a lost connection (netretry.cpp) and
+	// runs this request only afterwards: meanwhile the wait is drawn (the
+	// supervisor closed the video after 20 s without a picture, SMB bench
+	// 19/11); a command of the user ends the wait for the request
+	{
+		extern volatile int wii_stream_reconnecting; // stream.c
+		extern int wii_net_wait_tick(void);          // mplayer.c
+		if(wii_stream_reconnecting && wii_net_wait_tick())
+			return STREAM_UNSUPPORTED;
+	}
+#endif
   }
 
   if (s->control_res != STREAM_OK)

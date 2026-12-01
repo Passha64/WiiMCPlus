@@ -1,0 +1,27 @@
+descrizione La barra di scorrimento nello stile 3: ferma, puntata, dopo un clic in fondo al binario (vai al punto)
+durata 90
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione settingsV 2
+impostazione scrollStyle 3
+aspetta 20000
+punta-area impostazioni
+aspetta 1000
+premi A
+aspetta 3000
+# le sezioni sono riquadri (le bozze): la barra in Generale, una lista lunga
+punta-sezione 0
+aspetta 500
+premi A
+aspetta 4000
+punta 300 420
+aspetta 800
+foto ferma
+punta 593 200
+aspetta 800
+foto puntata
+punta 593 380
+aspetta 500
+premi A
+aspetta 1500
+foto dopo-clic
+fine

@@ -1,0 +1,41 @@
+descrizione Musica non stop nelle Impostazioni > Musica (utente 25/11): la voce Musica non stop e la scelta della radio tra le Radio preferite
+durata 90
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-doppie.m3u lists/Favourites.m3u
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+puntatore-via
+aspetta 2500
+foto impostazioni
+punta-sezione 5
+aspetta 500
+premi A
+puntatore-via
+aspetta 2500
+foto musica
+# Musica non stop (prima riga sotto QUANDO LA CODA FINISCE), poi Giù: Radio non stop
+punta-riga 2
+aspetta 500
+puntatore-via
+aspetta 300
+premi GIU
+aspetta 600
+premi A
+aspetta 2000
+foto scelta-radio
+premi GIU
+aspetta 300
+premi A
+aspetta-log 3000 non-stop: the radio is Due
+aspetta 1500
+premi SU
+aspetta 400
+premi A
+aspetta-log 3000 non-stop: on
+aspetta 1500
+foto accesa
+fine
+atteso non-stop: the radio is Due
+atteso non-stop: on

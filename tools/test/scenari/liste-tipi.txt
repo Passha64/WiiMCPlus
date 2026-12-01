@@ -1,0 +1,66 @@
+descrizione Liste di radio e di canali separate (25/11, bozze t1/t3): entrando in Mie liste ogni lista prende il suo tipo dal testo (Prova tv: TV; Anime and game radio: radio; Prova logo: non si capisce); "Salva in una lista" da un canale mostra solo Canali preferiti e le liste TV; da Prova logo chiede prima "Radio o TV?"
+durata 240
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+file-sd dati/tv-hls.m3u lists/Prova tv.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+foto mie-liste-prima
+# Mie liste: .., Anime and game radio, Prova logo, Prova tv
+punta-riga 3
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+premi A
+aspetta 1500
+foto salva-canale
+premi A
+aspetta 1000
+premi B
+aspetta 1000
+premi B
+aspetta 3000
+foto mie-liste-con-canali-preferiti
+# Mie liste: .., Canali preferiti, Anime and game radio, Prova logo, Prova tv
+punta-riga 3
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+premi A
+aspetta 1500
+foto radio-o-tv
+premi A
+aspetta 1500
+foto salva-radio
+premi B
+aspetta 1000
+premi B
+aspetta 3000
+foto mie-liste-dopo
+fine
+atteso userlists: "Prova tv" is a list of TV channels
+atteso userlists: "Anime and game radio" is a list of radios
+atteso userlists: "Prova logo": its text does not say radio or TV
+atteso userlists: Favourite channels saved (1 entries)
+atteso userlists: "Prova logo" is a list of radios
+atteso (3 lists of radios)
+vietato FAILED
+atteso "Canale HLS di prova" (2 lists of TV channels)

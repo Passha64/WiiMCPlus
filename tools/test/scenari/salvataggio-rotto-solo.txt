@@ -1,0 +1,9 @@
+descrizione Salvataggi sicuri: settings.xml tagliato a metà e nessuna copia: si parte dalle impostazioni iniziali (settings.default.xml), come al primo avvio, invece di perdere tutto
+durata 150
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/settings-rotto.xml settings.xml
+aspetta 15000
+foto menu
+fine
+atteso safesave: settings.xml: no good copy
+atteso menu running: start over

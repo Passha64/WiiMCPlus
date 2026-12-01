@@ -73,6 +73,8 @@ typedef struct {
     unsigned track_id;
     uint64_t base_data_offset;
     uint64_t moof_offset;
+    uint64_t implicit_offset; // WiiMC+: end of the data of the previous track
+                              // fragment (moof_offset now keeps the moof)
     unsigned stsd_id;
     unsigned duration;
     unsigned size;
@@ -151,6 +153,7 @@ typedef struct MOVContext {
     int chapter_track;
     int use_absolute_path;
     int64_t next_root_atom; ///< offset of the next root atom
+    int64_t fragment_duration; ///< WiiMC+: whole length told by mvex/mehd (movie time scale), 0 = not told
 } MOVContext;
 
 int ff_mp4_read_descr_len(AVIOContext *pb);
@@ -171,6 +174,7 @@ void ff_mp4_parse_es_descr(AVIOContext *pb, int *es_id);
 #define MOV_TFHD_DEFAULT_SIZE           0x10
 #define MOV_TFHD_DEFAULT_FLAGS          0x20
 #define MOV_TFHD_DURATION_IS_EMPTY  0x010000
+#define MOV_TFHD_DEFAULT_BASE_IS_MOOF 0x020000 // WiiMC+, from later FFmpeg
 
 #define MOV_TRUN_DATA_OFFSET            0x01
 #define MOV_TRUN_FIRST_SAMPLE_FLAGS     0x04

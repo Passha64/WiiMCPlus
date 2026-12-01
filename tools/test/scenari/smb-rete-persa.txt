@@ -1,0 +1,17 @@
+descrizione La Wii ha perso la rete (dopo lo standby): aprendo SMB la rete riparte da sola e la cartella si apre al primo colpo (fix310)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+rete-persa
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 smb2 smb1: connected
+aspetta 3000
+foto cartelle
+fine
+atteso network: the Wii has no IP any more
+atteso smb2 smb1: connected
+massimo 1 gui: wait window shown

@@ -9,12 +9,13 @@
  ***************************************************************************/
 
 #include "gui.h"
+#include "settings/settings.h"
+
+// The repeat of a held arrow (up, down, left, right) is decided by the keys
+// manager (main/keys.cpp, KeyArrowStep; Held Up/Down in Settings > Screen,
+// docs/KEYS.md and docs/SCROLLBAR.md).
 #include <ogc/lwp_watchdog.h>
 #include <gctypes.h>
-
-static u64 timeprev[4];
-static u64 now[4];
-static u32 delay[4];
 
 static u8 stickTimer = 0;
 
@@ -209,26 +210,10 @@ bool GuiTrigger::Left()
 			|| pad.stickX < -PADCAL
 			|| WPAD_StickX(0) < -PADCAL)
 	{
-		if(wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_LEFT)
-			|| pad.btns_d & PAD_BUTTON_LEFT || cpad.data.down & CTR_BUTTON_LEFT || cpad.data.down & CTR_STICK_LEFT)
-		{
-			timeprev[chan] = gettime();
-			delay[chan] = SCROLL_DELAY_INITIAL; // reset scroll delay
-			return true;
-		}
-
-		now[chan] = gettime();
-
-		if(diff_usec(timeprev[chan], now[chan]) > delay[chan])
-		{
-			timeprev[chan] = now[chan];
-			
-			if(delay[chan] == SCROLL_DELAY_INITIAL)
-				delay[chan] = SCROLL_DELAY_LOOP;
-			else if(delay[chan] > SCROLL_DELAY_DECREASE)
-				delay[chan] -= SCROLL_DELAY_DECREASE;
-			return true;
-		}
+		// pressed now, or the repeat of the arrows (the keys manager, keys.h)
+		bool pressed = wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_LEFT)
+			|| pad.btns_d & PAD_BUTTON_LEFT || cpad.data.down & CTR_BUTTON_LEFT || cpad.data.down & CTR_STICK_LEFT;
+		return KeyArrowStep(chan, pressed, true);
 	}
 	return false;
 }
@@ -244,26 +229,10 @@ bool GuiTrigger::Right()
 			|| pad.stickX > PADCAL
 			|| WPAD_StickX(0) > PADCAL)
 	{
-		if(wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_RIGHT)
-			|| pad.btns_d & PAD_BUTTON_RIGHT || cpad.data.down & CTR_BUTTON_RIGHT || cpad.data.down & CTR_STICK_RIGHT)
-		{
-			timeprev[chan] = gettime();
-			delay[chan] = SCROLL_DELAY_INITIAL; // reset scroll delay
-			return true;
-		}
-
-		now[chan] = gettime();
-
-		if(diff_usec(timeprev[chan], now[chan]) > delay[chan])
-		{
-			timeprev[chan] = now[chan];
-			
-			if(delay[chan] == SCROLL_DELAY_INITIAL)
-				delay[chan] = SCROLL_DELAY_LOOP;
-			else if(delay[chan] > SCROLL_DELAY_DECREASE)
-				delay[chan] -= SCROLL_DELAY_DECREASE;
-			return true;
-		}
+		// pressed now, or the repeat of the arrows (the keys manager, keys.h)
+		bool pressed = wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_RIGHT)
+			|| pad.btns_d & PAD_BUTTON_RIGHT || cpad.data.down & CTR_BUTTON_RIGHT || cpad.data.down & CTR_STICK_RIGHT;
+		return KeyArrowStep(chan, pressed, true);
 	}
 	return false;
 }
@@ -286,26 +255,10 @@ bool GuiTrigger::Up()
 			|| (cpad.data.down | cpad.data.held) & CTR_BUTTON_UP
 			|| (cpad.data.down | cpad.data.held) & CTR_STICK_UP)
 	{
-		if(wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_UP)
-			|| pad.btns_d & PAD_BUTTON_UP || cpad.data.down & CTR_BUTTON_UP || cpad.data.down & CTR_STICK_UP)
-		{
-			timeprev[chan] = gettime();
-			delay[chan] = SCROLL_DELAY_INITIAL; // reset scroll delay
-			return true;
-		}
-
-		now[chan] = gettime();
-
-		if(diff_usec(timeprev[chan], now[chan]) > delay[chan])
-		{
-			timeprev[chan] = now[chan];
-			
-			if(delay[chan] == SCROLL_DELAY_INITIAL)
-				delay[chan] = SCROLL_DELAY_LOOP;
-			else if(delay[chan] > SCROLL_DELAY_DECREASE)
-				delay[chan] -= SCROLL_DELAY_DECREASE;
-			return true;
-		}
+		// pressed now, or the repeat of the arrows (the keys manager, keys.h)
+		bool pressed = wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_UP)
+			|| pad.btns_d & PAD_BUTTON_UP || cpad.data.down & CTR_BUTTON_UP || cpad.data.down & CTR_STICK_UP;
+		return KeyArrowStep(chan, pressed, true);
 	}
 	return false;
 }
@@ -328,26 +281,10 @@ bool GuiTrigger::Down()
 			|| (cpad.data.down | cpad.data.held) & CTR_BUTTON_DOWN
 			|| (cpad.data.down | cpad.data.held) & CTR_STICK_DOWN)
 	{
-		if(wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_DOWN)
-			|| pad.btns_d & PAD_BUTTON_DOWN || cpad.data.down & CTR_BUTTON_DOWN || cpad.data.down & CTR_STICK_DOWN)
-		{
-			timeprev[chan] = gettime();
-			delay[chan] = SCROLL_DELAY_INITIAL; // reset scroll delay
-			return true;
-		}
-
-		now[chan] = gettime();
-
-		if(diff_usec(timeprev[chan], now[chan]) > delay[chan])
-		{
-			timeprev[chan] = now[chan];
-			
-			if(delay[chan] == SCROLL_DELAY_INITIAL)
-				delay[chan] = SCROLL_DELAY_LOOP;
-			else if(delay[chan] > SCROLL_DELAY_DECREASE)
-				delay[chan] -= SCROLL_DELAY_DECREASE;
-			return true;
-		}
+		// pressed now, or the repeat of the arrows (the keys manager, keys.h)
+		bool pressed = wpad->btns_d & (wiibtn | WPAD_CLASSIC_BUTTON_DOWN)
+			|| pad.btns_d & PAD_BUTTON_DOWN || cpad.data.down & CTR_BUTTON_DOWN || cpad.data.down & CTR_STICK_DOWN;
+		return KeyArrowStep(chan, pressed, true);
 	}
 	return false;
 }

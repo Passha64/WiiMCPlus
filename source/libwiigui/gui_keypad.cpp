@@ -10,6 +10,18 @@
 
 #include "gui.h"
 
+#include "look/look.h"
+
+// new look: the keys as the rows (the colour of a row, the chosen one's
+// colour with a light ring when pointed), in a panel as the windows'
+static GuiImage *LookKey(int w, bool over)
+{
+	LookBox *b = new LookBox(w, 40, over ? look.keyOn : look.key, 8);
+	if(over)
+		b->SetRing(look.ring, 2);
+	return b;
+}
+
 static char tmptxt[MAX_KEYBOARD_DISPLAY];
 
 static char * GetDisplayText(char * t)
@@ -51,14 +63,23 @@ GuiKeypad::GuiKeypad(char * t, u32 max)
 	memcpy(keys, thekeys, sizeof(thekeys));
 
 	keyTextbox = new GuiImageData(keyboard_textbox_png);
-	keyTextboxImg = new GuiImage(keyTextbox);
+	// the panel, as the windows' (tema-Messaggio): from 16 px above the
+	// text to 16 px under OK / Cancel
+	panelImg = new LookBox(width + 32, 407, look.popup, 16);
+	((LookBox *)panelImg)->SetRing(look.popupLine, 3);
+	panelImg->SetPosition(-16, -16);
+	this->Append(panelImg);
+
+	// the text: a field as the rows', a ring
+	keyTextboxImg = new LookBox(400, 40, look.field, 10);
+	((LookBox *)keyTextboxImg)->SetRing(look.popupLine, 2);
 	keyTextboxImg->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
 	keyTextboxImg->SetPosition(0, 0);
 	this->Append(keyTextboxImg);
 
-	kpText = new GuiText(GetDisplayText(kptextstr), 20, (GXColor){255, 255, 255, 0xff});
-	kpText->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	kpText->SetPosition(0, 13);
+	kpText = new GuiText(GetDisplayText(kptextstr), 20, look.text);
+	kpText->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+	kpText->SetPosition(0, 20 - height / 2);
 	this->Append(kpText);
 
 	key = new GuiImageData(keyboard_key_png);
@@ -69,9 +90,9 @@ GuiKeypad::GuiKeypad(char * t, u32 max)
 	trigA = new GuiTrigger;
 	trigA->SetSimpleTrigger(-1, WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A, PAD_BUTTON_A, CTR_BUTTON_A);
 	
-	keyBackImg = new GuiImage(keyMedium);
-	keyBackOverImg = new GuiImage(keyMediumOver);
-	keyBackText = new GuiText("Back", 20, (GXColor){255, 255, 255, 0xff});
+	keyBackImg = LookKey(80, false);
+	keyBackOverImg = LookKey(80, true);
+	keyBackText = new GuiText("Back", 18, look.text);
 	keyBack = new GuiButton(keyMedium->GetWidth(), keyMedium->GetHeight());
 	keyBack->SetImage(keyBackImg);
 	keyBack->SetImageOver(keyBackOverImg);
@@ -90,11 +111,11 @@ GuiKeypad::GuiKeypad(char * t, u32 max)
 			if(keys[i][j] != '\0')
 			{
 				txt[0] = keys[i][j];
-				keyImg[i][j] = new GuiImage(key);
-				keyImgOver[i][j] = new GuiImage(keyOver);
-				keyTxt[i][j] = new GuiText(txt, 20, (GXColor){255, 255, 255, 0xff});
-				keyTxt[i][j]->SetAlignment(ALIGN_CENTRE, ALIGN_BOTTOM);
-				keyTxt[i][j]->SetPosition(0, -10);
+				keyImg[i][j] = LookKey(40, false);
+				keyImgOver[i][j] = LookKey(40, true);
+				keyTxt[i][j] = new GuiText(txt, 20, look.text);
+				keyTxt[i][j]->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+				keyTxt[i][j]->SetPosition(0, -1);
 				keyBtn[i][j] = new GuiButton(key->GetWidth(), key->GetHeight());
 				keyBtn[i][j]->SetImage(keyImg[i][j]);
 				keyBtn[i][j]->SetImageOver(keyImgOver[i][j]);
@@ -120,6 +141,7 @@ GuiKeypad::~GuiKeypad()
 	delete kpText;
 	delete keyTextbox;
 	delete keyTextboxImg;
+	delete panelImg;
 	delete keyBackText;
 	delete keyBackImg;
 	delete keyBackOverImg;

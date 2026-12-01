@@ -1,0 +1,46 @@
+descrizione Salvando una radio si salva il nome che aveva nella lista (utente 24/11): vivo-radio.m3u la chiama "Radio dal vivo", il suo server "Radio dal vivo di prova"; in Preferiti va "Radio dal vivo"
+durata 150
+server smb radio
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+# cartelle: .., Musica, Video, zz-lingue, zz-tiled, zz-xsub, radio, vivo-radio (la lista si apre come lista: si sceglie la stazione, riga 1)
+# vivo-radio è la riga 7, fuori schermo (8 voci, 7 righe): la 6 e poi Giù
+punta-riga 6
+aspetta 500
+premi GIU
+aspetta 600
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 radio: playing on with
+aspetta 6000
+foto ascolto
+punta 200 410
+aspetta 500
+premi A
+aspetta 3000
+puntatore-via
+aspetta 1500
+punta 586 94
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+premi A
+aspetta 1500
+foto salvata
+premi B
+aspetta 1500
+fine
+atteso lists: save to a list: http://
+atteso " (
+vietato "Radio dal vivo di prova" (
+atteso userlists: Favourites saved (1 entries)

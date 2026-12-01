@@ -1,0 +1,37 @@
+descrizione Video SMB lento annullato con B: il menu risponde mentre si annulla, il video non parte da solo dietro; poi lo stesso video riaperto (server normale) parte
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+host lenta smb 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 2500
+foto apertura
+premi B
+aspetta-log 40000 gui: opening cancelled, back to the list
+host lenta smb 0
+aspetta 3000
+foto lista
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 Starting playback
+aspetta 4000
+foto stesso-video
+fine
+atteso gui: loading cancelled with B
+vietato DBG

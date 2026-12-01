@@ -14,6 +14,8 @@
 
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "look/look.h" // new look (docs/LOOK.md)
+#include "look/look_logo.h"
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "utils/gettext.h"
@@ -23,136 +25,105 @@ extern char curTheme[];
 
 static char name[] = "Diego A."; // a credit line (was a global in menu.cpp, used only here)
 
+// the drafts (sec-Crediti-A): the written logo with the version, then one
+// row per role (the role on the left in the accent colour, the names on the
+// right), the lines about the program under them
+#define CR_X     LOOK_MARGIN
+#define CR_W     (screenwidth - 2 * LOOK_MARGIN)
+#define CR_NAMES 186 // the names, from the row's left side
+
 static void CreditsWindow()
 {
-	int i = 0;
-	int y = 76;
-
 	GuiWindow *oldWindow = mainWindow;
 	GuiWindow creditsWindow(screenwidth, screenheight);
 
 	creditsWindow.Append(bgImg);
+	creditsWindow.Append(bgPic); // the theme's picture, if any
 
-	GuiImage logoImg(logo);
-	logoImg.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	logoImg.SetPosition(0, 30);
+	const int maxTexts = 32, maxBoxes = 8;
+	GuiText *txt[maxTexts];
+	LookBox *box[maxBoxes];
+	int nt = 0, nb = 0;
 
-	creditsWindow.Append(&logoImg);
+	// the logo as on the bar (one picture, look_logo.h), as big as a text of
+	// 30 px; the version in a pill, the IOS
+	int x = CR_X;
+	LookLogo logo(30);
+	logo.SetPosition(x, 44 - logo.Height() / 2);
+	creditsWindow.Append(&logo);
+	x += logo.Width();
+	x += 14;
+	txt[nt] = new GuiText(APPVERSION, 15, look.text);
+	int pw = txt[nt]->GetTextWidth() + 24;
+	box[nb] = new LookBox(pw, 26, look.track, 13);
+	box[nb]->SetPosition(x, 31);
+	creditsWindow.Append(box[nb]); nb++;
+	txt[nt]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	txt[nt]->SetPosition(x + 12, 44 - screenheight / 2); nt++;
+	x += pw + 12;
+	char iosVersion[30];
+	snprintf(iosVersion, sizeof(iosVersion), "IOS %d", IOS_GetVersion());
+	txt[nt] = new GuiText(iosVersion, 15, look.text2);
+	txt[nt]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
+	txt[nt]->SetPosition(x, 44 - screenheight / 2); nt++;
 
-	GuiWindow alignWindow(0, screenheight);
-	alignWindow.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	creditsWindow.Append(&alignWindow);
+	// the roles: the names one per line
+	struct { const char *role; const char *names[4]; } credits[] = {
+		{ "Programming",  { name, "Tantric \xc2\xb7 rodries", "Extrems \xc2\xb7 FFmpeg", "Passha64" } },
+		{ "Original artwork", { "Sam Mularczyk", NULL, NULL, NULL } },
+		{ "Original logo", { "Psyche & drmr", NULL, NULL, NULL } },
+		{ "SMB2/3",       { "libsmb2 (Ronnie Sahlberg)", NULL, NULL, NULL } },
+	};
+	int y = 70; // (was 76: room for the dedication)
+	for(int r = 0; r < 4; r++)
+	{
+		int lines = 0;
+		while(lines < 4 && credits[r].names[lines]) lines++;
+		int h = lines * 25 + 13;
+		box[nb] = new LookBox(CR_W, h, (r % 2) ? look.rowAlt : look.row, 10);
+		box[nb]->SetPosition(CR_X, y);
+		creditsWindow.Append(box[nb]); nb++;
+		txt[nt] = new GuiText(credits[r].role, 17, look.accent);
+		txt[nt]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
+		txt[nt]->SetPosition(CR_X + 16, y + 8); nt++;
+		for(int l = 0; l < lines; l++)
+		{
+			txt[nt] = new GuiText(credits[r].names[l], 19, look.text);
+			txt[nt]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
+			txt[nt]->SetPosition(CR_X + CR_NAMES, y + 6 + l * 25); nt++;
+		}
+		y += h + 3;
+	}
 
-	const int numEntries = 19; // was 15 for 18 texts: wrote past the array
-	GuiText *txt[numEntries];
-
+	// about the program, small and lighter, in the middle
 	char creditLine[200];
 	snprintf(creditLine, sizeof(creditLine), gettext("WiiMC+ %s by Passha64, made with the help of AI."), APPVERSION);
-
-	wchar_t appVersion[20];
-	swprintf(appVersion, 20, L"%s %s", gettext("Version"), APPVERSION);
-
-	char iosVersion[30];
-
-	snprintf(iosVersion, sizeof(iosVersion), "IOS: %d", IOS_GetVersion());
-
-	txt[i] = new GuiText(NULL, 16, (GXColor){255, 255, 255, 255});
-	txt[i]->SetWText(appVersion);
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition((screenwidth/2)-45,30); i++;
-
-	txt[i] = new GuiText(iosVersion, 16, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition((screenwidth/2)-45,56); i++;
-
-	txt[i] = new GuiText(" ", 16, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	txt[i]->SetPosition(0,y); i++; y+=44;
-
-	txt[i] = new GuiText("Programming", 20, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition(-15,y); i++;
-	txt[i] = new GuiText(name, 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++; y+=26;
-
-	txt[i] = new GuiText("Tantric", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++;
-	
-	txt[i] = new GuiText("|  rodries", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15+80,y); i++; y+=26;
-	
-	txt[i] = new GuiText("Extrems", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++;
-	
-	txt[i] = new GuiText("|  FFmpeg", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15+80,y); i++; y+=26;
-	
-	txt[i] = new GuiText("Passha64", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++; y+=36;
-	
-	txt[i] = new GuiText("Menu artwork", 20, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition(-15,y); i++;
-	txt[i] = new GuiText("Sam Mularczyk", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++; y+=26;
-	
-	txt[i] = new GuiText("Logo", 20, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition(-15,y); i++;
-	txt[i] = new GuiText("Psyche & drmr", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++; y+=26;
-
-	txt[i] = new GuiText("SMB2/3", 20, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	txt[i]->SetPosition(-15,y); i++;
-	txt[i] = new GuiText("libsmb2 (Ronnie Sahlberg)", 20, (GXColor){255, 255, 255, 255});
-	txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	txt[i]->SetPosition(15,y); i++; y+=44;
-
-	txt[i] = new GuiText("Based on WiiMC 3.1.0", 14, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	txt[i]->SetPosition(0,y); i++; y+=22;
-
-	txt[i] = new GuiText(creditLine, 14, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	txt[i]->SetPosition(0,y);
-	txt[i]->SetWrap(true, 500); i++; y+=22;
-
-	txt[i] = new GuiText("Free software under the GNU GPL v3 (libsmb2: LGPL 2.1).", 14, (GXColor){160, 160, 160, 255});
-	txt[i]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	txt[i]->SetPosition(0,y);
-	txt[i]->SetWrap(true, 500);
-
-	for(i=0; i < numEntries; i++)
-		alignWindow.Append(txt[i]);
-
-	GuiText backBtnTxt("Go back", 18, (GXColor){255, 255, 255, 255});
-	backBtnTxt.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnTxt.SetPosition(-6, 10);
-	GuiImage backBtnImg(btnBottom);
-	GuiImage backBtnImgOver(btnBottomOver);
-	if(screenwidth > 640) {
-		backBtnImg.SetScaleX(1.112f);
-		backBtnImgOver.SetScaleX(1.112f);
+	const char *foot[3] = { "Based on WiiMC 3.1.0", creditLine, "Free software under the GNU GPL v3 (libsmb2: LGPL 2.1)." };
+	y += 8; // (was 14: room for the dedication under them)
+	for(int k = 0; k < 3; k++)
+	{
+		txt[nt] = new GuiText(foot[k], 14, look.text2);
+		txt[nt]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+		txt[nt]->SetPosition(0, y);
+		txt[nt]->SetMaxWidth(CR_W);
+		nt++; y += 18;
 	}
-	GuiImage backBtnArrow(arrowRightSmall);
-	backBtnArrow.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	backBtnArrow.SetPosition(backBtnTxt.GetTextWidth()/2 + 6, 11);
-	GuiButton backBtn(screenwidth, btnBottom->GetHeight());
-	backBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	backBtn.SetPosition(0, 0);
-	backBtn.SetLabel(&backBtnTxt);
-	backBtn.SetImage(&backBtnImg);
-	backBtn.SetImageOver(&backBtnImgOver);
-	backBtn.SetIcon(&backBtnArrow);
+
+	// the author's dedication (user 28/11), as written: not translated
+	const char *ded[2] = { "Dedicato al mio dolce cioccolatino:", "senza di te questo software sarebbe amaro." };
+	for(int k = 0; k < 2; k++)
+	{
+		txt[nt] = new GuiText(ded[k], 15, look.accent);
+		txt[nt]->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+		txt[nt]->SetPosition(0, y + 6 + k * 18);
+		txt[nt]->SetMaxWidth(CR_W);
+		nt++;
+	}
+
+	for(int k = 0; k < nt; k++)
+		creditsWindow.Append(txt[k]);
+
+	LookBackBar backBtn("Go back"); // drawn, new look (docs/LOOK.md)
 	backBtn.SetTrigger(trigA);
 	backBtn.SetTrigger(trigB);
 
@@ -165,7 +136,8 @@ static void CreditsWindow()
 	while(creditsThreadHalt == 0)
 	{
 		usleep(THREAD_SLEEP);
-		
+		SIM_FRAME();
+
 		if(backBtn.GetState() == STATE_CLICKED)
 			break;
 	}
@@ -178,14 +150,19 @@ static void CreditsWindow()
 		ApplyTheme(); // theme=dynamic: another theme
 	}
 
-	for(i=0; i < numEntries; i++)
-		delete txt[i];
+	for(int k = 0; k < nt; k++)
+		delete txt[k];
+	for(int k = 0; k < nb; k++)
+		delete box[k];
 
 /*	FILE* fp = fopen("sd1:/REGS_VI.bin", "wb");
 	fwrite((void*)0xCC002000, 1, 0x40, fp);
 	fclose(fp); */
 }
 
+#ifdef WIIMC_SIM
+void SimCreditsWindow() { CreditsWindow(); } // tools/sim: the screen "crediti"
+#else
 void *CreditsThread(void *arg)
 {
 	while(1)
@@ -218,3 +195,4 @@ void DisplayCredits(void *ptr)
 	logoBtn->ResetState();
 	ResumeCreditsThread();
 }
+#endif

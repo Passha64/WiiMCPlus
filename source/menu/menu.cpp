@@ -25,10 +25,24 @@
 #include <dirent.h>
 
 #include "libwiigui/gui.h"
+#include "bootlog.h"
+#include "menu_trackpanel.h"
 #include "menu.h"
-#include "menu_internal.h" // names shared with the other menu files
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
+#include "threads.h"
+#include "menu_screenarea.h"
+#include "menu_draw.h"
+#include "player_state.h"
+#include "menu_internal.h"
+#include "menu_bootscreen.h" // the start-up screen
+#include "menu_userlists.h" // the star of the TV bar: SaveChannelPanel
+#include "userlists.h"
+#include "menu_topbar.h" // the bar of the areas, new look
+#include "look/look.h"
+#include "look/look_infopopup.h"
 #include "menu_settings.h" // MenuSettings, MenuSettingsSection (fix200)
 #include "wiimc.h"
+#include "video.h" // Video576pOn
 #include "settings.h"
 #include "player.h"
 #include "fileop.h"
@@ -80,30 +94,23 @@ extern int streamurl_changed;
 extern int streamname_changed;
 extern int wii_error; // to display a specific error when loading fails
 
+// the station playing renamed in its list (menu_userlists.cpp): its new
+// name on the player and the strip now (user 25/11: the old one stayed)
+void NowPlayingRenamed(const char *url, const char *name)
+{
+	if(!url || !name || !name[0] || strcmp(url, loadedFile) != 0)
+		return;
+	snprintf(loadedFileDisplay, sizeof(loadedFileDisplay), "%s", name);
+	loadedNameFromList = true;
+	streamname_changed = 1; // the lines of the radio written again (UpdateGUI)
+	printf("radio: the station playing is now called \"%s\"\n", name);
+}
+
 // frequently used objects
 
-GuiImageData *bg = NULL;
-GuiImageData *navDivider = NULL;
-GuiImageData *btnBottom = NULL;
-GuiImageData *btnBottomOver = NULL;
-GuiImageData *arrowRightSmall = NULL;
 static GuiImageData *pointer[4] = { NULL, NULL, NULL, NULL };
 static const u8 *pointerImg[4] = { NULL, NULL, NULL, NULL };
 static const u8 *pointerGrabImg[4] = { NULL, NULL, NULL, NULL };
-GuiImageData *throbber = NULL;
-GuiImageData *progressLeft = NULL;
-GuiImageData *progressMid = NULL;
-GuiImageData *progressRight = NULL;
-GuiImageData *progressEmpty = NULL;
-static GuiImageData *progressShortEmpty = NULL;
-GuiImageData *progressLongEmpty = NULL;
-GuiImageData *progressLine = NULL;
-GuiImageData *volumeTop = NULL;
-GuiImageData *volumeMid = NULL;
-GuiImageData *volumeBottom = NULL;
-GuiImageData *volumeEmpty = NULL;
-GuiImageData *volumeLine = NULL;
-GuiImage *disabled = NULL;
 GuiTrigger *trigA = NULL;
 static GuiTrigger *trigHeldA = NULL;
 GuiTrigger *trigB = NULL;
@@ -147,12 +154,10 @@ static GuiText *statusText = NULL;
 
 // Home pressed in the file browser while a video is paused in the background:
 // close that video instead of exiting (handled by MenuBrowse)
-volatile bool closeVideoRequested = false;
-volatile bool stopAudioRequested = false; // Home while music plays: stop it (handled in MenuBrowse)
 u64 browseEnterTime = 0; // ignore Home right after leaving the video
 
 // debug panel, top left of the video (settings.xml debug = 2..4)
-#define DEBUG_LINES 5
+#define DEBUG_LINES 6 // frames, video/audio, memory, cache (two lines), network
 static GuiWindow *debugPanel = NULL;
 static GuiImage *debugPanelBg = NULL;
 static GuiText *debugLine[DEBUG_LINES];
@@ -166,24 +171,7 @@ static GuiText *statusPopupMsg = NULL;
 static GuiImage *statusPopupThrobber = NULL;
 
 
-GuiImageData *actionbarLeft = NULL;
-GuiImageData *actionbarMid = NULL;
-GuiImageData *actionbarRight = NULL;
-GuiImageData *actionbarBackward = NULL;
-GuiImageData *actionbarPause = NULL;
-GuiImageData *actionbarPlay = NULL;
-GuiImageData *actionbarForward = NULL;
-GuiImageData *actionbarPrev = NULL;
-GuiImageData *actionbarNext = NULL;
-static GuiImageData *actionbarRotate = NULL;
-GuiImageData *actionbarSingle = NULL;
-GuiImageData *actionbarContinuous = NULL;
-GuiImageData *actionbarShuffle = NULL;
-GuiImageData *actionbarLoop = NULL;
-GuiImageData *actionbarPlaylist = NULL;
-static GuiImageData *actionbarClose = NULL;
-GuiImageData *actionbarVolume = NULL;
-GuiImageData *actionbarThrough = NULL;
+// the images shared by the screens and bars: menu_images.cpp (SetupImages)
 
 GuiText *fileYear = NULL;
 GuiText *fileInfo = NULL;
@@ -193,6 +181,7 @@ bool nowPlayingSet = false;
 
 static GuiImage *navDividerImg = NULL;
 GuiImage *bgImg = NULL;
+GuiImage *bgPic = NULL;
 static GuiTooltip *logoBtnTip = NULL;
 GuiImageData *logo = NULL;
 static GuiImage *logoBtnImg = NULL;
@@ -230,25 +219,28 @@ static GuiImage *settingsBtnHighlightImg = NULL;
 
 int menuCurrent = -1;
 int menuPrevious = MENU_BROWSE_VIDEOS;
+// the area the music player was opened from (a file list): its lit tab, its
+// path and where B goes back. Not menuPrevious: through the settings that
+// became the settings, and B looped player <-> settings (user 28/11, radio)
+int menuPlayerFrom = MENU_BROWSE_MUSIC;
 static int menuUndo = MENU_BROWSE_VIDEOS;
 
 // threads
 static lwp_t guithread = LWP_THREAD_NULL;
+extern "C" lwp_t GuiThreadId() { return guithread; } // menu_draw.cpp: DrawCheckThread
 lwp_t progressthread = LWP_THREAD_NULL;
 lwp_t screensaverthread = LWP_THREAD_NULL;
 lwp_t creditsthread = LWP_THREAD_NULL;
 lwp_t thumbthread = LWP_THREAD_NULL;
-static lwp_t watchdogthread = LWP_THREAD_NULL;
 static lwp_t mainthread = LWP_THREAD_NULL;
 static volatile u32 guiTurns = 0;
-static u8 watchdogstack[GUITH_STACK] ATTRIBUTE_ALIGN (32);
 
 int progressThreadHalt = 0;
 int screensaverThreadHalt = 0;
 int creditsThreadHalt = 0;
 int thumbThreadHalt = 0;
 
-static int guiHalt = 0;
+static volatile int guiHalt = 0; // read by the GUI thread, set by the others (volatile: 21/11)
 bool guiShutdown = true;
 int showProgress = 0;
 
@@ -304,36 +296,7 @@ static void UpdateMenuImages(int oldBtn, int newBtn)
 	if(newBtn > MENU_SETTINGS)
 		newBtn = MENU_SETTINGS;
 
-	if(oldBtn == newBtn)
-		return; // do nothing
-
-	switch(oldBtn)
-	{
-		case MENU_BROWSE_VIDEOS:
-			videosBtn->SetImage(videosBtnImg); break;
-		case MENU_BROWSE_MUSIC:
-			musicBtn->SetImage(musicBtnImg); break;
-		case MENU_DVD:
-			dvdBtn->SetImage(dvdBtnImg); break;
-		case MENU_BROWSE_ONLINEMEDIA:
-			onlineBtn->SetImage(onlineBtnImg); break;
-		case MENU_SETTINGS:
-			settingsBtn->SetImage(settingsBtnImg); break;
-	}
-
-	switch(newBtn)
-	{
-		case MENU_BROWSE_VIDEOS:
-			videosBtn->SetImage(videosBtnOnImg); break;
-		case MENU_BROWSE_MUSIC:
-			musicBtn->SetImage(musicBtnOnImg); break;
-		case MENU_DVD:
-			dvdBtn->SetImage(dvdBtnOnImg); break;
-		case MENU_BROWSE_ONLINEMEDIA:
-			onlineBtn->SetImage(onlineBtnOnImg); break;
-		case MENU_SETTINGS:
-			settingsBtn->SetImage(settingsBtnOnImg); break;
-	}
+	TopBarShowArea(newBtn);
 }
 
 void SaveFolder()
@@ -341,24 +304,23 @@ void SaveFolder()
 	if(WiiSettings.lockFolders)
 		return;
 
-	switch(browser.menu)
-	{
-		case MENU_BROWSE_VIDEOS:
-			strcpy(WiiSettings.videosFolder, browser.dir);
-			break;
-		case MENU_BROWSE_MUSIC:
-			strcpy(WiiSettings.musicFolder, browser.dir);
-			break;
-		case MENU_BROWSE_ONLINEMEDIA:
-			strcpy(WiiSettings.onlinemediaFolder, browser.dir);
-			break;
-	}
+	// the setting of this area (filebrowser.cpp, docs/NAVIGATION.md)
+	char *areaFolder = AreaFolderSetting(browser.menu);
+	if(areaFolder)
+		strcpy(areaFolder, browser.dir);
+}
+
+static void NotePlayerFrom(int menu)
+{
+	if(menu == MENU_PLAYER && menuCurrent < MENU_PLAYER)
+		menuPlayerFrom = menuCurrent; // from settings: the area it had before
 }
 
 void ChangeMenuNoHistory(int menu)
 {
 	if(menu == menuCurrent)
 		return;
+	NotePlayerFrom(menu);
 
 	SaveFolder();
 	UpdateMenuImages(menuCurrent, menu);
@@ -369,6 +331,7 @@ void ChangeMenu(int menu)
 {
 	if(menu == menuCurrent)
 		return;
+	NotePlayerFrom(menu);
 
 	SaveFolder();
 	menuUndo = menuPrevious;
@@ -383,6 +346,12 @@ void UndoChangeMenu()
 	UpdateMenuImages(menuCurrent, menuPrevious);
 	menuCurrent = menuPrevious;
 	menuPrevious = menuUndo;
+}
+
+void MenuDeviceGone(int device, bool fileDropped)
+{
+	if(fileDropped && menuCurrent == MENU_DVD && (device == DEVICE_USB || device == DEVICE_DVD))
+		UndoChangeMenu();
 }
 
 static void ChangeMenu(void *ptr, int menu)
@@ -419,22 +388,34 @@ static void ChangeMenuSettings(void *ptr) { ChangeMenu(ptr, MENU_SETTINGS); }
 // nobody else is changing it, as before.
 #define GUI_HOLDERS 8
 static lwp_t guiHolders[GUI_HOLDERS];
+static int guiHolderDepth[GUI_HOLDERS]; // how many SuspendGui of that thread are open
 static int guiHolderCount = 0;
 
-static void GuiHolderAdd(lwp_t t)
+// t asks to stop the GUI once more; returns how many times it holds it now
+static int GuiHolderAdd(lwp_t t)
 {
 	u32 level;
+	int depth = 1;
 	_CPU_ISR_Disable(level);
 	bool found = false;
 	for(int i = 0; i < guiHolderCount; i++)
-		if(guiHolders[i] == t) { found = true; break; }
+		if(guiHolders[i] == t) { depth = guiHolderDepth[i]; found = true; break; }
+	// (not counted: the menus rely on a second SuspendGui of the same thread
+	// being the same stop, HideScreen in menu_settings.cpp leaves it stopped
+	// for the next one; counted, one ResumeGui left the GUI stopped for good:
+	// settings, bench 21/11)
 	if(!found && guiHolderCount < GUI_HOLDERS)
-		guiHolders[guiHolderCount++] = t;
+	{
+		guiHolders[guiHolderCount] = t;
+		guiHolderDepth[guiHolderCount++] = 1;
+	}
 	_CPU_ISR_Restore(level);
+	return depth;
 }
 
-// forgets t; returns how many threads are still changing the GUI
-static int GuiHolderRemove(lwp_t t)
+// t gives back one of its stops (all of them: whole); returns how many
+// threads still hold the GUI
+static int GuiHolderRemove(lwp_t t, bool whole = false)
 {
 	u32 level;
 	_CPU_ISR_Disable(level);
@@ -442,7 +423,12 @@ static int GuiHolderRemove(lwp_t t)
 	{
 		if(guiHolders[i] == t)
 		{
-			guiHolders[i] = guiHolders[--guiHolderCount];
+			if(whole || --guiHolderDepth[i] <= 0)
+			{
+				--guiHolderCount;
+				guiHolders[i] = guiHolders[guiHolderCount];
+				guiHolderDepth[i] = guiHolderDepth[guiHolderCount];
+			}
 			break;
 		}
 	}
@@ -451,14 +437,30 @@ static int GuiHolderRemove(lwp_t t)
 	return left;
 }
 
+static bool GuiHeldBy(lwp_t t)
+{
+	u32 level;
+	bool found = false;
+	_CPU_ISR_Disable(level);
+	for(int i = 0; i < guiHolderCount; i++)
+		if(guiHolders[i] == t) { found = true; break; }
+	_CPU_ISR_Restore(level);
+	return found;
+}
+
+// a SuspendGui inside another of the same thread gives the GUI back at the
+// inner ResumeGui (not counted: see GuiHolderAdd); the window changes after
+// it are covered anyway, the windows stop the GUI themselves (GuiChangeBegin)
 void ResumeGui()
 {
+	if(LWP_GetSelf() == guithread)
+		return; // (as SuspendGui)
 	int left = GuiHolderRemove(LWP_GetSelf());
 
 	if(guithread == LWP_THREAD_NULL || guiShutdown)
 		return;
 	if(left > 0)
-		return; // another thread is still changing elements: it restarts the GUI
+		return; // another thread (or this one, further out) is still changing elements
 
 	guiHalt = 0;
 	LWP_ResumeThread (guithread);
@@ -475,8 +477,8 @@ void ResumeGui()
  ***************************************************************************/
 void SuspendGui()
 {
-	if(guithread == LWP_THREAD_NULL)
-		return;
+	if(guithread == LWP_THREAD_NULL || LWP_GetSelf() == guithread)
+		return; // the GUI thread cannot wait for itself
 
 	GuiHolderAdd(LWP_GetSelf());
 	guiHalt = 1;
@@ -497,7 +499,43 @@ void SuspendGui()
 static void SuspendGuiHandOver()
 {
 	SuspendGui();
-	GuiHolderRemove(LWP_GetSelf());
+	GuiHolderRemove(LWP_GetSelf(), true); // all of this thread's stops
+}
+
+// A window on screen changed from a thread that is not the GUI's
+// (gui_window.cpp: Append, Insert, Remove). The list of a window is a vector:
+// a change while the GUI thread runs through it in Draw can move it in
+// memory, and that frame is drawn from freed memory, an element drawn with
+// its old parent: one frame of things in the wrong place (the icon of Online
+// Media, the radio's logo big, white shapes opening folders: user's videos,
+// 18/11 and 21/11). 32 such changes had no SuspendGui: now the window stops
+// the GUI itself for the change. Returns whether it did (GuiChangeEnd then).
+bool GuiChangeBegin()
+{
+	lwp_t self = LWP_GetSelf();
+	if(guithread == LWP_THREAD_NULL || guiShutdown || self == guithread)
+		return false; // the GUI thread itself: it is not drawing now
+	if(GuiHeldBy(self))
+		return false; // already stopped by this thread: it restarts it
+	if(guiHalt && guiHolderCount == 0 && LWP_ThreadIsSuspended(guithread))
+		return false; // handed over (a video): nobody restarts it under us
+	// (stopped by another thread: counted too, so its ResumeGui does not
+	// restart the GUI in the middle of this change)
+	if(BrowserLockHeldByMe())
+	{
+		// the GUI thread may be waiting for that lock in its Update: stopping
+		// it now would never end. Left as before, and written in the log
+		printf("gui: a window changed while the browser lock is held (GUI not stopped)\n");
+		return false;
+	}
+	SuspendGui();
+	return true;
+}
+
+void GuiChangeEnd(bool stopped)
+{
+	if(stopped)
+		ResumeGui();
 }
 
 static u64 reloadTimer = 0;
@@ -518,7 +556,17 @@ extern "C" void DoMPlayerGuiDraw()
 	if(menuMode != 1)
 		return;
 
+	extern bool videoGuiVolumeOnly; // input.cpp: + / - with the bar hidden
+	if(videoGuiVolumeOnly)
+	{
+		if(volumePopup) volumePopup->Draw();
+		if(infoPopup) infoPopup->Draw(); // Down / Up: the audio track, the subtitles
+		return;
+	}
+
 	mainWindow->Draw();
+	if(volumePopup) volumePopup->Draw(); // look.h
+	if(infoPopup) infoPopup->Draw(); // look_infopopup.h
 	mainWindow->DrawTooltip(); // the video bar's tooltips (fix287; WiiMC had taken them off)
 
 	if(userInput[0].wpad->ir.valid)
@@ -540,12 +588,12 @@ extern "C" void DoMPlayerGuiDraw()
 	{
 		mainWindow->SetVisible(true);
 		mainWindow->SetState(STATE_DEFAULT);
-		HideVideoVolumeLevelBar();
 		statusText->SetVisible(false);
 		// SetVisible(true) above made every child visible, the popup too;
 		// it must only show while MPlayer is actively updating it
 		statusPopup->SetVisible(false);
 		debugPanel->SetVisible(WiiSettings.debug >= 2 && WiiSettings.debug <= 4);
+		VideobarShown(); // what the bar's layout hides (menu_videobar.cpp)
 	}
 
 	if(videoPaused != Player_IsPaused())
@@ -561,7 +609,6 @@ char banner_path[1024] = { 0 };
 extern char onlineBNR[];
 
 //Try to avoid crash when loading files and suddenly starting the SS
-//static bool isLoadingFile = false;
 
 // 1 / 2 (R / L on the GameCube pad and on the Classic Controller; fix184:
 // on the Classic they were X / Y, R / L are handier, user's choice): the
@@ -590,12 +637,12 @@ static bool MusicToOpen()
 
 static void AreaKeys()
 {
-	static u64 oneDownAt = 0;  // 1 (R) went down, not yet up: when
-	static bool oneHoldDone = false; // the hold opened the player
+	// 1 (R): a short press or held (the keys manager, keys.h)
+	static KeyHold one = KEY_HOLD(ONE_HOLD_MS, "1 (the music player)");
 
 	if(mainWindow->GetState() == STATE_DISABLED || menuCurrent == MENU_PLAYER)
 	{
-		oneDownAt = 0; // a press seen here is not ours (in the player 1 changes song)
+		KeyHoldReset(&one); // a press seen here is not ours (in the player 1 changes song)
 		return;
 	}
 
@@ -603,19 +650,16 @@ static void AreaKeys()
 	u32 oneW = WPAD_BUTTON_1 | WPAD_CLASSIC_BUTTON_FULL_R;
 	if(userInput[0].wpad->btns_d & oneW || userInput[0].pad.btns_d & PAD_TRIGGER_R)
 	{
-		oneDownAt = gettime();
-		oneHoldDone = false;
+		KeyHoldDown(&one);
 	}
-	else if(oneDownAt && (userInput[0].wpad->btns_u & oneW || userInput[0].pad.btns_u & PAD_TRIGGER_R))
+	else if(KeyHoldIsDown(&one) && (userInput[0].wpad->btns_u & oneW || userInput[0].pad.btns_u & PAD_TRIGGER_R))
 	{
-		if(!oneHoldDone)
+		if(KeyHoldUp(&one))
 			dir = 1; // a short press: next area, as before
-		oneDownAt = 0;
 	}
-	else if(oneDownAt && !oneHoldDone && diff_usec(oneDownAt, gettime()) >= ONE_HOLD_MS * 1000 &&
-		MusicToOpen())
+	else if(KeyHoldDue(&one) && MusicToOpen())
 	{
-		oneHoldDone = true;
+		KeyHoldTaken(&one);
 		if(screensaverThreadHalt != 0) // as below
 			ChangeMenu(MENU_PLAYER);
 		return;
@@ -672,6 +716,12 @@ static void *GuiThread (void *arg)
 		{ static int n = 0; if(++n % 60 == 0) HeapCheck("gui thread"); } // diagnostics (debug 4)
 		{ static int m = 0; if(++m % 30 == 0) HeapLogBadFrees(); } // refused free() calls (fix147)
 
+		DrawSafePoint(); // the last frame is finished: things can change now (docs/DRAWING.md)
+
+		// 576p During Videos Only: nothing plays any more, the usual picture
+		if(WiiSettings.force576p == 2 && Video576pOn() && !Player_IsPlaying() && Player_HasGuiControl())
+			Video576pApply(false);
+
 		if(guiHalt == 1)
 			LWP_SuspendThread(guithread);
 
@@ -679,6 +729,7 @@ static void *GuiThread (void *arg)
 			break;
 
 		guiTurns++; // the watchdog checks that this keeps moving
+		ScreenAreaApplyIfChanged(); // the visible area changed (calibration): drawn with it from now on
 
 		//Tiled rendering might be out of the question pero que tal para el screensaver??
 		//if(!screensaverThreadHalt) {
@@ -705,17 +756,11 @@ static void *GuiThread (void *arg)
 		mainWindow->Update(&userInput[2]);
 		mainWindow->Update(&userInput[1]);
 		mainWindow->Update(&userInput[0]);
+		AreaKeys(); // 1 / 2: next / previous area
 		
-		GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
-		GX_SetColorUpdate(GX_TRUE);
+		DrawSetup2D(); // no depth test (menu_draw.cpp)
 		GX_DrawDone();
-		if (flip_pending) {
-			VIDEO_SetNextFramebuffer(xfb[whichfb]);
-			VIDEO_Flush();
-			whichfb ^= 1;
-			flip_pending = false;
-			VIDEO_WaitVSync();
-		}
+		DrawFlip(); // the only swap of the screen buffers (menu_draw.cpp)
 		int half_ht = vmode->efbHeight; // >> 2 causes trouble, but let's not do height.
 		int half_wh = vmode->fbWidth / 2;
 		bool pad_wh = (half_wh / 8) % 2;
@@ -732,8 +777,6 @@ static void *GuiThread (void *arg)
 			//! render everything
 			mainWindow->Draw();
 			DrawDimVeil();
-
-		AreaKeys(); // 1 / 2: next / previous area
 
             u32 xfb_offset = (((vmode->fbWidth * VI_DISPLAY_PIX_SZ) * (vmode->xfbHeight / 2)) * y) + ((half_wh * VI_DISPLAY_PIX_SZ) * x);
 			GX_CopyDisp((void *)((u32)xfb[whichfb] + xfb_offset), GX_TRUE);
@@ -763,8 +806,19 @@ static void *GuiThread (void *arg)
 				SetVIscaleback();
 		}
 		
+		// keys and their actions first, then the drawing: nothing changes
+		// while the chip draws (docs/DRAWING.md)
 		UpdatePads();
+		DoRumble(0);
+		mainWindow->Update(&userInput[3]);
+		mainWindow->Update(&userInput[2]);
+		mainWindow->Update(&userInput[1]);
+		mainWindow->Update(&userInput[0]);
+
+		AreaKeys(); // 1 / 2: next / previous area
+
 		mainWindow->Draw();
+		if(volumePopup) volumePopup->Draw(); // on top of everything (look.h)
 		DrawDimVeil();
 
 		if (mainWindow->GetState() != STATE_DISABLED)
@@ -773,14 +827,7 @@ static void *GuiThread (void *arg)
 		if(userInput[0].wpad->ir.valid)
 			Menu_DrawImg(userInput[0].wpad->ir.x-48, userInput[0].wpad->ir.y-48,
 				96, 96, pointer[0]->GetImage(), userInput[0].wpad->ir.angle, 1, 1, 255, GX_TF_RGBA8);
-		
-		DoRumble(0);
-		mainWindow->Update(&userInput[3]);
-		mainWindow->Update(&userInput[2]);
-		mainWindow->Update(&userInput[1]);
-		mainWindow->Update(&userInput[0]);
 
-		AreaKeys(); // 1 / 2: next / previous area
 		//! render to screen
 		Menu_Render();
 	}
@@ -819,16 +866,9 @@ static void *GuiThread (void *arg)
 					break;
 				}
 				
-				GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
-				GX_SetColorUpdate(GX_TRUE);
+				DrawSetup2D(); // no depth test (menu_draw.cpp)
 				GX_DrawDone();
-				if (flip_pending) {
-					VIDEO_SetNextFramebuffer(xfb[whichfb]);
-					VIDEO_Flush();
-					whichfb ^= 1;
-					flip_pending = false;
-					VIDEO_WaitVSync();
-				}
+				DrawFlip(); // the only swap of the screen buffers (menu_draw.cpp)
 				
 				int half_ht = vmode->efbHeight; // >> 2 causes trouble, but let's not do height.
 				int half_wh = vmode->fbWidth / 2;
@@ -956,22 +996,13 @@ static void *GuiThread (void *arg)
 		if(RemoteHomePressed(&menuHome) ||
 				userInput[0].pad.btns_d & PAD_BUTTON_START || userInput[0].cpad.data.down & CTR_BUTTON_START)
 		{
-			// Home closes what is playing first, then the app:
-			// a video paused behind the browser -> close it; music playing ->
-			// stop it; nothing left -> exit as before
+			// Home closes what is playing first, then the app: the player
+			// manager decides (player_state.cpp, docs/PLAYER-STATE.md)
 			bool inBrowser = (menuCurrent == MENU_BROWSE_VIDEOS || menuCurrent == MENU_BROWSE_MUSIC ||
 				menuCurrent == MENU_BROWSE_ONLINEMEDIA || menuCurrent == MENU_PLAYER);
+			bool justEntered = diff_usec(browseEnterTime, gettime()) <= 800000;
 
-			if(closeVideoRequested || stopAudioRequested)
-				; // still being handled
-			else if(inBrowser && VideoImgVisible())
-			{
-				if(diff_usec(browseEnterTime, gettime()) > 800000)
-					closeVideoRequested = true;
-			}
-			else if(inBrowser && Player_IsPlaying() && Player_IsAudioOnly())
-				stopAudioRequested = true;
-			else
+			if(PlayerOnHome(inBrowser, justEntered) == PLAYER_HOME_EXIT)
 				ExitRequested = true; // exit program
 		}
 			//ResumeScreensaverThread(); // for quicker testing
@@ -988,16 +1019,9 @@ static void *GuiThread (void *arg)
 			} else {
 				for(i = 0; i <= 255; i += 15)
 				{
-					GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
-					GX_SetColorUpdate(GX_TRUE);
+					DrawSetup2D(); // no depth test (menu_draw.cpp)
 					GX_DrawDone();
-					if (flip_pending) {
-						VIDEO_SetNextFramebuffer(xfb[whichfb]);
-						VIDEO_Flush();
-						whichfb ^= 1;
-						flip_pending = false;
-						VIDEO_WaitVSync();
-					}
+					DrawFlip(); // the only swap of the screen buffers (menu_draw.cpp)
 					int half_ht = vmode->efbHeight; // >> 2 causes trouble, but let's not do height.
 					int half_wh = vmode->fbWidth / 2;
 					bool pad_wh = (half_wh / 8) % 2;
@@ -1049,151 +1073,12 @@ extern "C" void ShutdownGui()
 
 	while(menuMode != 1)
 		usleep(100); // wait for GUI mode to switch
+
+	// the menu has stopped drawing: from now on MPlayer's frames are shown
+	DrawSwapOwnerSet(DRAW_OWNER_PLAYER, "a video takes the screen");
 }
 
 
-/****************************************************************************
- * OnScreenKeyboard
- *
- * Opens an on-screen keyboard window, with the data entered being stored
- * into the specified variable.
- ***************************************************************************/
-bool OnScreenKeyboard(char *var, u32 maxlen)
-{
-	int save = -1;
-
-	GuiKeyboard keyboard(var, maxlen);
-
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-
-	GuiText okBtnTxt("OK", 20, (GXColor){255, 255, 255, 255});
-	GuiImage okBtnImg(&btnOutline);
-	GuiImage okBtnImgOver(&btnOutlineOver);
-	GuiButton okBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-
-	okBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	okBtn.SetPosition(25, -25);
-
-	okBtn.SetLabel(&okBtnTxt);
-	okBtn.SetImage(&okBtnImg);
-	okBtn.SetImageOver(&okBtnImgOver);
-	okBtn.SetTrigger(trigA);
-	okBtn.SetEffectGrow();
-
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-	cancelBtn.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
-	cancelBtn.SetPosition(-25, -25);
-	cancelBtn.SetLabel(&cancelBtnTxt);
-	cancelBtn.SetImage(&cancelBtnImg);
-	cancelBtn.SetImageOver(&cancelBtnImgOver);
-	cancelBtn.SetTrigger(trigA);
-	cancelBtn.SetEffectGrow();
-
-	keyboard.Append(&okBtn);
-	keyboard.Append(&cancelBtn);
-
-	SuspendGui();
-	mainWindow->SetState(STATE_DISABLED);
-	mainWindow->Append(disabled);
-	mainWindow->Append(&keyboard);
-	ResumeGui();
-
-	while(save == -1)
-	{
-		usleep(THREAD_SLEEP);
-
-		if(okBtn.GetState() == STATE_CLICKED)
-			save = 1;
-		else if(cancelBtn.GetState() == STATE_CLICKED || userInput[0].pad.btns_d == PAD_BUTTON_B ||
-				userInput[0].cpad.data.down & CTR_BUTTON_B ||
-				userInput[0].wpad->btns_d & WPAD_CLASSIC_BUTTON_B) // Wii U Pro Controller
-			save = 0;
-	}
-
-	if(save)
-		snprintf(var, maxlen+1, "%s", keyboard.kbtextstr);
-
-	SuspendGui();
-	mainWindow->Remove(&keyboard);
-	mainWindow->Remove(disabled);
-	mainWindow->SetState(STATE_DEFAULT);
-	ResumeGui();
-
-	return save;
-}
-
-bool OnScreenKeypad(char *var, u32 maxlen, bool enableNegative)
-{
-	int save = -1;
-
-	GuiKeypad keypad(var, maxlen);
-	
-	if(enableNegative)
-		keypad.EnableNegative();
-
-	GuiImageData btnOutline(button_png);
-	GuiImageData btnOutlineOver(button_over_png);
-
-	GuiText okBtnTxt("OK", 20, (GXColor){255, 255, 255, 255});
-	GuiImage okBtnImg(&btnOutline);
-	GuiImage okBtnImgOver(&btnOutlineOver);
-	GuiButton okBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-
-	okBtn.SetAlignment(ALIGN_LEFT, ALIGN_BOTTOM);
-	okBtn.SetPosition(25, -25);
-
-	okBtn.SetLabel(&okBtnTxt);
-	okBtn.SetImage(&okBtnImg);
-	okBtn.SetImageOver(&okBtnImgOver);
-	okBtn.SetTrigger(trigA);
-	okBtn.SetEffectGrow();
-
-	GuiText cancelBtnTxt("Cancel", 20, (GXColor){255, 255, 255, 255});
-	GuiImage cancelBtnImg(&btnOutline);
-	GuiImage cancelBtnImgOver(&btnOutlineOver);
-	GuiButton cancelBtn(btnOutline.GetWidth(), btnOutline.GetHeight());
-	cancelBtn.SetAlignment(ALIGN_RIGHT, ALIGN_BOTTOM);
-	cancelBtn.SetPosition(-25, -25);
-	cancelBtn.SetLabel(&cancelBtnTxt);
-	cancelBtn.SetImage(&cancelBtnImg);
-	cancelBtn.SetImageOver(&cancelBtnImgOver);
-	cancelBtn.SetTrigger(trigA);
-	cancelBtn.SetEffectGrow();
-
-	keypad.Append(&okBtn);
-	keypad.Append(&cancelBtn);
-
-	SuspendGui();
-	mainWindow->SetState(STATE_DISABLED);
-	mainWindow->Append(disabled);
-	mainWindow->Append(&keypad);
-	ResumeGui();
-
-	while(save == -1)
-	{
-		usleep(THREAD_SLEEP);
-
-		if(okBtn.GetState() == STATE_CLICKED)
-			save = 1;
-		else if(cancelBtn.GetState() == STATE_CLICKED)
-			save = 0;
-	}
-
-	if(save)
-		snprintf(var, maxlen+1, "%s", keypad.kptextstr);
-
-	SuspendGui();
-	mainWindow->Remove(&keypad);
-	mainWindow->Remove(disabled);
-	mainWindow->SetState(STATE_DEFAULT);
-	ResumeGui();
-
-	return save;
-}
 
 
 /****************************************************************************
@@ -1266,8 +1151,13 @@ void UpdateDebugPanel(const char *frames, const char *fps, const char *mem)
 		debugLine[0]->SetText(frames);
 		debugLine[1]->SetText(fps); // resolution, fps, audio (was only at 4)
 		debugLine[2]->SetText(WiiSettings.debug >= 3 ? mem : NULL);
+		// the cache line is long: cut in two before " eof:" (it ran off the screen)
+		char *cache2 = strstr(cache, " eof:");
+		if(cache2)
+			*cache2++ = 0;
 		debugLine[3]->SetText(WiiSettings.debug >= 3 ? cache : NULL);
-		debugLine[4]->SetText(WiiSettings.debug >= 3 && net[0] ? net : NULL);
+		debugLine[4]->SetText(WiiSettings.debug >= 3 && cache2 ? cache2 : NULL);
+		debugLine[5]->SetText(WiiSettings.debug >= 3 && net[0] ? net : NULL);
 		debugPanel->SetVisible(true);
 	}
 	else if(debugPanel->IsVisible())
@@ -1291,8 +1181,8 @@ void AudioNowPlayingCallback(void *ptr)
 	}
 	else
 	{
+		// (Videos used to hide them too: it had no music strip before fix363)
 		if((!audiobarNowPlayingBtn->IsVisible() && WiiSettings.screensaverArt >= ART_FULL && !screensaverThreadHalt) ||
-				menuCurrent == MENU_BROWSE_VIDEOS ||
 				(menuCurrent == MENU_PLAYER && !ssIsActive)) // the player shows them bigger
 			audiobarNowPlayingBtn->SetVisible(false);
 		else
@@ -1324,8 +1214,10 @@ void AudioNowPlayingCallback(void *ptr)
 				char title[128], station[128];
 				snprintf(title, sizeof(title), "%s", streamtitle);
 				snprintf(station, sizeof(station), "%s", streamname);
-				// no icy-name from the server: the name of the entry in the list
-				if(station[0] == 0 && loadedFileDisplay[0] && !IsWebAddress(loadedFileDisplay))
+				// no icy-name from the server: the name of the entry in the list;
+				// from one of the user's lists that name always (user 24/11:
+				// the name of the list wins, as in VLC and the radio apps)
+				if((station[0] == 0 || loadedNameFromList) && loadedFileDisplay[0] && !IsWebAddress(loadedFileDisplay))
 					snprintf(station, sizeof(station), "%s", loadedFileDisplay);
 
 				if(title[0] != 0)
@@ -1496,92 +1388,67 @@ static void SetupTriggers()
 	trigMinus->SetButtonOnlyTrigger(-1, WPAD_BUTTON_MINUS | WPAD_CLASSIC_BUTTON_MINUS, PAD_BUTTON_X, CTR_BUTTON_X);
 }
 
-// SetupGui(): images shared by the screens and bars (progress, volume, buttons, action bar)
-static void SetupImages()
-{
-	// images
-	throbber = new GuiImageData(throbber_png);
-	progressLeft = new GuiImageData(progressbar_left_png);
-	progressMid = new GuiImageData(progressbar_mid_png);
-	progressRight = new GuiImageData(progressbar_right_png);
-	progressEmpty = new GuiImageData(progressbar_empty_png);
-	progressShortEmpty = new GuiImageData(progressbar_short_empty_png);
-	progressLongEmpty = new GuiImageData(progressbar_long_empty_png);
-	progressLine = new GuiImageData(progressbar_line_png);
-	volumeTop = new GuiImageData(volume_top_png);
-	volumeMid = new GuiImageData(volume_mid_png);
-	volumeBottom = new GuiImageData(volume_bottom_png);
-	volumeEmpty = new GuiImageData(volume_empty_png);
-	volumeLine = new GuiImageData(volume_line_png);
-	
-	bg = new GuiImageData(bg_jpg, GX_TF_RGBA8);
-	bg->SetImage(bg_jpg, bg_jpg_size);
-	navDivider = new GuiImageData(nav_divider_png);
-	btnBottom = new GuiImageData(button_bottom_png);
-	btnBottomOver = new GuiImageData(button_bottom_over_png);
-	arrowRightSmall = new GuiImageData(arrow_right_small_png);
-	
-	// When using 854x screenwidth, this becomes garbled.
-	disabled = new GuiImage(768,screenheight,(GXColor){0, 0, 0, 100});
-	if(screenwidth > 640)
-		disabled->SetScaleX(1.112f);
-	actionbarLeft = new GuiImageData(actionbar_left_png);	
-	actionbarMid = new GuiImageData(actionbar_mid_png);
-	actionbarRight = new GuiImageData(actionbar_right_png);
-	actionbarBackward = new GuiImageData(actionbar_backward_png);
-	actionbarPause = new GuiImageData(actionbar_pause_png);
-	actionbarPlay = new GuiImageData(actionbar_play_png);
-	actionbarForward = new GuiImageData(actionbar_forward_png);
-	actionbarPrev = new GuiImageData(actionbar_prev_png);
-	actionbarNext = new GuiImageData(actionbar_next_png);
-	actionbarRotate = new  GuiImageData(actionbar_continuous_png);
-	actionbarSingle = new GuiImageData(actionbar_single_png);
-	actionbarContinuous = new GuiImageData(actionbar_continuous_png);
-	actionbarShuffle = new GuiImageData(actionbar_shuffle_png);
-	actionbarLoop = new GuiImageData(actionbar_loop_png);	
-	actionbarClose = new GuiImageData(actionbar_close_png);
-	actionbarPlaylist = new GuiImageData(actionbar_playlist_png);
-	actionbarVolume = new GuiImageData(actionbar_volume_png);
-	actionbarThrough = new GuiImageData(actionbar_through_png);
-}
-
 // SetupGui(): status text, diagnostics panel and status popup (shown over videos)
 static void SetupStatusWindows()
 {
-	statusText = new GuiText(NULL, 24, (GXColor){255, 255, 255, 255});
+	statusText = new GuiText(NULL, 24, look.text);
 	statusText->SetVisible(false);
 
-	debugPanel = new GuiWindow(screenwidth - 60, 20 + DEBUG_LINES*20);
+	// under the pills of the video bar (y 26-60: they were written over,
+	// photo of the user 21/11), inside the margins; a box of the theme's
+	// panel colour; every line kept inside it (the cache line ran off the
+	// screen: now on two lines, see UpdateDebugPanel)
+	debugPanel = new GuiWindow(screenwidth - 2 * LOOK_MARGIN, 16 + DEBUG_LINES*20);
 	debugPanel->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	debugPanel->SetPosition(30, 24);
-	debugPanelBg = new GuiImage(screenwidth - 60, 20 + DEBUG_LINES*20, (GXColor){0, 0, 0, 170});
+	debugPanel->SetPosition(LOOK_MARGIN, 70);
+	LookBox *dbgBox = new LookBox(screenwidth - 2 * LOOK_MARGIN, 16 + DEBUG_LINES*20, look.strip, 10);
+	dbgBox->SetAlpha(215);
+	debugPanelBg = dbgBox;
 	debugPanel->Append(debugPanelBg);
 	for(int i=0; i < DEBUG_LINES; i++)
 	{
-		debugLine[i] = new GuiText(NULL, 16, (GXColor){255, 255, 255, 255});
+		debugLine[i] = new GuiText(NULL, 16, look.text);
 		debugLine[i]->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-		debugLine[i]->SetPosition(10, 10 + i*20);
+		debugLine[i]->SetPosition(12, 8 + i*20);
+		debugLine[i]->SetMaxWidth(screenwidth - 2 * LOOK_MARGIN - 24);
 		debugPanel->Append(debugLine[i]);
 	}
 
-	dialogBoxData = new GuiImageData(dialogue_box_png);
-	statusPopupBox = new GuiImage(dialogBoxData);
-	statusPopupBox->SetAlpha(220);
-	statusPopupTitle = new GuiText(NULL, 28, (GXColor){255, 255, 255, 255});
+	// new look (docs/LOOK.md): the box drawn, no picture (~540 KB less);
+	// as the messages of the drafts (tema-Messaggio): 500 wide, the wifi on
+	// top (these waits are the network's), the title, the text, the throbber
+	LookBox *popupBox = new LookBox(500, 236, look.popup, 14);
+	popupBox->SetRing(look.popupLine, 3);
+	statusPopupBox = popupBox;
+	statusPopupBox->SetAlpha(245);
+	GuiImage *popupIcon = new GuiImage(new GuiImageData(look_msg_wifi_png));
+	popupIcon->SetTint(look.accent);
+	popupIcon->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
+	popupIcon->SetPosition(0, 17);
+	statusPopupTitle = new GuiText(NULL, 24, look.text);
 	statusPopupTitle->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	statusPopupTitle->SetPosition(0, 18);
-	statusPopupMsg = new GuiText(NULL, 20, (GXColor){255, 255, 255, 255});
+	statusPopupTitle->SetPosition(0, 18 + 46 + 10 - 1);
+	statusPopupMsg = new GuiText(NULL, 18, look.text2);
 	statusPopupMsg->SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	statusPopupMsg->SetPosition(0, 80);
+	statusPopupMsg->SetPosition(0, 18 + 46 + 10 + 30 + 9);
+	// the throbber: a quarter in the accent colour turning on a ring of the
+	// track's colour (the drafts' pills)
+	GuiImage *throbRing = new GuiImage(throbberRing);
+	throbRing->SetTint(look.track);
+	throbRing->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
+	throbRing->SetPosition(0, 176 - 236 / 2);
 	statusPopupThrobber = new GuiImage(throbber);
+	statusPopupThrobber->SetTint(look.accent);
 	statusPopupThrobber->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	statusPopupThrobber->SetPosition(0, 40);
-	statusPopup = new GuiWindow(556, 244);
+	statusPopupThrobber->SetPosition(0, 176 - 236 / 2);
+	statusPopup = new GuiWindow(500, 236);
 	statusPopup->SetAlignment(ALIGN_CENTRE, ALIGN_MIDDLE);
-	statusPopup->SetPosition(0, -10);
+	statusPopup->SetPosition(0, 8);
 	statusPopup->Append(statusPopupBox);
+	statusPopup->Append(popupIcon);
 	statusPopup->Append(statusPopupTitle);
 	statusPopup->Append(statusPopupMsg);
+	statusPopup->Append(throbRing);
 	statusPopup->Append(statusPopupThrobber);
 	statusPopup->SetVisible(false);
 }
@@ -1592,35 +1459,33 @@ static void SetupMenuWindow()
 	// setup menu window
 	menuWindow = new GuiWindow(screenwidth, screenheight);
 
-	videoImg = new GuiImage();
+	videoImg = new GuiImageWholePicture(); // not moved into the visible area again (menu_screenarea.h)
+	videoImg->Watch("video picture"); // the flashes seen on the Wii (21/11): the white blur behind?
 	videoImg->SetImage(videoScreenshot, vmode->fbWidth, vmode->viHeight);
 	videoImg->SetScaleX(screenwidth/(float)vmode->fbWidth);
 	videoImg->SetVisible(false);
 	menuWindow->Append(videoImg);
 
-	bgImg = new GuiImage(bg);
+	// new look (docs/LOOK.md): the background and the bar of the areas are
+	// drawn in the colours of the theme, no pictures
+	// 32 points past every edge (27/11, photo of the user: with the visible
+	// area set a little smaller than the screen, a line of the paused video
+	// showed under the menu)
+	bgImg = new LookBox(screenwidth + 2 * LOOK_BG_OVER, screenheight + 2 * LOOK_BG_OVER, look.bg, 0);
 	bgImg->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	if(screenwidth > 640)
-		bgImg->SetScaleX(1.112f);
-	bgImg->SetAlpha(200);
-	
-	navDividerImg = new GuiImage (navDivider);
-	navDividerImg->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	if(screenwidth > 640)
-		navDividerImg->SetScaleX(1.112f);
-	navDividerImg->SetPosition(0, 85);
-
+	bgImg->SetPosition(-LOOK_BG_OVER, -LOOK_BG_OVER);
 	menuWindow->Append(bgImg);
-	menuWindow->Append(navDividerImg);
+	// a theme of the SD may have a picture over the colour (ThemeBackgroundShow)
+	bgPic = new GuiImage();
+	bgPic->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
+	bgPic->SetVisible(false);
+	menuWindow->Append(bgPic);
+	TopBarSetupBackground(menuWindow);
 
 	logoBtnTip = new GuiTooltip ("Credits");
 	logo = new GuiImageData (ThemeLogo());
-	logoBtnImg = new GuiImage (logo);
-	logoBtn = new GuiButton(logo->GetWidth(), logo->GetHeight());
-	logoBtn->SetAlignment(ALIGN_RIGHT, ALIGN_TOP);
-	logoBtn->SetPosition(-47, 40);
-//	logoBtnTip->SetPosition(-8, -28);
-	logoBtn->SetImage(logoBtnImg);
+	logoBtnImg = new GuiImage (logo); // the picture (themes, screensaver); not on the bar
+	logoBtn = TopBarLogo(); // the logo written (menu_topbar.cpp, shared with the simulator)
 	logoBtn->SetTrigger(trigA);
 	logoBtn->SetSelectable(false);
 //	logoBtn->SetTooltip(logoBtnTip);
@@ -1634,148 +1499,35 @@ static void SetupMenuWindow()
 // the settings icon (fix203: on the left for good, user's choice; before it
 // was on the right and the music player moved it). Called at startup and
 // when "DVD Support" changes (DvdLeave, menu_settings_items.cpp)
-static GuiImage *navSeparator = NULL;
-
 void PlaceTopIcons()
 {
-	int x = WiiSettings.dvdDisabled ? 155 : 210; // videos 45, music 100, DVD 155
-	onlineBtn->SetPosition(x, 30);
-	navSeparator->SetPosition(x + 54, 34);
-	settingsBtn->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	settingsBtn->SetPosition(x + 66, 30);
+	TopBarPlace();
 }
 
+// the areas, new look (menu_topbar.cpp): white icons on the bar, the name
+// only on the area shown. The tooltips stay
 static void SetupTopLine()
 {
-	navHighlight = new GuiImageData (nav_highlight_png);
-	videos = new GuiImageData (nav_videos_png);
-	videosOver = new GuiImageData (nav_videos_over_png);
-	videosOn = new GuiImageData (nav_videos_on_png);
-	music = new GuiImageData (nav_music_png);
-	musicOver = new GuiImageData (nav_music_over_png);
-	musicOn = new GuiImageData (nav_music_on_png);
-	dvd = new GuiImageData (nav_dvd_png);
-	dvdOver = new GuiImageData (nav_dvd_over_png);
-	dvdOn = new GuiImageData (nav_dvd_on_png);
-	online = new GuiImageData (nav_onlinemedia_png);
-	onlineOver = new GuiImageData (nav_onlinemedia_over_png);
-	onlineOn = new GuiImageData (nav_onlinemedia_on_png);
-	settings = new GuiImageData (nav_settings_png);
-	settingsOver = new GuiImageData (nav_settings_over_png);
-	settingsOn = new GuiImageData (nav_settings_on_png);
-
 	videosBtnTip = new GuiTooltip ("Videos");
-	videosBtnImg = new GuiImage(videos);
-	videosBtnOnImg = new GuiImage(videosOn);
-	videosBtnOverImg = new GuiImage (videosOver);
-	videosBtnHighlightImg = new GuiImage (navHighlight);
-	videosBtnHighlightImg->SetPosition(-20, 30);
-	videosBtnHighlightImg->SetAlpha(128);
-	videosBtn = new GuiButton(videosBtnImg->GetWidth(), videosBtnImg->GetHeight());
-	videosBtn->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	videosBtn->SetPosition(45, 30);
-	videosBtnTip->SetPosition(2, 0); //fixes misalignment in anamorphic mode
-	videosBtn->SetTooltip(videosBtnTip);
-	videosBtn->SetImage(videosBtnImg);
-	videosBtn->SetImageOver(videosBtnOverImg);
-	videosBtn->SetIconOver(videosBtnHighlightImg);
-	videosBtn->SetTrigger(trigA);
-	videosBtn->SetSelectable(false);
-	videosBtn->SetEffectGrow();
-	videosBtn->SetUpdateCallback(ChangeMenuVideos);
-
 	musicBtnTip = new GuiTooltip ("Music");
-	musicBtnImg = new GuiImage(music);
-	musicBtnOnImg = new GuiImage(musicOn);
-	musicBtnOverImg = new GuiImage (musicOver);
-	musicBtnHighlightImg = new GuiImage (navHighlight);
-	musicBtnHighlightImg->SetPosition(-20, 30);
-	musicBtnHighlightImg->SetAlpha(128);
-	musicBtn = new GuiButton(musicBtnImg->GetWidth(), musicBtnImg->GetHeight());
-	musicBtn->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	musicBtn->SetPosition(100, 30);
-	musicBtn->SetTooltip(musicBtnTip);
-	musicBtn->SetImage(musicBtnImg);
-	musicBtn->SetImageOver(musicBtnOverImg);
-	musicBtn->SetIconOver(musicBtnHighlightImg);
-	musicBtn->SetTrigger(trigA);
-	musicBtn->SetSelectable(false);
-	musicBtn->SetEffectGrow();
-	musicBtn->SetUpdateCallback(ChangeMenuMusic);
-
 	dvdBtnTip = new GuiTooltip ("DVD");
-	dvdBtnImg = new GuiImage(dvd);
-	dvdBtnOnImg = new GuiImage(dvdOn);
-	dvdBtnOverImg = new GuiImage (dvdOver);
-	dvdBtnHighlightImg = new GuiImage (navHighlight);
-	dvdBtnHighlightImg->SetPosition(-20, 30);
-	dvdBtnHighlightImg->SetAlpha(128);
-	dvdBtn = new GuiButton(dvdBtnImg->GetWidth(), dvdBtnImg->GetHeight());
-	dvdBtn->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	dvdBtn->SetPosition(155, 30);
-	dvdBtn->SetTooltip(dvdBtnTip);
-	dvdBtn->SetImage(dvdBtnImg);
-	dvdBtn->SetImageOver(dvdBtnOverImg);
-	dvdBtn->SetIconOver(dvdBtnHighlightImg);
-	dvdBtn->SetTrigger(trigA);
-	dvdBtn->SetSelectable(false);
-	dvdBtn->SetEffectGrow();
-	dvdBtn->SetUpdateCallback(ChangeMenuDVD);
-
 	onlineBtnTip = new GuiTooltip ("Online Media");
-	onlineBtnImg = new GuiImage(online);
-	onlineBtnOnImg = new GuiImage(onlineOn);
-	onlineBtnOverImg = new GuiImage (onlineOver);
-	onlineBtnHighlightImg = new GuiImage (navHighlight);
-	onlineBtnHighlightImg->SetPosition(-20, 30);
-	onlineBtnHighlightImg->SetAlpha(128);
-	onlineBtn = new GuiButton(onlineBtnImg->GetWidth(), onlineBtnImg->GetHeight());
-	onlineBtn->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
-	onlineBtn->SetPosition(210, 30);
-	onlineBtnTip->SetPosition(1, 0); //fixes misalignment in anamorphic mode
-	if(screenwidth > 640)
-		onlineBtnTip->SetPosition(4, 0); //same
-	onlineBtn->SetTooltip(onlineBtnTip);
-	onlineBtn->SetImage(onlineBtnImg);
-	onlineBtn->SetImageOver(onlineBtnOverImg);
-	onlineBtn->SetIconOver(onlineBtnHighlightImg);
-	onlineBtn->SetTrigger(trigA);
-	onlineBtn->SetSelectable(false);
-	onlineBtn->SetEffectGrow();
-	onlineBtn->SetUpdateCallback(ChangeMenuOnline);
-
 	settingsBtnTip = new GuiTooltip ("Settings");
-	settingsBtnImg = new GuiImage(settings);
-	settingsBtnOnImg = new GuiImage(settingsOn);
-	settingsBtnOverImg = new GuiImage (settingsOver);
-	settingsBtnHighlightImg = new GuiImage (navHighlight);
-	settingsBtnHighlightImg->SetPosition(-20, 30);
-	settingsBtnHighlightImg->SetAlpha(128);
-	settingsBtn = new GuiButton(settingsBtnImg->GetWidth(), settingsBtnImg->GetHeight());
-	// placed by PlaceTopIcons(): after the areas, for good (fix203)
-	settingsBtnTip->SetPosition(-17, 0); //fixes misalignment in anamorphic mode
-	settingsBtn->SetImage(settingsBtnImg);
-	settingsBtn->SetImageOver(settingsBtnOverImg);
-	settingsBtn->SetIconOver(settingsBtnHighlightImg);
-	settingsBtn->SetTooltip(settingsBtnTip);
-	settingsBtn->SetTrigger(trigA);
-	settingsBtn->SetSelectable(false);
-	settingsBtn->SetEffectGrow();
-	settingsBtn->SetUpdateCallback(ChangeMenuSettings);
+
+	videosBtn = TopBarAddTab(look_area_video_png, "Videos", MENU_BROWSE_VIDEOS, ChangeMenuVideos, trigA, videosBtnTip);
+	musicBtn = TopBarAddTab(look_area_music_png, "Music", MENU_BROWSE_MUSIC, ChangeMenuMusic, trigA, musicBtnTip);
+	dvdBtn = TopBarAddTab(look_area_dvd_png, "DVD", MENU_DVD, ChangeMenuDVD, trigA, dvdBtnTip);
+	onlineBtn = TopBarAddTab(look_area_online_png, "Online Media", MENU_BROWSE_ONLINEMEDIA, ChangeMenuOnline, trigA, onlineBtnTip);
+	settingsBtn = TopBarAddTab(look_area_settings_png, "Settings", MENU_SETTINGS, ChangeMenuSettings, trigA, settingsBtnTip);
 
 	menuWindow->Append(videosBtn);
 	menuWindow->Append(musicBtn);
 	menuWindow->Append(dvdBtn);
 	menuWindow->Append(onlineBtn);
-	// a faint line between the areas and the settings icon (user's choices:
-	// fix203 dark, almost invisible on the CRT; fix204 light and see-through;
-	// 4x40: GuiImage colour blocks)
-	navSeparator = new GuiImage(4, 40, (GXColor){255, 255, 255, 50});
-	menuWindow->Append(navSeparator);
 	menuWindow->Append(settingsBtn);
 	PlaceTopIcons();
 
-	nowPlaying = new GuiText(NULL, 18, (GXColor){255, 255, 255, 255});
+	nowPlaying = new GuiText(NULL, 18, look.text);
 	nowPlaying->SetAlignment(ALIGN_LEFT, ALIGN_TOP);
 	nowPlaying->SetPosition(45, 10);
 	nowPlaying->SetMaxWidth(screenwidth-180-4); // -4 to get it away from Resume text.
@@ -1788,6 +1540,7 @@ static void SetupMPlayerWindow()
 	// setup MPlayer window
 	mplayerWindow = new GuiWindow(screenwidth, screenheight);
 	mplayerWindow->Append(videobar);
+	mplayerWindow->Append(trackPanel); // over the bar (menu_trackpanel.cpp)
 	mplayerWindow->Append(statusText);
 	mplayerWindow->Append(statusPopup);
 	mplayerWindow->Append(debugPanel);
@@ -1813,6 +1566,9 @@ static void SetupGui()
 
 	SetupMenuWindow();
 
+	volumePopup = new LookVolumePopup(); // + / - anywhere (look.h)
+	infoPopup = new LookInfoPopup(); // Down / Up during a video (look_infopopup.h)
+
 	SetupTopLine();
 
 	SetupMPlayerWindow();
@@ -1825,42 +1581,36 @@ static void GuiHolderNames(char *buf, int len); // below
 // diagnostics: the GUI thread stopped for more than 5 s while the menu is
 // on screen (black or frozen screen, rumble that never stops). Writes who
 // is keeping it stopped to wiimc_error_log.txt, once per stop.
-static void *WatchdogThread(void *arg)
+// a task of the watch (main/threads.cpp), every second, while the GUI
+// threads exist: the GUI thread that stops turning gets into the log
+static volatile bool guiWatchOn = false;
+static bool WatchdogTask()
 {
-	u32 lastTurns = guiTurns;
-	int still = 0;
-	bool logged = false;
+	static u32 lastTurns = 0;
+	static int still = 0;
+	static bool logged = false;
 
-	while(guiHalt != 2)
+	if(!guiWatchOn || guiShutdown || guiTurns != lastTurns)
 	{
-		// a second in small steps: StopGuiThreads() now waits for this
-		// thread (fix208), so it must notice guiHalt quickly
-		for(int i = 0; i < 10 && guiHalt != 2; i++)
-			usleep(100000);
-		if(guiHalt == 2)
-			break;
-		if(guiShutdown || guiTurns != lastTurns)
-		{
-			lastTurns = guiTurns;
-			still = 0;
-			logged = false;
-			continue;
-		}
-		if(++still >= 5 && !logged)
-		{
-			char who[160], why[300];
-			GuiHolderNames(who, sizeof(who));
-			snprintf(why, sizeof(why), "GUI stopped for 5 s (diagnostics): halt %d, suspended %d, held by %s, menu %d, screensaver %d, credits %d",
-				guiHalt, LWP_ThreadIsSuspended(guithread) ? 1 : 0, who, menuCurrent,
-				ssIsActive ? 1 : 0, creditsThreadHalt == 0 ? 1 : 0);
-			printf("%s\n", why);
-			if(WiiSettings.debug >= 1)
-				SaveDebugLog(why, loadedFile);
-			WPAD_Rumble(0, 0); // the GUI thread stops the rumble, and it is stuck
-			logged = true;
-		}
+		lastTurns = guiTurns;
+		still = 0;
+		logged = false;
+		return true;
 	}
-	return NULL;
+	if(++still >= 5 && !logged)
+	{
+		char who[160], why[300];
+		GuiHolderNames(who, sizeof(who));
+		snprintf(why, sizeof(why), "GUI stopped for 5 s (diagnostics): halt %d, suspended %d, held by %s, menu %d, screensaver %d, credits %d",
+			guiHalt, LWP_ThreadIsSuspended(guithread) ? 1 : 0, who, menuCurrent,
+			ssIsActive ? 1 : 0, creditsThreadHalt == 0 ? 1 : 0);
+		printf("%s\n", why);
+		if(WiiSettings.debug >= 1)
+			SaveDebugLog(why, loadedFile);
+		WPAD_Rumble(0, 0); // the GUI thread stops the rumble, and it is stuck
+		logged = true;
+	}
+	return true;
 }
 
 static void StartGuiThreads()
@@ -1874,11 +1624,15 @@ static void StartGuiThreads()
 
 	// the size given must be the real one: 24 KB on a 16 KB array ran into the
 	// next stack (network thread)
-	LWP_CreateThread (&guithread, GuiThread, NULL, guistack, GSTACK, 60);
-	LWP_CreateThread (&progressthread, ProgressThread, NULL, progressstack, GUITH_STACK, 60);
-	LWP_CreateThread (&screensaverthread, ScreensaverThread, NULL, screensaverstack, SCREENSAVER_STACK, 60);
-	LWP_CreateThread (&creditsthread, CreditsThread, NULL, creditsstack, GUITH_STACK, 60);
-	LWP_CreateThread (&watchdogthread, WatchdogThread, NULL, watchdogstack, GUITH_STACK, 50);
+	ThreadStart(&guithread, "GuiThread", GuiThread, NULL, guistack, GSTACK, 60);
+	ThreadStart(&progressthread, "ProgressThread", ProgressThread, NULL, progressstack, GUITH_STACK, 60);
+	ThreadStart(&screensaverthread, "ScreensaverThread", ScreensaverThread, NULL, screensaverstack, SCREENSAVER_STACK, 60);
+	ThreadStart(&creditsthread, "CreditsThread", CreditsThread, NULL, creditsstack, GUITH_STACK, 60);
+	static bool watchAdded = false; // the watchdog: a task of the shared watch thread
+	if(!watchAdded)
+		WatchAdd("menu", WatchdogTask, 1000);
+	watchAdded = true;
+	guiWatchOn = true;
 }
 
 // names of the threads keeping the GUI stopped (diagnostics)
@@ -1909,8 +1663,7 @@ static void StopGuiThreads()
 			LWP_ResumeThread (progressthread);
 		
 		// wait for thread to finish
-		LWP_JoinThread(progressthread, NULL);
-		progressthread = LWP_THREAD_NULL;
+		ThreadJoin(&progressthread);
 	}
 
 	screensaverThreadHalt = 2;
@@ -1923,8 +1676,7 @@ static void StopGuiThreads()
 		LWP_ResumeThread (screensaverthread);
 
 		// wait for thread to finish
-		LWP_JoinThread(screensaverthread, NULL);
-		screensaverthread = LWP_THREAD_NULL;
+		ThreadJoin(&screensaverthread);
 	}
 
 	creditsThreadHalt = 2;
@@ -1937,8 +1689,7 @@ static void StopGuiThreads()
 		LWP_ResumeThread (creditsthread);
 
 		// wait for thread to finish
-		LWP_JoinThread(creditsthread, NULL);
-		creditsthread = LWP_THREAD_NULL;
+		ThreadJoin(&creditsthread);
 	}
 
 	guiHalt = 2;
@@ -1949,21 +1700,10 @@ static void StopGuiThreads()
 			LWP_ResumeThread (guithread);
 		
 		// wait for thread to finish
-		LWP_JoinThread(guithread, NULL);
-		guithread = LWP_THREAD_NULL;
+		ThreadJoin(&guithread);
 	}
 
-	// the watchdog too (fix208, crash video 17:58: DSI in __lwp_thread_close
-	// with the stack pointer in watchdogstack). It was never waited for: when
-	// the menu came back within a second (a TV channel that opened and
-	// closed at once), StartGuiThreads() made a new watchdog on the same
-	// stack while the old one was still asleep in it; both then ran on one
-	// stack and the old one's exit crashed
-	if(watchdogthread != LWP_THREAD_NULL)
-	{
-		LWP_JoinThread(watchdogthread, NULL);
-		watchdogthread = LWP_THREAD_NULL;
-	}
+	guiWatchOn = false; // the watchdog task (threads.cpp) stops looking
 }
 
 /****************************************************************************
@@ -1973,6 +1713,9 @@ static void StopGuiThreads()
 void WiiMenu()
 {
 	static bool firstboot = true;
+	// the menu takes the screen back: it swaps the buffers itself (fix370)
+	if(DrawSwapOwner() != DRAW_OWNER_MENU)
+		DrawSwapOwnerSet(DRAW_OWNER_MENU, "the menu takes the screen");
 	menuMode = 0; // switch to normal GUI mode
 	guiShutdown = false;
 	FrameTimer = 1;
@@ -1994,8 +1737,17 @@ void WiiMenu()
 
 	selectLoadedFile = videoImg->IsVisible();
 
+	// the start-up screen (menu_bootscreen.cpp, bozza cal-Avvio): the first
+	// time, unless a file is started by itself (the screen stays black then)
+	bool bootScreen = firstboot && loadedFile[0] == 0;
+	if(bootScreen)
+		BootScreenStart();
+
 	StartGuiThreads();
 	EnableRumble();
+	BootStep("menu threads started, loading the settings");
+	if(bootScreen)
+		BootScreenProgress(0.25f);
 
 	usleep(2000);
 	// Load settings (only happens once)
@@ -2005,6 +1757,33 @@ void WiiMenu()
 		{
 			ExitRequested = true;
 			return;
+		}
+	}
+	if(bootScreen)
+	{
+		BootScreenProgress(0.45f);
+		BootScreenTheme(WiiSettings.themeSd[0] ? WiiSettings.themeSd : gettext(ThemeName(WiiSettings.theme)));
+		// a moment to hold B (user 28/11): a theme that makes the screen
+		// unreadable or a 576p the TV does not accept. The default theme and
+		// the usual picture, saved in the settings
+		if(BootScreenWantsBase())
+		{
+			WiiSettings.theme = THEME_DEFAULT;
+			WiiSettings.themeSd[0] = 0;
+			if(WiiSettings.force576p != 0)
+			{
+				WiiSettings.force576p = 0;
+				if(Video576pOn())
+				{
+					Set576pOff();
+					if(WiiSettings.viWidth == 1)
+						SetVIscale();
+					else
+						SetVIscaleback();
+				}
+			}
+			SaveSettings(SILENT);
+			ThemeBaseThisTime(); // also over a theme of meta.xml, until one is chosen
 		}
 	}
 	ApplyTheme(); // the theme chosen in the settings (fix245)
@@ -2025,12 +1804,18 @@ void WiiMenu()
 	}
 	PlaceTopIcons();
 
+	BootStep("settings loaded");
+	if(bootScreen)
+		BootScreenProgress(0.8f);
 	// Init MPlayer path and vars (only happens once)
 	if(!InitMPlayer())
 	{
 		ExitRequested = true;
 		return;
 	}
+	Player_StartWatchdog(); // a video that stops drawing gets into the log
+	PlayerStateStartWatch(); // every change of the player's state in the log (player_state.cpp)
+	BootStep("player ready");
 	
 	// Try to autoboot the file sent by the plugin
 	if(firstboot)
@@ -2044,17 +1829,20 @@ void WiiMenu()
 
 			LoadNewFile();
 
-			SuspendParseThread();
+			PlayerHelpersPause(HELPER_PARSE, "file from the plugin");
 			SuspendGui();
 		}
 		VIDEO_SetBlack(FALSE);
 	}
 	
 	usleep(500);
+	if(bootScreen)
+		BootScreenEnd();
 	ResumeGui();
 
-	ResumeDeviceThread();
-	ResumeParseThread();
+	PlayerHelpersResume(HELPER_ALL, "the menu is shown");
+	BootLogEnd(); // the start-up diary is complete (fix318; only the first time counts)
+	NetStartupOver(); // the network manager: now, or when a network source is opened
 
 	usleep(500);
 
@@ -2065,7 +1853,7 @@ void WiiMenu()
 		u32 ios = IOS_GetVersion();
 
 		if(!SupportedIOS(ios))
-			ErrorPrompt("The current IOS is unsupported. Functionality and/or stability may be adversely affected.");
+			MessageShow(MSG_IOS_UNSUPPORTED);
 
 		//else if(!SaneIOS(ios))
 			//ErrorPrompt("The current IOS has been altered (fake-signed). Functionality and/or stability may be adversely affected.");
@@ -2094,6 +1882,9 @@ void WiiMenu()
 			case MENU_SETTINGS_MUSIC:
 			case MENU_SETTINGS_SUBTITLES:
 			case MENU_SETTINGS_ARTWORK:
+			case MENU_SETTINGS_POINTER:
+			case MENU_SETTINGS_LOOK:
+			case MENU_SETTINGS_FOLDERS:
 			case MENU_SETTINGS_ONLINEMEDIA:
 			case MENU_SETTINGS_DVD:
 				MenuSettingsSection(menuCurrent); // menu_settings.cpp (fix200)
@@ -2133,6 +1924,11 @@ void WiiMenu()
 	{
 		SaveSettings(SILENT);
 		ExitLog("menu: settings saved");
+		// from here on nothing important is written: if closing the threads,
+		// the network or the disks hangs (a USB device without enough power
+		// stops answering: black screen after Home), the exit watchdog ends the
+		// program after 6 s anyway, as for the power and reset buttons (fix319)
+		ActivateExitThread();
 	}
 
 	if(ExitRequested) ExitLog("menu: stopping GUI threads");
@@ -2166,7 +1962,7 @@ void ShowStatusPopup(const char *title, const char *msg)
 	}
 
 	statusPopupTitle->SetText(gettext(title));
-	statusPopupMsg->SetText(msg ? msg : "");
+	statusPopupMsg->SetText(msg ? gettext(msg) : ""); // a percentage is not in the catalogue: shown as it is
 	angle += 15.0f;
 	if(angle >= 360.0f) angle = 0;
 	statusPopupThrobber->SetAngle(angle);
@@ -2197,7 +1993,7 @@ void MPlayerMenu()
 	mainWindow->SetVisible(false);
 	mainWindow->SetState(STATE_DISABLED);
 
-	HideVideoVolumeLevelBar();
+	TrackPanelClose(); // a new video: the panel "Audio and subtitles" starts closed
 	
 	PrepareVideobar(); // menu_videobar.cpp: buttons for this file
 	
@@ -2205,11 +2001,31 @@ void MPlayerMenu()
 	EnableRumble();
 
 	SetVideobarPaused(false);
+	unsigned barFile = PlayerFilesLoaded(); // the file the bar is prepared for
 
 	while(Player_HasPlayerControl())
 	{
 		CheckSleepTimer();
-		usleep(500000);
+		// half a second, looking at the star of the TV bar every 50 ms: its
+		// panel is modal and runs here, in the menu thread (25/11)
+		for(int t = 0; t < 10 && Player_HasPlayerControl(); t++)
+		{
+			usleep(50000);
+			if(VideobarStarAsked())
+			{
+				SaveChannelPanel();
+				VideobarStarSet(UserListsHaveAny(loadedFile));
+			}
+		}
+
+		// the player went on to another file (next / previous episode, auto-play)
+		// without leaving: the bar gets its title, buttons and layout again
+		// (24/11: the title stayed the old one until going out and back)
+		if(PlayerFilesLoaded() != barFile)
+		{
+			barFile = PlayerFilesLoaded();
+			PrepareVideobar();
+		}
 
 		if(isInserted[DEVICE_DVD] && dvdLastUsed && Player_IsPaused() && 
 			diff_sec(dvdLastUsed, gettime()) > 60)

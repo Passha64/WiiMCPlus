@@ -26,14 +26,26 @@
 #include "mplayer/input/input.h"
 #include "mplayer/osdep/gx_supp.h"
 #include "utils/3ds.h"
+#include "menu/menu_trackpanel.h"
+#include "menu/menu_choicepanel.h"
 #include "player.h"
+#include "testmode.h"
+#include "keys.h"
+#include "pointer.h"
+#include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "menu/menu_screenarea.h"
+#include "devices/netmanager.h" // NetOnStarted: the 3DS controller
+#include "look/look.h" // volumePopup
+#include "look/look_infopopup.h" // infoPopup
+
+bool videoGuiVolumeOnly = false; // menu.cpp DoMPlayerGuiDraw
 
 extern "C" void SaveDebugLog(const char *reason, const char *file); // wiimc.cpp
 
 #define RUMBLE_MAX				60000
 #define RUMBLE_COOLOFF			10000000
 #define VOL_DELAY				30000
-#define VOLDISP_MAX				500000
+#define VOLDISP_MAX				2100000 // a bit more than the volume window (look.h, 2 s)
 
 #define RESIZE_INITIAL_DELAY	500000 // to allow more precise adjustment
 #define RESIZE_DELAY			5000
@@ -44,7 +56,9 @@ static u64 timeprev[4];
 static u64 now[4];
 static int osdLevel = 0;
 static int volprev = 0, volnow = 0;
-static int resizeprev = 0, resizeinitial = 0;
+// "+" / "-" in a video: a step at once, then one every 30 ms while held
+// (the keys manager, keys.h)
+static KeyRepeat volRepeat = KEY_REPEAT_STRICT(VOL_DELAY / 1000, VOL_DELAY / 1000);
 
 extern bool want3DS;
 
@@ -125,12 +139,17 @@ void UpdatePads()
 	{
 		remotePowerOff = false;
 		remoteOffBusy = true;
-		if(LWP_CreateThread(&remoteOffThread, RemoteOffThread, NULL, remoteOffStack, REMOTE_OFF_STACK, 40) != 0)
+		if(ThreadStart(&remoteOffThread, "RemoteOffThread", RemoteOffThread, NULL, remoteOffStack, REMOTE_OFF_STACK, 40) != 0)
 			remoteOffBusy = false; // not started: the next press tries again
 	}
 
 	WPAD_ReadPending(0, NULL); // only wiimote 1
 	PAD_ScanPads();
+	TestModeApplyPads(WPAD_Data(0)); // test build only (testmode.h)
+	// the same press seen twice (user 26/11: one click, two actions): keys.h
+	WPAD_Data(0)->btns_d = KeyDropBounces(WPAD_Data(0)->btns_d, WPAD_Data(0)->btns_h);
+	PointerFilter(WPAD_Data(0)); // Steady Pointer, Stable Click (pointer.h)
+	TestModeSawPointer(WPAD_Data(0)); // test build only
 	remoteHeld = WPAD_Data(0)->btns_h; // complete now (see input.h)
 
 	{
@@ -178,26 +197,17 @@ bool RemoteHomePressed(HomeState *s)
 	bool valid = wp && wp->err == WPAD_ERR_NONE && wp->data_present;
 	bool down = valid && (wp->btns_h & bits);
 
-	if(wp && (wp->btns_d & bits) && !s->since)
+	if(wp && (wp->btns_d & bits) && !KeyHoldIsDown(s))
 		printf("input: home seen (err %d, data %u, held %08x)\n", (int)wp->err,
 			(unsigned)wp->data_present, (unsigned)wp->btns_h);
 
-	if(!down)
-	{
-		s->since = 0;
-		s->done = false;
+	s->ms = 60; // the HomeState of the callers starts at zero
+	s->gap = 0;
+	s->name = NULL; // its own line below
+	if(KeyHoldUpdate(s, down) != KEY_LONG)
 		return false;
-	}
-	u64 now = gettime();
-	if(!s->since)
-		s->since = now;
-	if(!s->done && diff_usec(s->since, now) >= 60000)
-	{
-		s->done = true;
-		printf("input: home pressed\n");
-		return true;
-	}
-	return false;
+	printf("input: home pressed\n");
+	return true;
 }
 
 /****************************************************************************
@@ -206,8 +216,8 @@ bool RemoteHomePressed(HomeState *s)
 volatile double seekPreview = -1;
 
 #define SCRUB_PRESS_S  5    // one press moves this much
-#define SCRUB_DELAY_MS 400  // held this long, the point starts moving...
-#define SCRUB_EVERY_MS 100  // ...one step every 100 ms
+// held 400 ms, the point starts moving, one step every 100 ms (the KeyRepeat
+// of SEEK_SCRUB_INIT, input.h)
 
 double SeekScrubUpdate(SeekScrub *s, int dir, double pos, double len)
 {
@@ -219,6 +229,7 @@ double SeekScrubUpdate(SeekScrub *s, int dir, double pos, double len)
 	if(stale)
 	{
 		s->dir = 0;
+		KeyRepeatReset(&s->rep);
 		seekPreview = -1;
 		if(dir == 0)
 			return -1;
@@ -226,6 +237,7 @@ double SeekScrubUpdate(SeekScrub *s, int dir, double pos, double len)
 
 	if(dir == 0)
 	{
+		KeyRepeatReset(&s->rep);
 		if(s->dir == 0)
 			return -1;
 		s->dir = 0; // the key went up: jump there
@@ -233,25 +245,15 @@ double SeekScrubUpdate(SeekScrub *s, int dir, double pos, double len)
 		return s->target;
 	}
 
-	if(s->dir == 0) // just pressed
+	u32 heldMs = KeyRepeatHeldMs(&s->rep); // before this step
+	if(KeyRepeatUpdate(&s->rep, dir))
 	{
-		s->since = s->last = now;
-		s->target = pos + dir * SCRUB_PRESS_S;
-	}
-	else if(dir != s->dir) // the other arrow, without letting go: on from here
-	{
-		s->since = s->last = now;
-		s->target += dir * SCRUB_PRESS_S;
-	}
-	else
-	{
-		u32 heldMs = diff_usec(s->since, now) / 1000;
-		if(heldMs >= SCRUB_DELAY_MS && diff_usec(s->last, now) / 1000 >= SCRUB_EVERY_MS)
-		{
-			s->last = now;
-			// 10 s for every second held, after 2 s 30, after 4 s 100
+		if(s->dir == 0) // just pressed
+			s->target = pos + dir * SCRUB_PRESS_S;
+		else if(dir != s->dir) // the other arrow, without letting go: on from here
+			s->target += dir * SCRUB_PRESS_S;
+		else // held: 10 s for every second held, after 2 s 30, after 4 s 100
 			s->target += dir * (heldMs < 2400 ? 1 : heldMs < 4400 ? 3 : 10);
-		}
 	}
 	s->dir = dir;
 	if(len > 0 && s->target > len - 1)
@@ -267,8 +269,17 @@ double SeekScrubUpdate(SeekScrub *s, int dir, double pos, double len)
  *
  * Sets up userInput triggers for use
  ***************************************************************************/
+// the network was started: the 3DS controller talks over it (networkop.cpp
+// tells, in the network thread)
+static void InputNetStarted()
+{
+	if(want3DS)
+		CTRInit();
+}
+
 void SetupPads()
 {
+	NetOnStarted(InputNetStarted);
 	PAD_Init();
 
 	WPAD_SetIdleTimeout(60);
@@ -355,9 +366,7 @@ void MPlayerResize(float fZoomHorIncr, float fZoomVertIncr)
 {
 	WiiSettings.videoZoomHor += fZoomHorIncr;
 	WiiSettings.videoZoomVert += fZoomVertIncr;
-	GX_SetScreenPos(WiiSettings.videoXshift, WiiSettings.videoYshift, 
-		CONF_GetAspectRatio() == CONF_ASPECT_4_3 ? WiiSettings.videoFull ? WiiSettings.videoZoomHor * 1.335
-			: WiiSettings.videoZoomHor : WiiSettings.videoZoomHor, WiiSettings.videoZoomVert);
+	ScreenAreaVideo(); // the visible area, then Screen Zoom / Position (menu_screenarea.cpp)
 }
 
 bool point_on;
@@ -370,6 +379,40 @@ unsigned timerRumble = 0;
 #endif
 
 u8 cur_chan = 0;
+
+/****************************************************************************
+ * ResizeKeys: B (Z on the GameCube pad) held with an arrow resizes the
+ * picture. As before: a press makes two steps, then after half a second one
+ * step every turn (the KeyRepeat of the keys manager, keys.h)
+ ***************************************************************************/
+static void ResizeKeys(u16 held)
+{
+	static KeyRepeat rep = KEY_REPEAT_STRICT(RESIZE_INITIAL_DELAY / 1000, RESIZE_DELAY / 1000);
+	static u64 lastCall = 0;
+	u64 now = gettime();
+	if(diff_usec(lastCall, now) > 200000)
+		KeyRepeatReset(&rep); // B was let go meanwhile: a new press
+	lastCall = now;
+
+	u32 h = userInput[0].wpad->btns_h;
+	float x = 0, y = 0;
+	int key = 0;
+	if(h & (WPAD_BUTTON_RIGHT | WPAD_CLASSIC_BUTTON_RIGHT) || held & PAD_BUTTON_RIGHT)
+		{ key = 1; x = +0.003F; }
+	else if(h & (WPAD_BUTTON_LEFT | WPAD_CLASSIC_BUTTON_LEFT) || held & PAD_BUTTON_LEFT)
+		{ key = 2; x = -0.003F; }
+	else if(h & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || held & PAD_BUTTON_UP)
+		{ key = 3; y = +0.003F; }
+	else if(h & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || held & PAD_BUTTON_DOWN)
+		{ key = 4; y = -0.003F; }
+
+	bool pressed = key != 0 && key != rep.key;
+	if(!KeyRepeatUpdate(&rep, key))
+		return;
+	MPlayerResize(x, y);
+	if(pressed)
+		MPlayerResize(x, y); // the second step of a press (as before)
+}
 
 void MPlayerInput()
 {
@@ -432,6 +475,24 @@ void MPlayerInput()
 		backTap = !bWithOther && userInput[0].wpad->err == WPAD_ERR_NONE &&
 			userInput[0].wpad->data_present;
 	}
+	// the panel "Audio and subtitles" open: it takes the arrows, A and B
+	// itself (menu_trackpanel.cpp, GUI thread). Here only Home goes on, to
+	// the menu; a B let go after the panel closed is not "back to the list"
+	// the same for a panel of choices over the video ("Save to a list" of the
+	// star of a TV channel, 25/11): it runs in the menu thread and reads the
+	// keys itself; Home makes it close (guiShutdown)
+	if(TrackPanelIsOpen() || ChoicePanelIsOpen())
+	{
+		bWithOther = true;
+		if(!(homePressed || ExitRequested))
+		{
+			drawGui = true;
+			return;
+		}
+		if(TrackPanelIsOpen())
+			TrackPanelClose();
+	}
+
 	if((remoteB && (userInput[0].wpad->btns_d & (WPAD_BUTTON_1 | WPAD_CLASSIC_BUTTON_FULL_R))) || down & PAD_BUTTON_B ||
 		userInput[0].cpad.data.down & CTR_BUTTON_B) {
 		osdLevel ^= 1;
@@ -462,7 +523,7 @@ void MPlayerInput()
 	{
 		// left / right move in the video (fix178, see SeekScrubUpdate); not
 		// with B / Z held, that resize the picture with the arrows
-		static SeekScrub scrub = { 0, 0, 0, 0, -1 };
+		static SeekScrub scrub = SEEK_SCRUB_INIT;
 		int arrow = 0;
 		if(!(userInput[0].wpad->btns_h & (WPAD_BUTTON_B | WPAD_CLASSIC_BUTTON_B)) && !(held & PAD_TRIGGER_Z))
 		{
@@ -485,18 +546,10 @@ void MPlayerInput()
 		if(userInput[0].wpad->btns_d & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A) || down & PAD_BUTTON_A || userInput[0].cpad.data.down & CTR_BUTTON_A)
 		{
 			// Hack to allow people to unpause while the OSD GUI is visible by
-			// pointing above the button bar and pressing A. We also need to be outside
-			// the boundaries of the volume bar area, when it is visible
-			int x = userInput[0].wpad->ir.x;
+			// pointing above the button bar and pressing A
 			int y = userInput[0].wpad->ir.y;
 
-			int xoffset = 20;
-
-			if(screenwidth > 640)
-				xoffset = 90;
-
-			if(!drawGui || (y < 360 && 
-				(!VideoVolumeLevelBarVisible() || !(x > xoffset && x < xoffset+100 && y > 180))))
+			if(!drawGui || y < 300) // above the bar of the drafts (top at 308)
 			{
 				Player_TogglePause();
 			}
@@ -519,95 +572,56 @@ void MPlayerInput()
 		else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_PLUS | WPAD_CLASSIC_BUTTON_PLUS) || held & PAD_BUTTON_Y ||
 			userInput[0].cpad.data.down & CTR_BUTTON_Y)
 		{
-			volnow = gettime();
-	
-			if(diff_usec(volprev, volnow) > VOL_DELAY)
+			if(KeyRepeatUpdate(&volRepeat, 1))
 			{
-				volprev = volnow;
+				volprev = gettime();
 				WiiSettings.volume++;
 				if(WiiSettings.volume > 100) WiiSettings.volume = 100;
 				Player_SetVolume(WiiSettings.volume);
 				volumeUpdated = true;
-				ShowVideoVolumeLevelBar();
+				volumePopup->Show(WiiSettings.volume); // the window in the middle (look.h)
 			}
 		}
 		else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_MINUS | WPAD_CLASSIC_BUTTON_MINUS) || held & PAD_BUTTON_X ||
 			userInput[0].cpad.data.down & CTR_BUTTON_X)
 		{
-			volnow = gettime();
-	
-			if(diff_usec(volprev, volnow) > VOL_DELAY)
+			if(KeyRepeatUpdate(&volRepeat, -1))
 			{
-				volprev = volnow;
+				volprev = gettime();
 				WiiSettings.volume--;
 				if(WiiSettings.volume < 0) WiiSettings.volume = 0;
 				Player_SetVolume(WiiSettings.volume);
 				volumeUpdated = true;
-				ShowVideoVolumeLevelBar();
+				volumePopup->Show(WiiSettings.volume); // the window in the middle (look.h)
 			}
 		}
 		else if (userInput[0].wpad->btns_h & (WPAD_BUTTON_B | WPAD_CLASSIC_BUTTON_B) || held & PAD_TRIGGER_Z)
 		{
-			unsigned int delay = (resizeinitial == 1) ? RESIZE_INITIAL_DELAY : RESIZE_DELAY;
-			int resizenow = gettime();
-
-			if(userInput[0].wpad->btns_h & (WPAD_BUTTON_RIGHT | WPAD_CLASSIC_BUTTON_RIGHT) || held & PAD_BUTTON_RIGHT)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(+0.003F, 0.00F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_LEFT | WPAD_CLASSIC_BUTTON_LEFT) || held & PAD_BUTTON_LEFT)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(-0.003F, 0.00F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || held & PAD_BUTTON_UP)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(0.00F, +0.003F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || held & PAD_BUTTON_DOWN)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(0.00F, -0.003F);
-				}
-			}
-
-			if(userInput[0].wpad->btns_d & ((WPAD_BUTTON_RIGHT | WPAD_CLASSIC_BUTTON_RIGHT) | (WPAD_BUTTON_LEFT | WPAD_CLASSIC_BUTTON_LEFT) |
-											(WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) | (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN)))
-			{
-				resizeinitial = 0;
-			}
+			ResizeKeys(held);
 		}
 		else if(userInput[0].wpad->btns_d & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || down & PAD_BUTTON_UP ||
 			userInput[0].cpad.data.down & CTR_BUTTON_UP)
 		{
 			if(!Player_IsPaused())
-				Player_SetProperty(MP_CMD_SUB_SELECT, 0);
+			{
+				Player_NextTrack(PLAYER_TRACK_SUBS); // none -> 1 -> 2 ... -> none
+				// what the key did: the subtitles now (user 21/11)
+				infoPopup->ShowTrack(PLAYER_TRACK_SUBS);
+				volprev = gettime();
+				volumeUpdated = true; // drawn over the video as the volume's window
+			}
 		}
 		else if(userInput[0].wpad->btns_d & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || down & PAD_BUTTON_DOWN ||
 			userInput[0].cpad.data.down & CTR_BUTTON_DOWN)
 		{
 			if(!Player_IsPaused()) {
-				Player_SetProperty(MP_CMD_SWITCH_AUDIO, 0);
-				/* When changing audio tracks there is a small de-sync */
-				/* So we seek to re-sync */
-				Player_Sync();
+				// the next language, never "no sound"; one track: nothing to
+				// change, only the window says so (user 24/11, player_tracks.cpp)
+				Player_NextTrack(PLAYER_TRACK_AUDIO);
+				// what the key did: the audio track now (user 21/11)
+				infoPopup->ShowTrack(PLAYER_TRACK_AUDIO);
+				volprev = gettime();
+				volumeUpdated = true; // drawn over the video as the volume's window
 			}
 		}
 #if 0
@@ -648,51 +662,7 @@ void MPlayerInput()
 		}
 		else if (userInput[0].wpad->btns_h & (WPAD_BUTTON_B | WPAD_CLASSIC_BUTTON_B) || held & PAD_TRIGGER_Z)
 		{
-			unsigned int delay = (resizeinitial == 1) ? RESIZE_INITIAL_DELAY : RESIZE_DELAY;
-			int resizenow = gettime();
-
-			if(userInput[0].wpad->btns_h & (WPAD_BUTTON_RIGHT | WPAD_CLASSIC_BUTTON_RIGHT) || held & PAD_BUTTON_RIGHT)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(+0.003F, 0.00F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_LEFT | WPAD_CLASSIC_BUTTON_LEFT) || held & PAD_BUTTON_LEFT)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(-0.003F, 0.00F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || held & PAD_BUTTON_UP)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(0.00F, +0.003F);
-				}
-			}
-			else if(userInput[0].wpad->btns_h & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || held & PAD_BUTTON_DOWN)
-			{
-				if(diff_usec(resizeprev, resizenow) > delay)
-				{
-					resizeinitial++;
-					resizeprev = resizenow;
-					MPlayerResize(0.00F, -0.003F);
-				}
-			}
-
-			if(userInput[0].wpad->btns_d & ((WPAD_BUTTON_RIGHT | WPAD_CLASSIC_BUTTON_RIGHT) | (WPAD_BUTTON_LEFT | WPAD_CLASSIC_BUTTON_LEFT) |
-			                                (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) | (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN)))
-			{
-				resizeinitial = 0;
-			}
+			ResizeKeys(held);
 		}
 		else if(userInput[0].wpad->btns_d & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || down & PAD_BUTTON_UP)
 		{
@@ -712,6 +682,9 @@ void MPlayerInput()
 		}
 	}
 
+	// + / -: only the volume window is drawn over the video, not the bar,
+	// unless the bar is on screen for another reason (pointer, OSD, buffering)
+	videoGuiVolumeOnly = false;
 	if(volumeUpdated)
 	{
 		volnow = gettime();
@@ -719,7 +692,10 @@ void MPlayerInput()
 		if(volnow > volprev && diff_usec(volprev, volnow) > VOLDISP_MAX)
 			volumeUpdated = false;
 		else
+		{
+			videoGuiVolumeOnly = !ir && !BufferingStatusSet() && !osdLevel;
 			ir = true; // trigger display
+		}
 	}
 
 	if(ir || BufferingStatusSet() || osdLevel)
@@ -729,7 +705,6 @@ void MPlayerInput()
 	else if(drawGui)
 	{
 		drawGui = false;
-		HideVideoVolumeLevelBar();
 		ShutoffRumble();
 		
 	//	rumbleRandEnable = false;

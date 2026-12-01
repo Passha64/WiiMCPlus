@@ -1,0 +1,24 @@
+descrizione Tasti simulati e puntatore: dal menu principale alle Impostazioni e ritorno
+durata 150
+aspetta 12000
+foto inizio
+punta-area video
+aspetta 1000
+premi A
+aspetta 3000
+foto video
+punta-area impostazioni
+aspetta 1000
+premi A
+aspetta 3000
+foto impostazioni
+puntatore-via
+premi GIU
+aspetta 800
+premi GIU
+aspetta 800
+foto giu-giu
+premi B
+aspetta 3000
+foto dopo-B
+fine

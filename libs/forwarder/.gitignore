@@ -1,3 +1,6 @@
 /boot.dol
 /boot.elf
 /build/
+boot_test.dol
+boot_test.elf
+build_test/

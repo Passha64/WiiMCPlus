@@ -1,0 +1,35 @@
+descrizione Salvaschermo senza niente in riproduzione con l'area visibile calibrata piccola (60,40 520x400): dove salta il logo rispetto ai bordi dell'area (revisione dello standby 26/11)
+durata 210
+impostazione screensaverDelay 120
+impostazione guiAreaLeft 60
+impostazione guiAreaTop 40
+impostazione guiAreaWidth 520
+impostazione guiAreaHeight 400
+aspetta 12000
+telecomando-spento
+aspetta 132000
+foto vuoto-1
+aspetta 4000
+foto vuoto-2
+aspetta 4000
+foto vuoto-3
+aspetta 4000
+foto vuoto-4
+aspetta 4000
+foto vuoto-5
+aspetta 4000
+foto vuoto-6
+aspetta 4000
+foto vuoto-7
+aspetta 4000
+foto vuoto-8
+aspetta 4000
+foto vuoto-9
+aspetta 4000
+foto vuoto-10
+aspetta 4000
+foto vuoto-11
+aspetta 4000
+foto vuoto-12
+aspetta 4000
+fine

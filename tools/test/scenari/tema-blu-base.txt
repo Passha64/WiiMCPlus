@@ -1,0 +1,7 @@
+descrizione Il Blu e' il tema di base (utente 26/11): chi aveva scelto Blu passa a quello di base, una volta sola; il Viola resta fra le scelte
+durata 60
+impostazione theme 1
+aspetta 8000
+foto menu-blu
+fine
+atteso settings: theme of the old kind, now 0 (once)

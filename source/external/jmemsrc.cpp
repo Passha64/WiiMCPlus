@@ -454,7 +454,7 @@ u8 * DecodeJPEGMax(const u8 *src, u32 len, int maxSide, int *width, int *height,
 	// otherwise they get padded with alpha, causing the edges to get marked.
 	if(output_width == 185)
 		output_width = 188;
-	else if(WiiSettings.jpegQuality && output_width > 188 && output_width != 768 && output_height != 480 && !bannerSSactive) {
+	else if(output_width > 188 && output_width != 768 && output_height != 480 && !bannerSSactive) {
 		//For slow smooth art setting
 		float ar = (float)output_height / (float)output_width;
 		if(WiiSettings.screensaverArt >= ART_FULL && output_width > 448) {

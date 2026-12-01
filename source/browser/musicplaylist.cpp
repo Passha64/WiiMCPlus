@@ -14,6 +14,7 @@
 #include "wiimc.h"
 #include "filebrowser.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "settings.h"
 #include "fileop.h"
 #include "utils/mem2_manager.h"
@@ -134,7 +135,7 @@ int MusicPlaylistLoad()
 {
 	if(browserMusic.numEntries == 0)
 	{
-		InfoPrompt("Playlist is Empty", "Hover over items and push the + button to add them to your playlist.");
+		MessageShow(MSG_PLAYLIST_EMPTY);
 		return 0;
 	}
 
@@ -447,9 +448,7 @@ static bool EnqueueFolder(char * path, int silent)
 	{
 		if(!silent)
 		{
-			wchar_t msg[512];
-			swprintf(msg, 512, L"%s %s", gettext("Error opening"), path);
-			ErrorPrompt(msg);
+			MessageShow(MSG_FOLDER_OPEN, path);
 		}
 		return false;
 	}
@@ -783,4 +782,116 @@ void MusicPlaylistDequeue(BROWSERENTRY *index)
 			m_entry = m_entry->next; 
 	}
 	BrowserUnlock();
+}
+
+// --- the song of the playlist that plays (see musicplaylist.h) ---
+
+BROWSERENTRY *MusicPlaylistCurrent()
+{
+	return browserMusic.selIndex;
+}
+
+void MusicPlaylistSetCurrent(BROWSERENTRY *e, const char *why)
+{
+	if(browserMusic.selIndex != e)
+	{
+		const char *name = e ? (e->display ? e->display : e->file) : NULL;
+		printf("playlist: playing %s (%s)\n", name ? name : "nothing of the playlist", why);
+	}
+	browserMusic.selIndex = e;
+}
+
+void MusicPlaylistForget(const char *why)
+{
+	MusicPlaylistSetCurrent(NULL, why);
+}
+
+void MusicPlaylistFollow(char *file, const char *why)
+{
+	MusicPlaylistSetCurrent(MusicPlaylistFindIndex(file), why);
+}
+
+BROWSERENTRY *MusicPlaylistAdvance(int order)
+{
+	BROWSERENTRY *cur = browserMusic.selIndex;
+
+	if(browserMusic.numEntries == 0 || (order == PLAY_SINGLE && cur != NULL))
+	{
+		MusicPlaylistForget(browserMusic.numEntries == 0 ? "the playlist is empty" : "single song: over");
+		return NULL;
+	}
+	// the file that ended is not in the playlist (a radio of the Online
+	// Media, a file opened by itself): the playlist is another thing and
+	// does not start after it, not even with ">>" (a radio cut by the
+	// network started the first song of the playlist)
+	if(cur == NULL)
+		return NULL;
+
+	BROWSERENTRY *next = cur; // PLAY_LOOP: the same song again
+	if(order == PLAY_SHUFFLE_THROUGH)
+	{
+		// shuffled once (Repeat off): over when the round has played
+		int num = browserMusic.numEntries;
+		next = (shuffleList && shuffleIndex >= num) ? NULL : MusicPlaylistGetNextShuffle();
+		if(!next)
+			shuffleIndex = -1; // the next start is a new round
+	}
+	else if(order == PLAY_THROUGH)
+		next = cur->next; // NULL after the last one: over
+	else if(order == PLAY_CONTINUOUS)
+		next = cur->next ? cur->next : browserMusic.first;
+	else if(order == PLAY_SHUFFLE)
+		next = MusicPlaylistGetNextShuffle();
+
+	MusicPlaylistSetCurrent(next, next ? "next song" : "end of the playlist");
+	return next;
+}
+
+// --- the play order: the two switches (musicplaylist.h) ---
+
+static BROWSERENTRY *stopAfter = NULL; // "Stop after this song"
+
+void MusicStopAfter(BROWSERENTRY *e)
+{
+	stopAfter = e;
+	printf("playlist: %s\n", e ? "it stops after this song" : "it goes on after the song");
+}
+
+BROWSERENTRY *MusicStopsAfter()
+{
+	// the song may have left the queue: then nothing
+	if(stopAfter && !MusicPlaylistFind(stopAfter))
+		stopAfter = NULL;
+	return stopAfter;
+}
+
+int MusicPlayOrder(bool skip)
+{
+	BROWSERENTRY *cur = browserMusic.selIndex;
+	if(!skip && cur && MusicStopsAfter() == cur)
+	{
+		stopAfter = NULL; // once
+		return PLAY_SINGLE;
+	}
+	bool shuffle = WiiSettings.musicShuffle != 0;
+	int repeat = WiiSettings.musicRepeat;
+	if(repeat == REPEAT_ONE && !skip)
+		return PLAY_LOOP;
+	if(shuffle)
+		return repeat == REPEAT_OFF ? PLAY_SHUFFLE_THROUGH : PLAY_SHUFFLE;
+	return repeat == REPEAT_OFF ? PLAY_THROUGH : PLAY_CONTINUOUS;
+}
+
+void MusicShuffleSwitch()
+{
+	WiiSettings.musicShuffle = !WiiSettings.musicShuffle;
+	shuffleIndex = -1; // a new round from the song playing
+	printf("playlist: shuffle %s\n", WiiSettings.musicShuffle ? "on" : "off");
+}
+
+void MusicRepeatSwitch()
+{
+	WiiSettings.musicRepeat = (WiiSettings.musicRepeat + 1) % 3;
+	static const char *names[3] = { "off", "the whole queue", "one song" };
+	printf("playlist: repeat %s\n", names[WiiSettings.musicRepeat]);
 }

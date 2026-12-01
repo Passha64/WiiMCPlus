@@ -19,11 +19,13 @@
 
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "settings.h"
 #include "filelist.h"
 #include "utils/gettext.h" // LoadLanguage
+#include "appfiles.h" // AppFilePath: the files in the app folder
 
 static void ResetText()
 {
@@ -78,7 +80,7 @@ void CheckFontLevel()
 
 void ChangeLanguage()
 {
-	char error[128] = {0};
+	MessageCause error = MSG_NONE; // messages.h
 
 	// cyr.ttf, jp.ttf and cjk.ttf (in the fonts folder) have the same Latin
 	// letters as the built-in font plus Cyrillic (cyr), and Japanese (jp) or
@@ -103,9 +105,9 @@ void ChangeLanguage()
 		if(WiiSettings.language == LANG_KOREAN)
 		{
 			if(currentFont == FONT_KOREAN) return;
-			snprintf(filepath, sizeof(filepath), "%s/fonts/ko.ttf", appPath);
+			AppFileIn(APPFILE_FONTS, "ko.ttf", filepath, sizeof(filepath));
 			if(stat(filepath, &st) != 0) // before WiiMC+ 1.0.0: next to boot.dol
-				snprintf(filepath, sizeof(filepath), "%s/ko.ttf", appPath);
+				AppFilePath("ko.ttf", filepath, sizeof(filepath));
 			newFont = FONT_KOREAN;
 		}
 		else
@@ -115,10 +117,10 @@ void ChangeLanguage()
 			{
 				// in the fonts folder; also found next to boot.dol, where
 				// jp.ttf and cjk.ttf were before WiiMC+ 1.0.0
-				snprintf(filepath, sizeof(filepath), "%s/fonts/%s", appPath, levelFont[level]);
+				AppFileIn(APPFILE_FONTS, levelFont[level], filepath, sizeof(filepath));
 				if(stat(filepath, &st) == 0)
 					break;
-				snprintf(filepath, sizeof(filepath), "%s/%s", appPath, levelFont[level]);
+				AppFilePath(levelFont[level], filepath, sizeof(filepath));
 				if(level > 1 && stat(filepath, &st) == 0)
 					break;
 				if(level < fontLevelFailed)
@@ -143,7 +145,7 @@ restart:
 		FILE *file = filepath[0] ? fopen (filepath, "rb") : NULL;
 
 		if(!file && WiiSettings.language == LANG_JAPANESE)
-			snprintf(error, sizeof(error), "Could not change language. The font file jp.ttf is missing from the WiiMC folder!");
+			error = MSG_FONT_MISSING;
 
 		if(file)
 		{
@@ -158,7 +160,7 @@ restart:
 				}
 				else
 				{
-					ErrorPrompt("Error opening font file!");
+					MessageShow(MSG_FONT_OPEN);
 					goto error;
 				}
 			}
@@ -196,12 +198,12 @@ restart:
 				}
 				else
 				{
-					snprintf(error, sizeof(error), "Could not change language. The font file is corrupted!");
+					error = MSG_FONT_CORRUPT;
 				}
 			}
 			else
 			{
-				snprintf(error, sizeof(error), "Could not change language. Not enough memory!");
+				error = MSG_FONT_NO_MEMORY;
 			}
 		}
 error:
@@ -226,8 +228,8 @@ error:
 		ResetText();
 		ResumeGui();
 
-		if(error[0] != 0)
-			ErrorPrompt(error);
+		if(error != MSG_NONE)
+			MessageShow(error);
 	}
 	else
 	{

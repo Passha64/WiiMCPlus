@@ -66,14 +66,27 @@ void GuiWindow::operator delete[](void *p)
 	gui_free(p);
 }
 
+// a window that is drawn: its top window is the menu's (mainWindow); one
+// being made, not on screen yet, is changed freely
+extern GuiWindow *mainWindow;
+static bool OnScreen(GuiElement *w)
+{
+	GuiElement *e = w;
+	while(e->GetParent())
+		e = e->GetParent();
+	return e == mainWindow;
+}
+
 void GuiWindow::Append(GuiElement* e)
 {
 	if (e == NULL)
 		return;
 
-	Remove(e);
+	bool stopped = OnScreen(this) ? GuiChangeBegin() : false; // see menu.cpp
+	RemoveNow(e);
 	_elements.push_back(e);
 	e->SetParent(this);
+	GuiChangeEnd(stopped);
 }
 
 void GuiWindow::Insert(GuiElement* e, u32 index)
@@ -81,9 +94,11 @@ void GuiWindow::Insert(GuiElement* e, u32 index)
 	if (e == NULL || index > (_elements.size() - 1))
 		return;
 
-	Remove(e);
+	bool stopped = OnScreen(this) ? GuiChangeBegin() : false; // see menu.cpp
+	RemoveNow(e);
 	_elements.insert(_elements.begin()+index, e);
 	e->SetParent(this);
+	GuiChangeEnd(stopped);
 }
 
 void GuiWindow::Remove(GuiElement* e)
@@ -91,6 +106,13 @@ void GuiWindow::Remove(GuiElement* e)
 	if (e == NULL)
 		return;
 
+	bool stopped = OnScreen(this) ? GuiChangeBegin() : false; // see menu.cpp
+	RemoveNow(e);
+	GuiChangeEnd(stopped);
+}
+
+void GuiWindow::RemoveNow(GuiElement* e)
+{
 	u32 elemSize = _elements.size();
 	for (u32 i = 0; i < elemSize; ++i)
 	{
@@ -104,7 +126,9 @@ void GuiWindow::Remove(GuiElement* e)
 
 void GuiWindow::RemoveAll()
 {
+	bool stopped = OnScreen(this) ? GuiChangeBegin() : false; // see menu.cpp
 	_elements.clear();
+	GuiChangeEnd(stopped);
 }
 
 bool GuiWindow::Find(GuiElement* e)

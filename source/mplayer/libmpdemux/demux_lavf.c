@@ -461,6 +461,10 @@ static void handle_stream(demuxer_t *demuxer, AVFormatContext *avfc, int i) {
                 mp_msg(MSGT_IDENTIFY, MSGL_INFO, "ID_SID_%d_NAME=%s\n", priv->sub_streams, title->value);
             if (st->disposition & AV_DISPOSITION_DEFAULT)
               sh_sub->default_track = 1;
+            if (st->disposition & AV_DISPOSITION_FORCED)
+              sh_sub->forced_track = 1;
+            if (title && title->value && wii_is_cc_name(title->value))
+              sh_sub->cc_track = 1;
             stream_id = priv->sub_streams++;
             break;
         }
@@ -469,7 +473,7 @@ static void handle_stream(demuxer_t *demuxer, AVFormatContext *avfc, int i) {
                 AVDictionaryEntry *fnametag = av_dict_get(st->metadata, "filename", NULL, 0);
                 demuxer_add_attachment(demuxer, fnametag ? fnametag->value : NULL,
                                        "application/x-truetype-font",
-                                       codec->extradata, codec->extradata_size);
+                                       NULL, 0); // name and type only (matroskadec.c skips the data)
             }
             break;
         }
@@ -658,6 +662,10 @@ static int demux_lavf_fill_buffer(demuxer_t *demux, demux_stream_t *dsds){
         if((ds == demux->sub || (pkt.flags & AV_PKT_FLAG_KEY)) &&
            pkt.convergence_duration > 0)
             dp->endpts = dp->pts + pkt.convergence_duration * av_q2d(priv->avfc->streams[id]->time_base);
+        // WiiMC+ (fix498): the MP4 text subtitles (mov_text) give their length
+        // in duration, not convergence_duration: without it every line stayed 3 s
+        else if (ds == demux->sub && pkt.duration > 0)
+            dp->endpts = dp->pts + pkt.duration * av_q2d(priv->avfc->streams[id]->time_base);
     }
     dp->pos=demux->filepos;
     dp->flags= !!(pkt.flags&AV_PKT_FLAG_KEY);

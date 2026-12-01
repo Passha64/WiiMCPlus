@@ -12,6 +12,7 @@
 #include <gccore.h>
 #include <wiiuse/wpad.h>
 #include "utils/3ds.h"
+#include "keys.h" // the keys manager: held keys and their repeat
 
 #define PI 				3.14159265f
 #define PADCAL			30
@@ -35,7 +36,7 @@ void RequestRumble(int i);
 void DoRumble(int i);
 void MPlayerInput();
 
-struct HomeState { u64 since; bool done; }; // one per place that reads Home
+typedef KeyHold HomeState; // one per place that reads Home (static: starts at zero)
 bool RemoteHomePressed(HomeState *s); // Home really pressed (60 ms, remote connected)
 
 // Moving in a file with the left / right arrows (fix178, user's request: as
@@ -44,7 +45,9 @@ bool RemoteHomePressed(HomeState *s); // Home really pressed (60 ms, remote conn
 // every moment would choke a video). While a key is held seekPreview is the
 // point the file will jump to, and the bars show it; otherwise it is -1.
 // Video: MPlayerInput (MPlayer thread). Music player: MenuPlayer (main thread).
-struct SeekScrub { int dir; u64 since; u64 last; u64 call; double target; };
+struct SeekScrub { int dir; KeyRepeat rep; u64 call; double target; };
+// a press moves 5 s; held 400 ms, the point moves every 100 ms
+#define SEEK_SCRUB_INIT { 0, KEY_REPEAT(400, 100), 0, -1 }
 extern volatile double seekPreview;
 // dir: the arrow held now (-1 left, 1 right, 0 none); pos and len: of the
 // file. Returns the second to jump to when the key went up, else -1.

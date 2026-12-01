@@ -1,0 +1,29 @@
+descrizione Media online appena acceso, rete non ancora pronta (utente 24/11): la radio parte dalla lista col puntatore fermo sulla sua riga; la copertina a destra e il logo nella striscia arrivano quando arriva la rete (le richieste aspettano la rete che parte; se non basta, riprovano quando torna), senza spostare la selezione
+durata 150
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+aspetta 4000
+rete-giu 12
+punta-area online
+aspetta 500
+premi A
+aspetta 2000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 2000
+punta-riga 1
+aspetta 1500
+premi A
+aspetta-log 60000 radio: playing on with
+aspetta 8000
+foto copertina-dopo-la-rete
+fine
+atteso radio: playing on with
+atteso radio cover: logo http://192.0.2.2:8080/copertina.jpg: downloaded
+vietato copertina.jpg: failed

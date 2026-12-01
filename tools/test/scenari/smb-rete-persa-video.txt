@@ -1,0 +1,40 @@
+descrizione Video SMB in corso, B alla lista, il collegamento cade e la Wii perde la rete: il video scelto dopo parte lo stesso (la rete riparte e si riprova) (fix313)
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+premi B
+aspetta 2000
+# il server sparisce: il collegamento della Wii cade
+host spegni smb
+aspetta 2000
+host accendi smb
+rete-persa-dispositivo
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Playing smb1:/Video/contatore.mp4
+aspetta-log 60000 Starting playback
+aspetta 4000
+foto secondo-video
+fine
+atteso the Wii has no network: waiting for it
+atteso connect failed, trying once more
+vietato Failed to open smb1:/Video/contatore.mp4

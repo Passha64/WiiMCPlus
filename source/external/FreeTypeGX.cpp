@@ -21,6 +21,7 @@
  */
 
 #include "FreeTypeGX.h"
+#include "menu/menu_draw.h" // DrawCheckThread
 
 //#define ft_malloc malloc
 //#define ft_free free
@@ -158,7 +159,11 @@ wchar_t* charToWideChar(const char* strChar)
  */
 FreeTypeGX::FreeTypeGX(FT_UInt pixelSize, uint8_t vertexIndex)
 {
-	this->setVertexFormat(vertexIndex);
+	// the vertex format is set by the first drawing (the GUI thread): a font
+	// made elsewhere (a text measured by a screen being built) must not
+	// touch GX while the menu draws (DrawCheckThread, "gx:" in the log)
+	this->vertexIndex = vertexIndex;
+	this->vertexReady = false;
 	this->setCompatibilityMode(FTGX_COMPATIBILITY_DEFAULT_TEVOP_GX_PASSCLR | FTGX_COMPATIBILITY_DEFAULT_VTXDESC_GX_NONE);
 	this->ftPointSize = pixelSize;
 	this->ftKerningEnabled = FT_HAS_KERNING(ftFace);
@@ -223,6 +228,7 @@ void FreeTypeGX::operator delete[](void *p)
 void FreeTypeGX::setVertexFormat(uint8_t vertexIndex)
 {
 	this->vertexIndex = vertexIndex;
+	DrawCheckThread("font setVertexFormat");
 	GX_SetVtxAttrFmt(this->vertexIndex, GX_VA_POS, GX_POS_XY, GX_S16, 0);
 	GX_SetVtxAttrFmt(this->vertexIndex, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
 	GX_SetVtxAttrFmt(this->vertexIndex, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
@@ -412,10 +418,13 @@ void FreeTypeGX::loadGlyphData(FT_Bitmap *bmp, ftgxCharData *charData)
 		for (int imagePosX = 0; imagePosX < bmp->width; ++imagePosX)
 		{
 		    offset = ((((imagePosY >> 2) * (charData->textureWidth >> 2) + (imagePosX >> 2)) << 5) + ((imagePosY & 3) << 2) + (imagePosX & 3)) << 1;
+			// new look: white glyph, the coverage only in the alpha. The grey
+			// was in the colour too, so the edges were darkened twice and the
+			// letters came out thin and dull (the drafts' text is full)
 			glyphData[offset] = *src;
-			glyphData[offset+1] = *src;
-			glyphData[offset+32] = *src;
-			glyphData[offset+33] = *src;
+			glyphData[offset+1] = 0xff;
+			glyphData[offset+32] = 0xff;
+			glyphData[offset+33] = 0xff;
 			++src;
 		}
 	}
@@ -494,6 +503,7 @@ int16_t FreeTypeGX::getStyleOffsetHeight(ftgxDataOffset *offset, uint16_t format
  */
 uint16_t FreeTypeGX::drawText(int16_t x, int16_t y, wchar_t *text, GXColor color, uint16_t textStyle)
 {
+	DrawCheckThread("font drawText");
 	uint16_t x_pos = x, printed = 0;
 	uint16_t x_offset = 0, y_offset = 0;
 	GXTexObj glyphTexture;
@@ -563,6 +573,7 @@ uint16_t FreeTypeGX::drawText(int16_t x, int16_t y, wchar_t *text, GXColor color
  */
 uint16_t FreeTypeGX::drawText(int16_t x, int16_t y, wchar_t const *text, GXColor color, uint16_t textStyle)
 {
+	DrawCheckThread("font drawText");
 	return this->drawText(x, y, (wchar_t *)text, color, textStyle);
 }
 
@@ -718,6 +729,11 @@ void FreeTypeGX::copyTextureToFramebuffer(GXTexObj *texObj, f32 texWidth, f32 te
 	GX_SetTevOp (GX_TEVSTAGE0, GX_MODULATE);
 	GX_SetVtxDesc (GX_VA_TEX0, GX_DIRECT);
 
+	if(!this->vertexReady)
+	{
+		this->setVertexFormat(this->vertexIndex);
+		this->vertexReady = true;
+	}
 	GX_Begin(GX_QUADS, this->vertexIndex, 4);
 	GX_Position2s16(screenX, screenY);
 	GX_Color4u8(color.r, color.g, color.b, color.a);
@@ -755,6 +771,11 @@ void FreeTypeGX::copyFeatureToFramebuffer(f32 featureWidth, f32 featureHeight, i
 	GX_SetTevOp (GX_TEVSTAGE0, GX_PASSCLR);
 	GX_SetVtxDesc (GX_VA_TEX0, GX_NONE);
 
+	if(!this->vertexReady)
+	{
+		this->setVertexFormat(this->vertexIndex);
+		this->vertexReady = true;
+	}
 	GX_Begin(GX_QUADS, this->vertexIndex, 4);
 	GX_Position2s16(screenX, screenY);
 	GX_Color4u8(color.r, color.g, color.b, color.a);

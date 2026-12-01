@@ -26,10 +26,8 @@
 #include "input.h"       // remoteHeld
 #include "utils/gettext.h"
 #include "filelist.h"
+#include "menu_choicepanel.h"
 
-#define SORTMENU_W   256  // multiple of 4 (GuiImage colour blocks)
-#define ROW_H        30
-#define ITEMS        5    // three orders, then the two directions
 
 static const char *sortNames[SORT_MODES] = { "Name", "Date", "Type", "Track" };
 
@@ -55,129 +53,40 @@ void UpdateSortButton(int menu, GuiImage *img, GuiImage *imgOver, GuiTooltip *ti
 	tip->SetText(t);
 }
 
-// pad keys, by edge: up, down, A, B (Wii Remote, Classic, GameCube)
-enum { KEY_NONE, KEY_UP, KEY_DOWN, KEY_A, KEY_B };
-static int SortMenuKey(u32 *prev)
+// new look (the drafts): what the Sort pill says, "A\xe2\x80\x93Z" / "Z\xe2\x80\x93A" for the
+// name, else the name of the order (its direction is the icon)
+void SortPillLabel(int menu, char *out, int len)
 {
-	u32 h = (userInput[0].wpad ? remoteHeld : 0);
-	u16 gc = userInput[0].pad.btns_h;
-	u32 now = 0;
-	if(h & (WPAD_BUTTON_UP | WPAD_CLASSIC_BUTTON_UP) || gc & PAD_BUTTON_UP)       now |= 1;
-	if(h & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || gc & PAD_BUTTON_DOWN) now |= 2;
-	if(h & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A) || gc & PAD_BUTTON_A)          now |= 4;
-	if(h & (WPAD_BUTTON_B | WPAD_CLASSIC_BUTTON_B) || gc & PAD_BUTTON_B)          now |= 8;
-	u32 down = now & ~*prev;
-	*prev = now;
-	if(down & 1) return KEY_UP;
-	if(down & 2) return KEY_DOWN;
-	if(down & 4) return KEY_A;
-	if(down & 8) return KEY_B;
-	return KEY_NONE;
+	int m = *ModeOf(menu);
+	if(m == SORT_NAME)
+		snprintf(out, len, "%s", *DescOf(menu) == 1 ? "Z\xe2\x80\x93A" : "A\xe2\x80\x93Z");
+	else
+		snprintf(out, len, "%s", gettext(sortNames[m]));
 }
 
+// 27/11: a panel of choices as the others (the old box had fixed dark
+// colours and the theme's text: black on black in the light themes, user's
+// photo of Wii red). Rows: the three orders, a line, the two directions;
+// a box ticked on the ones in use. A choice closes it, as before.
 bool SortMenu(int menu, GuiButton *anchor)
 {
 	int modes[3];
 	ModesOf(menu, modes);
 	int *mode = ModeOf(menu), *desc = DescOf(menu);
 
-	// the box: title, three orders, a line, two directions
-	int h = 32 + 3*ROW_H + 12 + 2*ROW_H + 8; // 202 -> 204
-	h = (h + 3) & ~3;
-	GuiWindow win(SORTMENU_W, h);
-	int x = anchor->GetLeft() + anchor->GetWidth() - SORTMENU_W; // right edge under the icon
-	if(x < 20) x = 20;
-	win.SetPosition(x, 84);
-
-	GuiImage edge(SORTMENU_W + 4, h + 4, (GXColor){120, 130, 160, 255});
-	edge.SetPosition(-2, -2);
-	GuiImage box(SORTMENU_W, h, (GXColor){20, 22, 30, 255});
-	GuiImage line(SORTMENU_W - 24, 4, (GXColor){90, 100, 130, 255});
-	line.SetPosition(12, 32 + 3*ROW_H + 4);
-	GuiText title("Sort by", 16, (GXColor){180, 180, 180, 255});
-	title.SetAlignment(ALIGN_CENTRE, ALIGN_TOP);
-	title.SetPosition(0, 8);
-	win.Append(&edge);
-	win.Append(&box);
-	win.Append(&title);
-	win.Append(&line);
-
-	GuiImageData overData(bg_entry_over_png);
-	GuiImageData checkData(icon_check_png);
-	GuiText *txt[ITEMS];
-	GuiImage *over[ITEMS];
-	GuiImage *check[ITEMS];
-	GuiButton *btn[ITEMS];
-	for(int i = 0; i < ITEMS; i++)
-	{
-		const char *label = i < 3 ? sortNames[modes[i]] : (i == 3 ? "Ascending" : "Descending");
-		bool on = i < 3 ? (*mode == modes[i]) : ((i == 4) == (*desc == 1));
-		txt[i] = new GuiText(label, 18, (GXColor){255, 255, 255, 255});
-		txt[i]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-		txt[i]->SetPosition(40, 0);
-		over[i] = new GuiImage(&overData);
-		over[i]->SetTile((SORTMENU_W - 16) / 16);
-		check[i] = new GuiImage(&checkData);
-		check[i]->SetAlignment(ALIGN_LEFT, ALIGN_MIDDLE);
-		check[i]->SetPosition(4, 0);
-		check[i]->SetVisible(on);
-		btn[i] = new GuiButton(SORTMENU_W - 16, ROW_H);
-		btn[i]->SetPosition(8, i < 3 ? 32 + i*ROW_H : 32 + 3*ROW_H + 12 + (i - 3)*ROW_H);
-		btn[i]->SetLabel(txt[i]);
-		btn[i]->SetImageOver(over[i]);
-		btn[i]->SetIcon(check[i]);
-		btn[i]->SetTrigger(trigA);
-		win.Append(btn[i]);
-	}
-
-	// the cursor starts on the order in use
+	ChoicePanel p("Sort by");
+	p.SetHint("A: choose \xc2\xb7 B: close");
 	int cursor = 0;
 	for(int i = 0; i < 3; i++)
+	{
+		p.Add(sortNames[modes[i]], NULL, *mode == modes[i] ? CHOICE_BOX_ON : CHOICE_BOX_OFF);
 		if(*mode == modes[i])
 			cursor = i;
-	btn[cursor]->SetState(STATE_SELECTED);
-
-	SuspendGui();
-	mainWindow->SetState(STATE_DISABLED); // the rest of the screen, as the dialogs
-	mainWindow->Append(&win);             // after: it stays enabled
-	ResumeGui();
-
-	u32 prev = 0xFFFFFFFF; // the A that opened the menu is still down: not a press
-	int choice = -1;
-	bool closed = false;
-	while(!closed && !guiShutdown)
-	{
-		usleep(THREAD_SLEEP);
-		int key = SortMenuKey(&prev);
-		WPADData *wp = userInput[0].wpad;
-		bool pointerOnMenu = wp && wp->ir.valid && win.IsInside((int)wp->ir.x, (int)wp->ir.y);
-
-		if(key == KEY_UP || key == KEY_DOWN)
-		{
-			cursor += (key == KEY_DOWN) ? 1 : -1;
-			if(cursor < 0) cursor = 0;
-			if(cursor >= ITEMS) cursor = ITEMS - 1;
-			SuspendGui();
-			for(int i = 0; i < ITEMS; i++)
-				btn[i]->SetState(i == cursor ? STATE_SELECTED : STATE_DEFAULT);
-			ResumeGui();
-		}
-		else if(key == KEY_A && !pointerOnMenu)
-			choice = cursor; // with the pointer on the menu its click decides
-		else if(key == KEY_B)
-			closed = true;
-
-		for(int i = 0; i < ITEMS; i++)
-		{
-			if(btn[i]->GetState() == STATE_CLICKED)
-			{
-				btn[i]->ResetState();
-				choice = i;
-			}
-		}
-		if(choice >= 0)
-			closed = true;
 	}
+	p.Add("Ascending", NULL, *desc == 1 ? CHOICE_BOX_OFF : CHOICE_BOX_ON, false, true);
+	p.Add("Descending", NULL, *desc == 1 ? CHOICE_BOX_ON : CHOICE_BOX_OFF);
+	p.SetCursor(cursor);
+	int choice = p.Run(anchor->GetLeft() + anchor->GetWidth(), 84, NULL, NULL);
 
 	bool changed = false;
 	if(choice >= 0 && choice < 3 && *mode != modes[choice])
@@ -192,17 +101,7 @@ bool SortMenu(int menu, GuiButton *anchor)
 		changed = (*desc != d);
 		*desc = d;
 	}
-
-	SuspendGui();
-	mainWindow->Remove(&win);
-	mainWindow->SetState(STATE_DEFAULT);
-	ResumeGui();
-	for(int i = 0; i < ITEMS; i++)
-	{
-		delete btn[i];
-		delete txt[i];
-		delete over[i];
-		delete check[i];
-	}
+	printf("gui: sort by: %s %s%s\n", sortNames[*mode], *desc == 1 ? "descending" : "ascending",
+		changed ? "" : " (unchanged)");
 	return changed;
 }

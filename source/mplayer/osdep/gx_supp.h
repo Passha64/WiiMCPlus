@@ -35,6 +35,14 @@ extern GXRModeObj *vmode;
 
 void GX_InitVideo();
 void GX_SetScreenPos(int xshift, int yshift, float xzoom, float yzoom);
+// WiiMC+ (24/11, the Format button of the video bar): how the picture fits
+// the screen, for the video playing (back to whole at every new video):
+// 0 whole (bands where needed), 1 fill (no bands, the edges cut),
+// 2 stretch (the whole screen, the picture widened or made taller)
+void GX_SetFit(int mode);
+int GX_GetFit();
+int GX_FitUseful(int mode);
+void GX_FileStarts(const char *file); // a new file: the Format back to Original // the Format changes the picture of this video
 void DrawMPlayer();
 void GX_StartYUV(u16 width, u16 height, u16 haspect, u16 vaspect);
 void GX_RenderTexture();

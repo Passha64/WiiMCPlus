@@ -1,0 +1,51 @@
+descrizione Rinomina in una lista con indirizzi doppi (utente 25/11, anni 80): Uno e Tre hanno lo stesso indirizzo; rinominata Tre (spazio davanti tolto), cambia solo Tre e la selezione resta su di lei, non salta a Uno
+durata 200
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-doppie.m3u lists/Doppie.m3u
+aspetta 20000
+punta-area online
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 4000
+# Mie liste: .., Anime and game radio, Doppie
+punta-riga 2
+aspetta 500
+premi A
+aspetta 5000
+punta-riga 3
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+aspetta 300
+premi GIU
+aspetta 300
+premi A
+aspetta 2000
+foto tastiera-tre
+punta 578 126
+aspetta 300
+premi A
+aspetta 300
+punta 142 277
+aspetta 300
+premi A
+aspetta 300
+punta 512 431
+aspetta 300
+premi A
+aspetta 2500
+puntatore-via
+aspetta 500
+foto rinominata-tre
+leggi-salvato lists/Doppie.m3u Trz
+leggi-salvato lists/Doppie.m3u Uno
+fine
+atteso userlists: Doppie saved (3 entries)
+vietato FAILED
+atteso lists: reloaded, entry 3 chosen (the same one)

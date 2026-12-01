@@ -52,6 +52,7 @@ void StartDrawThread();
 void PauseAndGotoGUI();
 void TakeScreenshot();
 int DrawMPlayerGui();
+void DrawCheckThread(const char *what); // menu/menu_draw.cpp
 void wiiPause();
 int copyScreen = 0;
 extern int pause_gui;
@@ -75,6 +76,7 @@ extern unsigned guiDelay;
 static int hor_pos=0, vert_pos=0;
 static float hor_zoom = 1.0f, vert_zoom = 1.0f;
 static int video_diffx, video_diffy, video_haspect, video_vaspect;
+static int fit_mode = 0; // GX_SetFit: 0 as it is, 1 no side bands, 2 no bands over and under, 3 stretch
 double sub_dar = 0; // for subtitles
 int mplayerwidth = 640;
 int mplayerheight = 480;
@@ -143,10 +145,32 @@ static f32 texcoordsUV[] ATTRIBUTE_ALIGN(32) = {
 	0.0f, 1.0f
 };
 
+// how much the picture can grow to touch the sides (x) and the top and the
+// bottom (y) of the screen: 1 where it already touches them. The screen's
+// half sizes are the ones of the projection (mplayerwidth / mplayerheight,
+// GX_StartYUV)
+static void FitRoom(float *sx, float *sy)
+{
+	*sx = *sy = 1.0f;
+	if(video_haspect > 0 && video_vaspect > 0)
+	{
+		*sx = (mplayerwidth / 2.0f) / video_haspect;
+		*sy = (mplayerheight / 2.0f) / video_vaspect;
+	}
+}
+
 static void GX_UpdateScaling()
 {
-	int	xscale = video_haspect * hor_zoom;
-	int	yscale = video_vaspect * vert_zoom;
+	// the Format of the video (GX_SetFit, user 24/11): as it is; bigger
+	// until it touches the sides (the top and the bottom cut); bigger until it
+	// touches the top and the bottom (the sides cut); stretched to both
+	float fx = 1.0f, fy = 1.0f, sx, sy;
+	FitRoom(&sx, &sy);
+	if(fit_mode == 1)      fx = fy = sx;
+	else if(fit_mode == 2) fx = fy = sy;
+	else if(fit_mode == 3) { fx = sx; fy = sy; }
+	int	xscale = video_haspect * hor_zoom * fx;
+	int	yscale = video_vaspect * vert_zoom * fy;
 
 	square[0] = square[9] = -xscale + video_diffx + hor_pos;
 	square[3] = square[6] = xscale + video_diffx + hor_pos;
@@ -154,8 +178,66 @@ static void GX_UpdateScaling()
 	square[7] = square[10] = -yscale - video_diffy - vert_pos;
 
 	DCFlushRange (square, 32); // update memory BEFORE the GPU accesses it!
-	GX_SetArray(GX_VA_POS, square, 3 * sizeof(s16));
-	GX_InvVtxCache();
+	// No GX_SetArray / GX_InvVtxCache here: this runs in MPlayer's thread
+	// at the start of every file (SetMPlayerSettings -> ScreenAreaVideo),
+	// also while the menu thread is drawing (a new song in the music
+	// player). Two commands put into the graphics FIFO by another thread in
+	// the middle of a menu picture made it be read wrongly: a band or a box
+	// across the screen for a frame (user's video 17/11, a light blue band
+	// over the music player). The array is always square (set once in
+	// GX_StartYUV) and DrawMPlayer invalidates the vertex cache every frame,
+	// so the new numbers are used from the next video frame.
+}
+
+// a Format that changes the picture of this video: a 4:3 video on a 16:9
+// screen has bands only at the sides, so "no bands over and under" would be
+// the picture as it is. A band counts from 2 points of the screen on each
+// side (the 2% before hid bands of up to 6 points a side: the user saw them
+// and had only "Original", 25/11)
+static int BandAtSides(void)
+{
+	return video_haspect > 0 && mplayerwidth / 2.0f - video_haspect >= 2.0f;
+}
+
+static int BandOverUnder(void)
+{
+	return video_vaspect > 0 && mplayerheight / 2.0f - video_vaspect >= 2.0f;
+}
+
+int GX_FitUseful(int mode)
+{
+	switch(mode)
+	{
+		case 0:  return 1;
+		case 1:  return BandAtSides();
+		case 2:  return BandOverUnder();
+		case 3:  return BandAtSides() || BandOverUnder();
+		default: return 0;
+	}
+}
+
+void GX_SetFit(int mode)
+{
+	fit_mode = (mode >= 0 && mode <= 3) ? mode : 0;
+	GX_UpdateScaling();
+}
+
+int GX_GetFit()
+{
+	return fit_mode;
+}
+
+// the Format is for one video: a new file starts as it is. The same file
+// again (back from the menu, the resume point) keeps it: GX_StartYUV runs
+// every time and reset it there (user 24/11)
+int wii_default_fit = 0; // the Format a new file starts with (playback.cpp: "Narrow Videos on 4:3 TV")
+void GX_FileStarts(const char *file)
+{
+	static char fitFile[1024] = "";
+	if(!file || strcmp(file, fitFile) == 0)
+		return;
+	snprintf(fitFile, sizeof(fitFile), "%s", file);
+	fit_mode = (wii_default_fit >= 0 && wii_default_fit <= 3) ? wii_default_fit : 0;
 }
 
 void GX_SetScreenPos(int _hor_pos, int _vert_pos, float _hor_zoom, float _vert_zoom)
@@ -495,8 +577,12 @@ bool goBackto = false;
 extern int sync_interlace;
 extern unsigned timerFadeBlack; // not an actual fade, just delay drawing mplayer to avoid 1 frame flicker.
 
+volatile unsigned wii_draw_count = 0; // every call: the watchdog sees MPlayer is alive (menu.cpp)
+
 inline void DrawMPlayer()
 {
+	wii_draw_count++;
+	DrawCheckThread("DrawMPlayer");
 	//PauseAndGotoGUI();
 	if(timerFadeBlack) {
 		--timerFadeBlack;
@@ -714,9 +800,14 @@ void GX_StartYUV(u16 width, u16 height, u16 haspect, u16 vaspect)
     memset(Utexture, 0x80, 1024*(MAX_HEIGHT/2));
     memset(Vtexture, 0x80, 1024*(MAX_HEIGHT/2));	
 
-	// center, to correct difference between pitch and real width
-	video_diffx = (w - width)/2.0;
-	video_diffy = (h - height)/2.0;
+	// No shift: the texture coordinates already show only the real width
+	// and height (GX_ConfigTextureYUV: width / Ywidth, height / Yheight).
+	// Before, the picture was also moved by half the padding: a video 628
+	// pixels wide (rounded to 640) was drawn 6 pixels to the right, a black
+	// bar on the left and its right edge off the screen (user's "Golden Boy
+	// 03", 18/11; fix374). Likewise in height for heights not multiple of 8
+	video_diffx = 0;
+	video_diffy = 0;
 	video_haspect = haspect;
 	video_vaspect = vaspect;
 	// for subtitles

@@ -1,0 +1,10 @@
+descrizione Salvaschermo senza niente in riproduzione (revisione del tema 25/11): cosa mostra oggi
+durata 200
+impostazione screensaverDelay 120
+aspetta 12000
+telecomando-spento
+aspetta 135000
+foto salvaschermo
+aspetta 8000
+foto salvaschermo-dopo
+fine

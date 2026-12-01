@@ -1,0 +1,36 @@
+descrizione Audio, due tracce (24/11, scelta A): Giù durante un video con due lingue va ita -> eng -> ita, mai "nessun audio"
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 Playing smb1:/zz-lingue/due-lingue.mkv
+aspetta 6000
+premi GIU
+aspetta 800
+foto seconda
+aspetta 2500
+premi GIU
+aspetta 800
+foto di-nuovo-prima
+aspetta 2500
+premi GIU
+aspetta 3000
+premi B
+aspetta 3000
+fine
+atteso Playing smb1:/zz-lingue/due-lingue.mkv

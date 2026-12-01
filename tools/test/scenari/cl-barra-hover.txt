@@ -1,0 +1,19 @@
+descrizione [Classic] la barra delle aree: il segno sotto l'area mostrata (Media online, all'avvio) e quello tenue sotto un'area puntata (Musica, Impostazioni), allineati alle loro icone (foto utente 27/11: sfasati)
+file-sd themes/classic themes/classic
+impostazione themeSd classic
+durata 90
+aspetta 15000
+puntatore-via
+aspetta 800
+foto online
+punta-area musica
+aspetta 800
+foto hover-musica
+punta-area impostazioni
+aspetta 800
+foto hover-impostazioni
+punta-area video
+aspetta 800
+foto hover-video
+fine
+atteso menu running: start over

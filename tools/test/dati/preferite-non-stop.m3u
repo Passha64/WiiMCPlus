@@ -1,0 +1,7 @@
+#EXTM3U wiimc-list="radio"
+#EXTINF:-1,Prima radio
+http://@HOST@:8090/r1
+#EXTINF:-1,Radio di prova non stop
+http://@HOST@:8090/live
+#EXTINF:-1,Terza radio
+http://@HOST@:8090/r3

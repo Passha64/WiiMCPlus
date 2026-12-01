@@ -66,6 +66,15 @@ static void mp_msp_av_log_callback(void *ptr, int level, const char *fmt,
         }
     }
 
+#ifdef GEKKO
+    // the video decoder found no memory for a picture: counted for the
+    // playback guard in mplayer.c, whatever the message level (fix297)
+    if (level <= AV_LOG_ERROR && type == MSGT_DECVIDEO && fmt &&
+        !strncmp(fmt, "get_buffer() failed", 19)) {
+        extern volatile int wii_vbuf_fail;
+        wii_vbuf_fail++;
+    }
+#endif
     if (!mp_msg_test(type, mp_level)) return;
 
     if(print_prefix && avc) {

@@ -1,0 +1,43 @@
+descrizione [16:9] Lettore musicale (nuovo aspetto): con la coda, poi la pillola Coda la toglie (copertina grande, canzone dopo), poi la rimette
+schermo 16:9
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+foto con-coda
+punta 560 94
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+aspetta 500
+foto senza-coda
+punta 560 94
+aspetta 500
+premi A
+aspetta 1500
+puntatore-via
+aspetta 500
+foto di-nuovo-coda
+fine
+atteso Starting playback

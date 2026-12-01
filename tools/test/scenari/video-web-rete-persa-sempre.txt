@@ -1,0 +1,43 @@
+descrizione Video di Media online: la Wii perde la rete e non torna; finita l'attesa (accorciata a 40 s con attesa-rete, sulla Wii 10 minuti) il video si chiude col messaggio "connessione mancata" e si torna alla lista, senza passare al video dopo
+durata 240
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/video-web.m3u lists/Prova video.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# righe: My Lists (la sola cartella)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+# My Lists: .., Anime and game radio, Prova video
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+# dentro: .., Lungo, Contatore (il secondo non deve partire da solo)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 Starting playback
+aspetta 10000
+foto prima
+attesa-rete 40
+rete-giu 200
+host spegni web
+aspetta-log 30000 net: playback: connection to
+aspetta-log 90000 player: buffering shows "Connection lost"
+aspetta 3000
+foto attesa
+aspetta-log 90000 for 40 s, stopped
+aspetta 5000
+foto messaggio
+fine
+atteso wii: the connection was given up (no network for 10 minutes)
+atteso told: The connection was lost for 10 minutes
+vietato contatore.mp4
+vietato stream: reconnecting at

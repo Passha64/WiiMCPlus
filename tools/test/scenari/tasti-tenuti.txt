@@ -1,0 +1,69 @@
+descrizione Tasti tenuti premuti (gestore dei tasti): "+" tenuto aggiunge la cartella alla playlist, 1 tenuto apre il riproduttore musicale, A tenuto su una canzone apre il suo menu, B tenuto torna alle sorgenti
+durata 240
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+# Musica > SMB > Musica (righe: .., lista.m3u, tono-440, tono-880)
+punta-area musica
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Musica/ open
+aspetta 1500
+# "+" tenuto: tutta la cartella nella playlist
+punta-riga 2
+aspetta 500
+premi PIU 1200
+aspetta-log 5000 keys: + (the whole folder to the playlist) held
+aspetta 2000
+foto cartella-aggiunta
+# una canzone, poi 1 tenuto: il riproduttore grande
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 Starting playback
+aspetta 2000
+# (A su una canzone apre già il riproduttore grande, dove 1 è "canzone dopo"): prima Video
+punta-area video
+aspetta 500
+premi A
+puntatore-via
+aspetta 3000
+premi 1 1000
+aspetta-log 5000 keys: 1 (the music player) held
+aspetta 3000
+foto riproduttore
+# A tenuto sulla prima canzone della coda (le bozze: righe da 258): il suo menu
+punta 300 280
+aspetta 1000
+premi A 1200
+aspetta-log 5000 keys: A on a song (its menu) held
+aspetta 2000
+foto menu-canzone
+puntatore-via
+premi B
+aspetta 2000
+# B: dal riproduttore alla lista; Musica (ancora in smb1:/Musica/), B tenuto:
+# la pressione sale a smb1:/, tenuto torna alle sorgenti
+premi B
+aspetta 3000
+punta-area musica
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 8000 browser: smb1:/Musica/ open
+aspetta 2000
+premi B 1200
+aspetta-log 10000 back to the sources from smb1:/
+aspetta 2000
+foto sorgenti
+fine
+atteso keys: B (back to the sources) held

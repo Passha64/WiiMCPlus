@@ -22,10 +22,11 @@
 -->
 <file app="WiiMC" version="3.1.0">
 
-	<folder name="Radio">
-		<link name="SomaFM - Groove Salad" addr="http://ice1.somafm.com/groovesalad-128-mp3" />
-		<link name="SomaFM - Secret Agent" addr="http://ice1.somafm.com/secretagent-128-mp3" />
-		<link name="SomaFM - Drone Zone" addr="http://ice1.somafm.com/dronezone-128-mp3" />
+	<!-- RiiTube (riitube.net): videos through a free service not made by WiiMC+ -->
+	<folder name="RiiTube">
+		<link name="Search" type="search" addr="http://riitube.rc24.xyz/wiimc/?q=" />
+		<link name="Most Popular" addr="http://riitube.rc24.xyz/wiimc/" />
+		<link name="Trending" addr="http://riitube.rc24.xyz/wiimc/?trending=1" />
 	</folder>
 
 	<!-- your own links: remove the comment marks around a line and change the address

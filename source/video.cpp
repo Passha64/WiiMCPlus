@@ -17,6 +17,7 @@
 #include "input.h"
 #include "libwiigui/gui.h"
 #include "menu.h"
+#include "menu/menu_draw.h" // DrawSetup2D
 #include "wiimc.h"
 #include "utils/mem2_manager.h"
 #include "settings.h"
@@ -24,6 +25,8 @@
 #include "utils/vi_encoder.h"
 #include "player.h"
 #include <ogc/lwp_watchdog.h> // gettime, diff_sec
+#include "menu/menu_screenarea.h"
+#include "menu/menu_videosaver.h" // the logo bouncing over a paused video
 
 extern bool AutobootExit; //if autobooting a video, ignore delay.
 
@@ -31,7 +34,7 @@ extern "C" {
 
 #define DEFAULT_FIFO_SIZE 384 * 1024
 static unsigned char *gp_fifo; // must be in MEM1
-static Mtx GXmodelView2D;
+Mtx GXmodelView2D; // also menu_drawimg.cpp
 
 unsigned int *xfb[2] = { NULL, NULL }; // Double buffered
 //unsigned int *xfb[3] = { NULL, NULL, NULL };
@@ -46,6 +49,8 @@ int screenwidth = 640;
 u32 FrameTimer = 0;
 bool drawGui = false;
 bool pal = false;
+static bool on576 = false; // the picture is 576p now (Set576p, Video576pOn)
+bool Video576pOn() { return on576; }
 bool pal60 = false;
 static bool want576i = false;
 u8 night = 22;
@@ -68,6 +73,7 @@ extern int sync_interlace;
 
 void TakeScreenshot()
 {
+	DrawCheckThread("TakeScreenshot");
 	GX_SetTexCopySrc(0, 0, vmode->fbWidth, vmode->efbHeight);
 	GX_SetTexCopyDst(vmode->fbWidth, vmode->efbHeight, GX_TF_RGBA8, GX_FALSE);
 	DCInvalidateRange(videoScreenshot, vmode->fbWidth * vmode->efbHeight * 4);
@@ -79,6 +85,7 @@ void TakeScreenshot()
 void ResetVideo_Menu()
 {
 	Mtx44 p;
+	DrawCheckThread("ResetVideo_Menu");
 
 	GX_SetNumChans(1);
 	GX_SetNumTevStages(1);
@@ -101,13 +108,13 @@ void ResetVideo_Menu()
 	GX_SetVtxAttrFmt (GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
 	GX_SetVtxAttrFmt (GX_VTXFMT0, GX_VA_CLR0, GX_CLR_RGBA, GX_RGBA8, 0);
 	GX_SetVtxAttrFmt(GX_VTXFMT0, GX_VA_TEX0, GX_TEX_ST, GX_F32, 0);
-	GX_SetZMode (GX_FALSE, GX_LEQUAL, GX_TRUE);
+	DrawSetup2D(); // no depth test (menu_draw.cpp)
 
 	guMtxIdentity(GXmodelView2D);
 	guMtxTransApply (GXmodelView2D, GXmodelView2D, 0.0F, 0.0F, -50.0F);
 	GX_LoadPosMtxImm(GXmodelView2D,GX_PNMTX0);
 
-	guOrtho(p,0,screenheight,0,screenwidth,0,300);
+	ScreenAreaOrtho(p); // the visible area (menu_screenarea.cpp; the whole picture by default)
 	GX_LoadProjectionMtx(p, GX_ORTHOGRAPHIC);
 }
 
@@ -153,9 +160,13 @@ void fadein_copyfilter()
 	GX_SetCopyFilter(vmode->aa,vmode->sample_pattern,GX_TRUE,vfilter);
 
 	GX_Flush();
-
-	VIDEO_Configure(vmode);
-	VIDEO_Flush();
+	// Darker Screen off, the fade at its end: the deflicker chosen comes back
+	// (user 01/12: Darker Screen turns it off, and turned off it gives it back)
+	if(!fade_not && WiiSettings.videoDf == 1)
+		SetDf();
+	// no VIDEO_Configure: the filter is GX's (the copy of each frame). The VI
+	// set again at every step of the fade made the TV lock again 22 times:
+	// the screen flickered turning Darker Screen on/off (user 28/11, LCD)
 }
 
 void fadeout_copyfilter()
@@ -171,9 +182,9 @@ void fadeout_copyfilter()
 
 	GX_SetCopyFilter(vmode->aa,vmode->sample_pattern,GX_TRUE,vfilter);
 	GX_Flush();
-
-	VIDEO_Configure(vmode);
-	VIDEO_Flush();
+	// no VIDEO_Configure: the filter is GX's (the copy of each frame). The VI
+	// set again at every step of the fade made the TV lock again 22 times:
+	// the screen flickered turning Darker Screen on/off (user 28/11, LCD)
 }
 
 /****************************************************************************
@@ -194,21 +205,11 @@ void Menu_Render()
 	}
 	
 	//whichfb ^= 1; // flip framebuffer
-	GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
-	GX_SetColorUpdate(GX_TRUE);
+	DrawSetup2D(); // no depth test (menu_draw.cpp)
 	GX_CopyDisp(xfb[whichfb],GX_TRUE);
 	//VIDEO_SetNextFramebuffer(xfb[whichfb]);
 	GX_DrawDone();
-	if (flip_pending) {
-		VIDEO_SetNextFramebuffer(xfb[whichfb]);
-		VIDEO_Flush();
-		whichfb ^= 1;
-		/*++whichfb;
-		if (whichfb > 2)
-			whichfb = 0;*/
-		flip_pending = false;
-		VIDEO_WaitVSync();
-	}
+	DrawFlip(); // the only swap of the screen buffers while the menu runs (menu_draw.cpp)
 
 	if (fade_boot)
 		fadeout_copyfilter();
@@ -223,135 +224,28 @@ void Menu_Render()
 	}
 }
 
-/****************************************************************************
- * Menu_DrawImg
- *
- * Draws the specified image on screen using GX
- ***************************************************************************/
-// a picture outside the Wii's memory would stop the graphics chip for
-// good (black screen, GUI stuck in GX_DrawDone): not drawn (fix281).
-// Pictures and text glyphs both come here.
-bool DrawTexOk(const void *data, u16 width, u16 height)
-{
-	u32 a = (u32)data;
-	bool inMem = (a >= 0x80000000 && a < 0x81800000) || (a >= 0x90000000 && a < 0x94000000);
-	if(!inMem || width == 0 || height == 0 || width > 1024 || height > 1024)
-		return false;
-	return true;
-}
-
-void Menu_DrawImg(f32 xpos, f32 ypos, u16 width, u16 height, u8 data[],
-	f32 degrees, f32 scaleX, f32 scaleY, u8 alpha, u8 format)
-{
-	if(data == NULL)
-		return;
-
-	if(!DrawTexOk(data, width, height))
-		return;
-
-	// if width/height are not multiples of 4, assume that we correctly 
-	// padded the texture and also pad the dimensions
-	if(width%4) width += (4-width%4);
-	if(height%4) height += (4-height%4);
-
-	GXTexObj texObj;
-
-	//u8 mipmap = GX_FALSE;
-	//if(width == 600 && height == 600)
-	//	mipmap = GX_TRUE;
-	
-	GX_InitTexObj(&texObj, data, width, height, format, GX_CLAMP, GX_CLAMP, GX_FALSE);
-	//GX_InitTexObjFilterMode(&texObj, GX_NEAR, GX_NEAR);
-	GX_LoadTexObj(&texObj, GX_TEXMAP0);
-	GX_InvalidateTexAll();
-
-	GX_SetTevOp (GX_TEVSTAGE0, GX_MODULATE);
-	GX_SetVtxDesc (GX_VA_TEX0, GX_DIRECT);
-
-	Mtx m,m1,m2, mv;
-	width  >>= 1;
-	height >>= 1;
-
-	guMtxIdentity (m1);
-	guMtxScaleApply(m1,m1,scaleX,scaleY,1.0);
-	guVector axis = (guVector) {0 , 0, 1 };
-	guMtxRotAxisDeg (m2, &axis, degrees);
-	guMtxConcat(m2,m1,m);
-
-	guMtxTransApply(m,m, xpos+width,ypos+height,0);
-	guMtxConcat (GXmodelView2D, m, mv);
-	GX_LoadPosMtxImm (mv, GX_PNMTX0);
-
-	GX_Begin(GX_QUADS, GX_VTXFMT0,4);
-	GX_Position3f32(-width, -height,  0);
-	GX_Color4u8(0xFF,0xFF,0xFF,alpha);
-	GX_TexCoord2f32(0, 0);
-
-	GX_Position3f32(width, -height,  0);
-	GX_Color4u8(0xFF,0xFF,0xFF,alpha);
-	GX_TexCoord2f32(1, 0);
-
-	GX_Position3f32(width, height,  0);
-	GX_Color4u8(0xFF,0xFF,0xFF,alpha);
-	GX_TexCoord2f32(1, 1);
-
-	GX_Position3f32(-width, height,  0);
-	GX_Color4u8(0xFF,0xFF,0xFF,alpha);
-	GX_TexCoord2f32(0, 1);
-	GX_End();
-	
-	GX_LoadPosMtxImm (GXmodelView2D, GX_PNMTX0);
-
-	GX_SetTevOp (GX_TEVSTAGE0, GX_PASSCLR);
-	GX_SetVtxDesc (GX_VA_TEX0, GX_NONE);
-}
-
-/****************************************************************************
- * Menu_DrawRectangle
- *
- * Draws a rectangle at the specified coordinates using GX
- ***************************************************************************/
-void Menu_DrawRectangle(f32 x, f32 y, f32 width, f32 height, GXColor color, u8 filled)
-{
-	long n = 4;
-	f32 x2 = x+width;
-	f32 y2 = y+height;
-	guVector v[] = {{x,y,0.0f}, {x2,y,0.0f}, {x2,y2,0.0f}, {x,y2,0.0f}, {x,y,0.0f}};
-	u8 fmt = GX_TRIANGLEFAN;
-
-	if(!filled)
-	{
-		fmt = GX_LINESTRIP;
-		n = 5;
-	}
-
-	GX_Begin(fmt, GX_VTXFMT0, n);
-	for(long i=0; i<n; ++i)
-	{
-		GX_Position3f32(v[i].x, v[i].y,  v[i].z);
-		GX_Color4u8(color.r, color.g, color.b, color.a);
-	}
-	GX_End();
-}
+// Menu_DrawImg, Menu_DrawImgColor, Menu_DrawRectangle, DrawTexOk: menu/menu_drawimg.cpp
+// (shared with the simulator, tools/sim)
 
 bool safe_gc;
 extern bool point_on;
 
 /****************************************************************************
- * PausedVideoBlank (fix191)
+ * PausedVideoBlank (fix191; the logo since 25/11)
  *
  * A paused video showed the same picture for hours: the GUI (and its
  * screensaver) does not run during a video. After the screensaver delay
- * with no key the picture goes black (VIDEO_SetBlack); the video stays
- * paused (user's choice: no going back to the menu). The first key only
- * brings the picture back: it is swallowed until every key is let go, so
- * A does not end the pause and the arrows do not seek.
+ * with no key the logo bounces over a black screen (menu_videosaver.cpp;
+ * the screen went black before, user 25/11: "remove the switching off");
+ * the video stays paused (user's choice: no going back to the menu). The
+ * first key only brings the picture back: it is swallowed until every key
+ * is let go, so A does not end the pause and the arrows do not seek.
  * true while the keys must not reach MPlayerInput.
  ***************************************************************************/
 static bool PausedVideoBlank()
 {
 	static u64 idleSince = 0;
-	static bool blanked = false, waking = false;
+	static bool waking = false;
 
 	bool key = (userInput[0].wpad->btns_d | userInput[0].wpad->btns_h) != 0 ||
 		(userInput[0].pad.btns_d | userInput[0].pad.btns_h) != 0 ||
@@ -366,11 +260,7 @@ static bool PausedVideoBlank()
 
 	if(!Player_IsPaused())
 	{
-		if(blanked)
-		{
-			VIDEO_SetBlack(FALSE);
-			blanked = false;
-		}
+		VideoSaverPlayerStop();
 		idleSince = 0;
 		return false;
 	}
@@ -379,27 +269,31 @@ static bool PausedVideoBlank()
 	if(key || idleSince == 0)
 		idleSince = now;
 
-	if(blanked && key)
+	if(VideoSaverPlayerOn() && key)
 	{
-		VIDEO_SetBlack(FALSE);
-		blanked = false;
+		VideoSaverPlayerStop();
 		waking = true;
 		return true;
 	}
 
-	if(!blanked && diff_sec(idleSince, now) >= (u32)WiiSettings.screensaverDelay)
-	{
-		VIDEO_SetBlack(TRUE);
-		blanked = true;
-	}
+	if(!VideoSaverPlayerOn() && diff_sec(idleSince, now) >= (u32)WiiSettings.screensaverDelay)
+		VideoSaverPlayerStart();
 	return false;
 }
+
+extern "C" u8 *GX_SubsPicture(int *w, int *h); // vo_gekko.c: the subtitles over the video (fix494)
 
 int DrawMPlayerGui()
 {
 	UpdatePads();
 	if(PausedVideoBlank())
 		return 0; // the key that woke the picture up does nothing else
+	if(VideoSaverPlayerOn())
+	{
+		ResetVideo_Menu(); // reconfigure GX for GUI
+		VideoSaverPlayerDraw();
+		return 1;
+	}
 	if(safe_gc) { // GC controller reads 1 input as 2 inputs when using tiled rendering
 		MPlayerInput();
 		return 0;
@@ -408,14 +302,22 @@ int DrawMPlayerGui()
 	else if(point_on)
 		MPlayerInput();
 
-	if(!drawGui && Player_IsPaused())
+	int subsW = 0, subsH = 0;
+	u8 *subs = GX_SubsPicture(&subsW, &subsH);
+
+	if(!drawGui && !subs && Player_IsPaused())
 		return 1;
 
-	if(!drawGui)
+	if(!drawGui && !subs)
 		return 0;
 
 	ResetVideo_Menu(); // reconfigure GX for GUI
-	DoMPlayerGuiDraw(); // draw GUI
+	// the subtitles first, under the bars (drawn at the size of the screen, in
+	// the visible area like the menu: docs/SUBTITLES.md)
+	if(subs)
+		Menu_DrawImg(0, 0, subsW, subsH, subs, 0, 1, 1, 255, GX_TF_RGBA8);
+	if(drawGui)
+		DoMPlayerGuiDraw(); // draw GUI
 	return 1;
 }
 
@@ -425,10 +327,19 @@ int DrawMPlayerGui()
  * This function MUST be called at startup.
  * - also sets up menu video mode
  ***************************************************************************/
+// "the graphics chip is done": for MPlayer's frames the vertical blank
+// interrupt (vblank_cb) then shows the new buffer. While the menu runs it
+// swaps them itself (DrawFlip, menu_draw.cpp): every wait for the chip came
+// here too and made the interrupt show a buffer not drawn yet (fix359)
+extern bool guiShutdown;
 void Draw_VIDEO()
 {
 	need_wait=false;
-	//VIDEO_Flush();
+	// only MPlayer's frames are swapped by the interrupt; the menu swaps its
+	// own (DrawFlip). Who owns the screen is set at the hand-overs (fix370,
+	// menu_draw.cpp), not guessed from guiShutdown (fix359: videos black)
+	if(DrawSwapOwner() != DRAW_OWNER_PLAYER)
+		return;
 	flip_pending = true;
 }
 
@@ -525,6 +436,7 @@ void SetDoubleStrike()
 
 void Set576pOff()
 {
+	on576 = false;
 	//Need to check for NTSC
 	pal = false;
 	CONF_GetVideo();
@@ -560,6 +472,7 @@ void Set576pOff()
 
 void Set576p()
 {
+	on576 = true;
 	CONF_GetVideo();
 	vmode = &TVPal576ProgScale;
 
@@ -635,6 +548,7 @@ void SetDfOff()
 
 void SetInterlaceOff()
 {
+	bool was576 = on576;
 	if(!WiiSettings.interlaceHandle)
 		return;
 	else if(WiiSettings.interlaceHandle == 1)
@@ -648,7 +562,8 @@ void SetInterlaceOff()
 	//handle 240p and 576p
 	if(WiiSettings.doubleStrike == 1)
 		SetDoubleStrike();
-	if(WiiSettings.force576p == 1)
+	// Always (1), or a video at 576p (2: During Videos Only) that goes on
+	if(WiiSettings.force576p == 1 || (WiiSettings.force576p == 2 && was576))
 		Set576p();
 }
 

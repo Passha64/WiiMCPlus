@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="1.1.1">
+<link name="YouTube - Più popolari" addr="http://@HOST@:8095/wiimc/" />
+<link name="YouTube - Ricerca prova" addr="http://@HOST@:8095/wiimc/?q=prova" />
+<link name="YouTube - Tendenze" addr="http://@HOST@:8095/wiimc/?trending=1" />
+</file>

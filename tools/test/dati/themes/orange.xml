@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Orange: fondo grigio scuro neutro, un solo colore (arancio). Da Orange CRT
+     (21/11), con tutti i colori; la barra in basso arancio scuro invece del
+     viola ereditato (utente 26/11: "un pugno nell'occhio") -->
+<theme name="Orange" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors background="#101010" bar="#202020" barLine="#ff8800"
+          row="#2a2a2a" rowAlt="#242424" selection="#a65200" selectionRing="#ffd090"
+          text="#ffffff" text2="#e6e0da" accent="#ffb050" panel="#0a0a0a"
+          track="#555555" fill="#ffb050" logo1="#ff5a6a" logo2="#ffc845"
+          bottomBar="#7a3c00" />
+</theme>

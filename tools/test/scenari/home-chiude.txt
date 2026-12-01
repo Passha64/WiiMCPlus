@@ -1,0 +1,57 @@
+descrizione Home nel menu: col video in pausa dietro la lista lo chiude (sparisce la sua striscia), con la radio che suona la ferma (sparisce la striscia della musica); il gestore del player decide (docs/PLAYER-STATE.md)
+durata 170
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/radio-logo.m3u lists/Prova logo.m3u
+file-sd dati/tv.m3u lists/Zeta tv.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# il canale TV dalla lista Zeta tv (come tv-poi-radio)
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 3
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 8000
+premi B
+aspetta 3000
+foto canale-in-pausa
+# subito dopo il ritorno Home non deve chiudere (0,8 s): qui sono passati 3 s
+premi HOME 400
+aspetta-log 10000 player: closing the paused video
+aspetta-log 5000 browser: strip under the list: video -> none
+aspetta 2000
+foto video-chiuso
+# la radio dalla lista Prova logo
+premi B
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 radio: playing on with
+puntatore-via
+aspetta 3000
+foto radio
+premi HOME 400
+aspetta-log 10000 player: stopping the music
+aspetta-log 5000 browser: strip under the list: music -> none
+aspetta 2000
+foto radio-ferma
+fine
+atteso player: Home: close the paused video
+atteso player: Home: stop the music
+vietato exit (diagnostics)

@@ -1,0 +1,43 @@
+descrizione Memoria cartelle DLNA: una cartella gia' vista si riapre dalla memoria e viene riletta in sottofondo; a server spento resta quella in memoria, senza errore
+durata 240
+server dlna
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione dlnaFolderMemory 1
+aspetta 12000
+punta-riga 3
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 dlna: server "Prove WiiMC"
+aspetta 3000
+# elenco dei server: .., Prove WiiMC (y 168)
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta 4000
+segna prima volta letta dal server
+premi B
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 10000 Prove WiiMC/ from memory
+aspetta-log 20000 read again in the background: unchanged
+foto dalla-memoria
+host spegni dlna
+premi B
+aspetta 2000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 10000 Prove WiiMC/ from memory
+aspetta-log 40000 no answer, the list in memory stays
+aspetta 1000
+foto server-spento
+fine
+atteso read again in the background: unchanged
+atteso no answer, the list in memory stays
+vietato DLNA: the server did not answer

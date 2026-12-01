@@ -1,0 +1,41 @@
+descrizione DLNA (27/11): il .srt accanto al video arriva dal server (minidlna: res text/srt) e si vede
+durata 200
+server dlna
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione subtitleVisibility 1
+impostazione subsV 1
+aspetta 12000
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 40000 dlna: server "Prove WiiMC"
+aspetta 2000
+# .., Prove WiiMC
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/ open
+aspetta 1500
+# .., Browse Folders, Music, Pictures, Video
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/Browse Folders/ open
+aspetta 1500
+# .., Musica, Video, zz-lingue, zz-tiled, zz-xsub
+punta-riga 5
+aspetta 500
+premi A
+aspetta-log 20000 browser: dlna:/Prove WiiMC/Browse Folders/zz-xsub/ open
+aspetta 1500
+foto cartella
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 5000
+foto sottotitolo
+fine
+atteso subs: from the DLNA server: a-esterno-srt.srt
+atteso SUB: Added subtitle file

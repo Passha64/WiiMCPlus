@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Wii nera: la console nera con l'azzurro della luce del disco. Base dei
+     temi scuri, come il tema Wii (bianca) lo e' dei chiari. Piu' chiara della
+     Grafite: sul CRT il nero "mangia" le righe (utente 26/11), quindi fondo
+     e righe piu' su di livello e piu' distanti fra loro -->
+<theme name="WiiNera" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#1e2024" bar="#2a2d32" barLine="#34bdef"
+    row="#33373d" rowAlt="#2c2f35" selection="#1f6f93" selectionRing="#8fdcfa"
+    text="#ffffff" text2="#e4e8ee" accent="#7fd3f7" panel="#15171a"
+    track="#50555d" fill="#34bdef" logo1="#ff5a6a" logo2="#ffc845"
+    bottomBar="#1f6f93" />
+</theme>

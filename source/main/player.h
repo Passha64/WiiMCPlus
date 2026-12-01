@@ -33,6 +33,8 @@ void Player_WaitStopped();     // wait until the file asked to end has ended
 // B while a file opens (fix206): asks the player to give up, but only while
 // it still has control; false if it had already handed it back to the menu
 bool Player_CancelOpening();
+// once at start-up: a thread that saves the log when a video stops drawing for 10 s
+void Player_StartWatchdog();
 void Player_GotoGui();         // during a video: hand control to the menu
 
 bool Player_HasGuiControl();    // the menu has control (nothing plays, or a video waits)
@@ -46,6 +48,13 @@ bool Player_IsAudioOnly();     // the loaded file is music (no picture)
 
 double Player_GetDuration();   // seconds, 0 if unknown
 double Player_GetPosition();   // seconds from the start
+double Player_GetDownloadedEnd(); // a web file the server cannot seek (RiiTube): up to where it can go, -1 everywhere
+// how much of the length a time is, 0..1 (0 if the length is unknown): the
+// bars never go past their end, even when a file tells a wrong length (fix521)
+double Player_ShareOf(double at, double total);
+// a live channel: a web address with no length and no end. A web video of
+// unknown length (RiiTube's fragmented MP4s) has an end: it is no channel
+bool Player_IsLive();
 
 // --- commands -------------------------------------------------------------
 void Player_TogglePause();
@@ -55,6 +64,35 @@ void Player_FastForward();
 void Player_Rewind();
 void Player_SetVolume(int vol);     // 0-100
 void Player_Sync();                 // jump back 2 s, so audio and video line up again
+
+// --- tracks and picture format of the video playing (player_tracks.cpp) ----
+// One place for the keys (Down / Up), the panel "Audio and subtitles" and
+// the Format button of the video bar, and for the window that says what
+// changed. Names are ready to show: the language in the menus' language
+// ("Italian"), the subtitle's file name, or "Track 2".
+enum { PLAYER_TRACK_AUDIO, PLAYER_TRACK_SUBS, PLAYER_INFO_FIT };
+#define PLAYER_TRACKS_MAX 16
+struct PlayerTracks
+{
+	int count;  // tracks of the file (subtitles: not counting "None")
+	int cur;    // the one in use, -1: none (subtitles off)
+	char name[PLAYER_TRACKS_MAX][48];
+	bool known[PLAYER_TRACKS_MAX]; // a language or a file name, not just "Track 2"
+};
+int Player_GetTracks(int kind, PlayerTracks *t); // returns count
+void Player_SelectTrack(int kind, int index);    // subtitles: -1 = none
+void Player_NextTrack(int kind);                 // Down / Up: the next one
+int Player_AudioTracks();                        // how many audio tracks
+// the picture format, for the video playing (back to whole at each video)
+// the Format of the video (user 24/11); the ones that do not change the
+// picture of this video are skipped (a 4:3 video has no bands over and under)
+enum { PLAYER_FIT_ORIGINAL, PLAYER_FIT_NO_SIDES, PLAYER_FIT_NO_TOPBOTTOM, PLAYER_FIT_STRETCH, PLAYER_FITS };
+int Player_GetFit();
+void Player_NextFit();          // the Format button: whole -> fill -> stretch
+const char *Player_FitName(int fit); // in the menus' language
+// the line of the window after a key: "2 of 3 · Japanese", "Only one
+// track", "None", "Fill · 2 of 3"
+void Player_GetTrackLine(int kind, char *buf, int len);
 
 // --- song details and info panel -----------------------------------------
 

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The "Wii" theme of the drafts. Choose it in Settings > General > Theme. -->
+<theme name="Wii" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#e6ebf0"
+    bar="#ffffff"
+    barLine="#34bdef"
+    row="#ffffff"
+    rowAlt="#f2f5f8"
+    selection="#9fdcf5"
+    selectionRing="#0a7fb0"
+    text="#16202b"
+    text2="#2f3c4b"
+    accent="#0a7fb0"
+    panel="#d3dce5"
+    track="#c2ccd6"
+    fill="#0a7fb0"
+    logo1="#d8283a"
+    logo2="#c98a00"
+    bottomBar="#34bdef" />
+  <!-- the logo with this theme's colours (dark WII on the white bar):
+       made by tools/look/logo.py logo.png "#16202b" "#d8283a" "#c98a00" -->
+  <images logo="logo.png" />
+</theme>

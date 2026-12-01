@@ -1,0 +1,17 @@
+descrizione La Wii ha perso la rete (dopo lo standby): aprendo DLNA la rete riparte da sola e il server viene trovato al primo colpo (fix310)
+durata 150
+server dlna
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+rete-persa
+punta-riga 3
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 40000 dlna: server "Prove WiiMC"
+aspetta 3000
+foto cartelle
+fine
+atteso network: the Wii has no IP any more
+atteso dlna: server "Prove WiiMC"
+massimo 1 gui: wait window shown

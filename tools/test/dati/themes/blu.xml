@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Blu: il tema di base fino al 26/11 (il Viola girato verso il blu), ora sulla SD -->
+<theme name="Blu" author="WiiMC+" version="1">
+  <structure name="modern" />
+  <colors
+    background="#142532" bar="#1a2e40" barLine="#6381ca"
+    row="#1f3648" rowAlt="#192e40" selection="#385594" selectionRing="#cad2ff"
+    text="#ffffff" text2="#dde5f6" accent="#b1c1f0" panel="#0c1720"
+    track="#3b536a" fill="#b1c1f0" logo1="#ff5a6a" logo2="#ffc845"
+    bottomBar="#4f3ba8" />
+</theme>

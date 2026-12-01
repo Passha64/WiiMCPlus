@@ -1,0 +1,52 @@
+descrizione Calibra la TV dalla striscia in cima alle Impostazioni: scegliendo Impianto audio parte il bip della prova di sincronia, + alza il ritardo, Avanti lo spegne; alla fine il menu risponde ancora (log 28/11: cursore bloccato)
+durata 120
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+foto striscia
+punta 320 141
+aspetta 500
+premi A
+aspetta 2000
+puntatore-via
+premi A
+aspetta 1500
+premi A
+aspetta 1500
+premi DESTRA
+aspetta 2500
+foto bip
+punta 354 317
+aspetta 400
+premi A
+aspetta 400
+premi A
+aspetta 1000
+foto ritardo
+puntatore-via
+premi A
+aspetta 2000
+# i bordi: A cambia modo, Avanti col puntatore
+punta 512 440
+aspetta 500
+premi A
+aspetta 2000
+foto riepilogo
+puntatore-via
+premi A
+aspetta 2500
+punta-sezione 1
+aspetta 500
+premi A
+aspetta 2500
+foto dopo
+fine
+atteso calibration: the beep of the sync test on
+atteso calibration: the beep off
+atteso calibration: done (TV CRT, sound system 40 ms
+atteso settings: 
+vietato GUI stopped

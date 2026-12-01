@@ -681,3 +681,9 @@ msgstr "Geen gegevens"
 
 msgid "Server not responding"
 msgstr "Server reageert niet"
+
+msgid "The Wii could not connect to the network. Check the connection in the Wii Settings (and, if you use a USB network adapter, that it is plugged in)."
+msgstr "De Wii kon geen verbinding maken met het netwerk. Controleer de verbinding in de Wii-instellingen (en, als je een USB-netwerkadapter gebruikt, of die is aangesloten)."
+
+msgid "The USB drive does not answer. It may not get enough power from the Wii: try a powered USB hub, or unplug other USB devices."
+msgstr "De USB-schijf reageert niet. Mogelijk krijgt hij niet genoeg stroom van de Wii: probeer een USB-hub met eigen voeding, of koppel andere USB-apparaten los."

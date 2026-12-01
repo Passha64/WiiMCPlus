@@ -1,0 +1,8 @@
+descrizione Colori del tema 2 (Impostazioni > Tema: Default, Blue, Green, Red, Orange, Grey = colori del nuovo aspetto)
+durata 80
+impostazione theme 2
+aspetta 9000
+punta 300 200
+aspetta 800
+foto tema
+fine

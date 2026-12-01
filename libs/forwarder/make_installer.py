@@ -15,9 +15,9 @@ space is filled with zeros and the size word is updated. Nothing else
 moves, which is why the new WAD must not be larger than the old one
 (1832512 bytes); make_wad.py keeps the channel program small for this.
 
-The logo shown by the installer (152x32 PNG, 5134 bytes at 0x802b8ca0,
-also followed by its size word) is replaced the same way with
-installer/logo.png, found next to this script, if that file exists.
+The pictures of the installer (background, buttons, message box, logo,
+waiting wheel: PNGs each followed by its size word, list IMAGES) are
+replaced the same way with the files of installer/ next to this script.
 
 Only standard Python 3 is needed. Every check stops the script before
 writing anything.
@@ -34,10 +34,18 @@ DATA_ADDRESS = 0x800C0FC0        # its address in memory = where the WAD starts
 OLD_WAD_SIZE = 1832512           # 0x1BF640
 SIZE_WORD_ADDRESS = 0x80280600   # right after the old WAD
 OLD_TITLE_ID = bytes.fromhex("0001000157494d43")  # 00010001-WIMC
-LOGO_FILE_OFFSET = 0x2B4DA0      # the old 152x32 logo (PNG)
-OLD_LOGO_SIZE = 5134
-LOGO_SIZE_WORD_OFFSET = 0x2B61AE # right after it (not aligned)
-LOGO_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "installer", "logo.png")
+# The pictures of the installer (PNG, each followed by its size word), replaced
+# by the files of installer/ with the same name if they are there ("Wii nera",
+# 1.1.0: made by installer/make_images.py). The mouse pointers stay.
+IMAGES = [  # file, file offset, old size, width, height
+    ("background.png", 0x283960, 190163, 640, 480),
+    ("button.png", 0x2B2040, 2061, 232, 44),
+    ("button_over.png", 0x2B2860, 2112, 232, 44),
+    ("box.png", 0x2B30C0, 7363, 556, 244),
+    ("logo.png", 0x2B4DA0, 5134, 152, 32),
+    ("throbber.png", 0x2B88A0, 3477, 48, 48),
+]
+IMAGE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "installer")
 
 
 def fail(msg):
@@ -54,30 +62,35 @@ def wad_title_id(wad):
     return wad[tmd + 0x18C:tmd + 0x194]
 
 
-def png_size(png):
+def png_size(png, name):
     """Width and height of a PNG (from its IHDR chunk)."""
     if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
-        fail("installer/logo.png is not a PNG")
+        fail(f"{name} is not a PNG")
     return struct.unpack(">II", png[16:24])
 
 
-def replace_logo(installer):
-    """Write installer/logo.png over the old logo, if the file is there."""
-    if not os.path.exists(LOGO_FILE):
-        print("logo: installer/logo.png not found, old logo kept")
-        return
-    old = bytes(installer[LOGO_FILE_OFFSET:LOGO_FILE_OFFSET + OLD_LOGO_SIZE])
-    word = struct.unpack(">I", installer[LOGO_SIZE_WORD_OFFSET:LOGO_SIZE_WORD_OFFSET + 4])[0]
-    if png_size(old) != (152, 32) or not old.endswith(b"IEND\xaeB`\x82") or word != OLD_LOGO_SIZE:
-        fail("the old logo is not where expected")
-    logo = open(LOGO_FILE, "rb").read()
-    if png_size(logo) != (152, 32):
-        fail("installer/logo.png must be 152x32 pixels, like the old logo")
-    if len(logo) > OLD_LOGO_SIZE:
-        fail(f"installer/logo.png is {len(logo) - OLD_LOGO_SIZE} bytes too large")
-    installer[LOGO_FILE_OFFSET:LOGO_FILE_OFFSET + OLD_LOGO_SIZE] = logo + bytes(OLD_LOGO_SIZE - len(logo))
-    installer[LOGO_SIZE_WORD_OFFSET:LOGO_SIZE_WORD_OFFSET + 4] = struct.pack(">I", len(logo))
-    print(f"logo: new logo inside ({len(logo)} bytes)")
+def replace_images(installer):
+    """Write the files of installer/ over the old pictures (same size in
+    pixels, not more bytes; RGBA, the installer does not read palettes)."""
+    for name, off, old_size, w, h in IMAGES:
+        path = os.path.join(IMAGE_DIR, name)
+        if not os.path.exists(path):
+            print(f"{name}: not found, old picture kept")
+            continue
+        old = bytes(installer[off:off + old_size])
+        word = struct.unpack(">I", installer[off + old_size:off + old_size + 4])[0]
+        if png_size(old, "old " + name) != (w, h) or not old.endswith(b"IEND\xaeB`\x82") or word != old_size:
+            fail(f"the old {name} is not where expected")
+        new = open(path, "rb").read()
+        if png_size(new, name) != (w, h):
+            fail(f"installer/{name} must be {w}x{h} pixels, like the old picture")
+        if new[25] != 6:
+            fail(f"installer/{name} must be RGBA (colour type 6): the installer does not read palettes")
+        if len(new) > old_size:
+            fail(f"installer/{name} is {len(new) - old_size} bytes too large")
+        installer[off:off + old_size] = new + bytes(old_size - len(new))
+        installer[off + old_size:off + old_size + 4] = struct.pack(">I", len(new))
+        print(f"{name}: new picture inside ({len(new)} of {old_size} bytes)")
 
 
 def main():
@@ -113,7 +126,7 @@ def main():
 
     installer[DATA_FILE_OFFSET:DATA_FILE_OFFSET + OLD_WAD_SIZE] = wad + bytes(OLD_WAD_SIZE - len(wad))
     installer[size_off:size_off + 4] = struct.pack(">I", len(wad))
-    replace_logo(installer)
+    replace_images(installer)
     open(out, "wb").write(installer)
     print(f"written {out}: new WAD inside, size word {len(wad)}")
 

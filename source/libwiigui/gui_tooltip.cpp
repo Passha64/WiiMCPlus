@@ -98,6 +98,16 @@ float GuiTooltip::GetScale()
 	return (xscale * scaleDyn);
 }
 
+float GuiTooltip::GetScaleX()
+{
+	return (xscale * scaleDyn);
+}
+
+float GuiTooltip::GetScaleY()
+{
+	return (yscale * scaleDyn);
+}
+
 /* !Sets the text of the GuiTooltip element
  * !\param t Text
  */

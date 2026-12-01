@@ -1,0 +1,64 @@
+descrizione Impostazioni > Aspetto > Tema apre la lista dei temi (utente 26/11): quadratini di colore, spunta su quello in uso, A lo mette subito e la lista resta; piu' temi di quanti ne stanno: scorre
+durata 120
+file-sd dati/themes/orange.xml themes/Orange/theme.xml
+file-sd dati/themes/rosa.xml themes/Rosa/theme.xml
+file-sd dati/themes/viola-chiaro.xml themes/ViolaChiaro/theme.xml
+file-sd dati/themes/carta.xml themes/Carta/theme.xml
+file-sd dati/themes/menta.xml themes/Menta/theme.xml
+file-sd dati/themes/nebbia.xml themes/Nebbia/theme.xml
+file-sd dati/themes/wii-nera.xml themes/WiiNera/theme.xml
+file-sd dati/themes/viola-scuro.xml themes/ViolaScuro/theme.xml
+file-sd dati/themes/rosso-vino.xml themes/RossoVino/theme.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+punta-sezione 1
+aspetta 500
+premi A
+aspetta 2500
+foto generale
+punta-riga 0
+aspetta 500
+premi A
+aspetta 2000
+foto lista
+puntatore-via
+premi GIU
+aspetta 400
+premi A
+aspetta 2000
+foto grafite-provata
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi GIU
+aspetta 400
+premi A
+aspetta 2000
+foto altro
+premi GIU
+aspetta 250
+premi GIU
+aspetta 250
+premi GIU
+aspetta 250
+premi GIU
+aspetta 250
+premi GIU
+aspetta 250
+premi GIU
+aspetta 250
+premi GIU
+aspetta 400
+foto scorsa-in-fondo
+premi B
+aspetta 1500
+foto chiusa
+fine
+atteso theme: chosen in the list: Wii

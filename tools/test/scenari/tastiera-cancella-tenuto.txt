@@ -1,0 +1,39 @@
+descrizione Tastiera (utente 25/11, "come sul cellulare"): tenendo premuto Cancella dopo mezzo secondo toglie un carattere alla volta, sempre piu' veloce, dopo due secondi parole intere; lasciato, si ferma
+durata 150
+server web radio
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/lista-nome-lungo.m3u lists/Una lista dal nome piuttosto lungo.m3u
+aspetta 15000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A 900
+aspetta 1500
+puntatore-via
+aspetta 300
+premi GIU
+aspetta 300
+premi A
+aspetta 2000
+foto tastiera
+punta 578 126
+aspetta 300
+premi A 1300
+aspetta 500
+foto dopo-poco
+premi A 2800
+aspetta 500
+foto dopo-tanto
+fine
+vietato FAILED
