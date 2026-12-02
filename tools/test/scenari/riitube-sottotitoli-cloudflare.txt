@@ -1,0 +1,23 @@
+descrizione Sottotitoli dal RiiTube vero (riitube.rc24.xyz, dietro Cloudflare), video locale: Cloudflare manda le intestazioni in minuscolo (content-length) e http_request cercava solo Content-Length: aspettava 15 s e dava 0 byte (utente 02/12, sottotitoli mai visti)
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-vero.xml onlinemedia.xml
+impostazione subtitleVisibility 1
+impostazione subsV 1
+impostazione subtitleLanguage it
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta-log 40000 subs: from the list after
+aspetta 1500
+fine
+atteso subs: shown
+vietato : 0 bytes

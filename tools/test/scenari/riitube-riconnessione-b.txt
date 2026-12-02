@@ -1,0 +1,48 @@
+descrizione RiiTube: il server chiude la connessione e risponde alla riconnessione solo dopo 60 s; B durante la riconnessione torna subito al menu (prima: immagine ferma finché il server rispondeva o il supervisore chiudeva, utente 01/12) e il video resta in pausa; ripreso, si ricollega
+durata 200
+server riitube
+host modo riitube lento
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+foto radice
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser: 
+aspetta 4000
+foto elenco
+# righe: .., Video di prova uno, due, tre
+punta-riga 1
+aspetta 500
+premi A
+segna clic sul video
+puntatore-via
+aspetta-log 90000 Starting playback
+aspetta 8000
+host modo riitube taglia
+aspetta-log 30000 radio: try 1: connecting
+aspetta 3000
+segna B durante la riconnessione
+premi B
+aspetta-log 6000 sent control to gui
+aspetta 2000
+foto menu
+host modo riitube lento
+segna Riprendi
+punta 523 420
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 radio: reconnected after
+aspetta 5000
+foto ripreso
+fine
+atteso radio: reconnection put off, the video is paused in the menu
+vietato player: supervisor
+vietato error 10
+vietato mplayer: end film

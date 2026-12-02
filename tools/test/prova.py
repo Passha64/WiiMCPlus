@@ -39,7 +39,7 @@ DISPLAY = ':77'
 GECKO_PORTS = range(55020, 55030)   # Dolphin's USB Gecko: the first free port from 55020
 
 # lines the console plays (testmode.cpp) and lines for this script
-WII_COMMANDS = {'aspetta', 'aspetta-log', 'premi', 'punta', 'puntatore-via', 'trema', 'scendi-al-clic', 'misura-tremolio', 'rete-persa', 'rete-persa-dispositivo', 'rete-bloccata', 'taglia-salvataggio', 'leggi-salvato', 'punta-riga', 'punta-area', 'punta-sezione', 'punta-pulsante', 'rete-giu', 'internet-giu', 'internet-prova', 'attesa-rete', 'video-bloccato', 'telecomando-spento',
+WII_COMMANDS = {'aspetta', 'aspetta-log', 'premi', 'punta', 'puntatore-via', 'trema', 'scendi-al-clic', 'misura-tremolio', 'rete-persa', 'rete-persa-dispositivo', 'rete-bloccata', 'taglia-salvataggio', 'leggi-salvato', 'punta-riga', 'punta-area', 'punta-sezione', 'punta-pulsante', 'rete-giu', 'internet-giu', 'internet-prova', 'attesa-rete', 'video-bloccato', 'video-bloccato-sempre', 'telecomando-spento',
                 'foto', 'host', 'segna', 'fine', 'registra'}
 HOST_COMMANDS = {'schermo', 'durata', 'file-sd', 'impostazione', 'server', 'atteso', 'vietato', 'massimo', 'descrizione'}
 BUTTONS = {'A', 'B', '1', '2', 'PIU', 'MENO', 'HOME', 'SU', 'GIU', 'SINISTRA', 'DESTRA'}
@@ -164,6 +164,8 @@ def dolphin_config(user, sd):
     shutil.rmtree(user, ignore_errors=True)
     cfg = os.path.join(user, 'Config')
     os.makedirs(cfg)
+    # PROVA_AUDIO=1: Dolphin writes the sound to dolphin/Dump/Audio/dspdump.wav
+    dump_audio = 'DumpAudio = True\n' if os.environ.get('PROVA_AUDIO') else ''
     with open(os.path.join(cfg, 'Dolphin.ini'), 'w') as f:
         f.write(f"""[Core]
 WiiSDCard = True
@@ -183,7 +185,7 @@ RenderWindowWidth = 640
 RenderWindowHeight = 480
 [DSP]
 Backend = No Audio Output
-[Analytics]
+{dump_audio}[Analytics]
 Enabled = False
 PermissionAsked = True
 [General]

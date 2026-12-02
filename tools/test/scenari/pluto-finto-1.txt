@@ -1,0 +1,33 @@
+descrizione Canale come Pluto TV (utente 01/12): pezzi con tracce video 0x100/0x102, tempi che ripartono, pubblicità 1024x576; si entra nel programma. ts_fix rende tracce e tempi fissi, della pubblicità solo i fotogrammi chiave
+durata 150
+# prima: python3 tools/test/pluto_live_finto.py &  (lista in diretta finta)
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/pluto-finto.m3u lists/Pluto finto.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 player: opening over
+aspetta 4000
+foto inizio
+aspetta 20000
+foto dopo-20s
+aspetta 25000
+foto dopo-45s
+fine
+atteso hls: Pluto TV: tracks, times and adverts made steady
+atteso ts_fix: the times jumped
+vietato gui: message

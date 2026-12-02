@@ -122,7 +122,11 @@ adelante se cambian en Opciones → Vídeo.
 Con un vídeo de internet que se descarga mientras lo ves, la parte de la
 línea ya descargada es más clara: puedes saltar dentro de ella, pero no más
 allá. Un vídeo de internet que no dice cuánto dura muestra solo el tiempo
-transcurrido.
+transcurrido. Cuando una lista da subtítulos con sus vídeos (YouTube), el
+vídeo empieza enseguida y los subtítulos llegan unos segundos después; en
+«Audio y subtítulos» llevan el nombre de su idioma. Con el formato de la
+imagen, los subtítulos se mueven con la imagen y mantienen su tamaño, lejos
+de los bordes de la pantalla.
 
 Con un DVD, 2 (L) abre el menú del disco.
 
@@ -195,8 +199,10 @@ Si te tiembla la mano o fallas de fila, prueba Opciones → Puntero y mando →
   empieza nada más.
 - Un canal de TV se abre como un vídeo, con su número, «LIVE» y ↑ ↓ para
   cambiar de canal. Opciones → Medios en línea y radio: Calidad de los
-  canales, Fluidez de canales (Calidad o Fluidez: si un canal va a
-  tirones, quita detalle) y Parar los canales demasiado pesados (los
+  canales, Fluidez de canales (Calidad, Normal o Fluidez, por defecto: si
+  un canal va a tirones, quita detalle), Fluidez de los vídeos en línea
+  para YouTube y los demás vídeos de Medios online (Normal, por defecto:
+  los vídeos de hasta 640x480 se ven nítidos) y Parar los canales demasiado pesados (los
   canales que la Wii no puede mostrar bien, por ejemplo en 1080p, se
   detienen con un mensaje).
 - Con la estrella ☆ en el reproductor, una radio o un canal acaba en Medios
@@ -240,7 +246,7 @@ opción elegida. Las más útiles:
 **Aspecto**
 - Tema: colores e imágenes (Wii negra, Wii, Papel y sus variantes de color,
   WiiMC Classic y los temas que pongas en la carpeta `themes`).
-- Zoom de la interfaz (100-120%): amplía el menú; los vídeos se quedan como
+- Zoom de la interfaz (100-110%): amplía el menú; los vídeos se quedan como
   están.
 - Barra de desplazamiento: Ecualizador (predeterminada) o Cristal;
   Extensiones de archivo (Película.mkv o solo Película).
@@ -269,6 +275,10 @@ opción elegida. Las más útiles:
 **Vídeo**
 - Idioma del audio, Reanudar donde lo dejaste, Vídeo siguiente (Desactivado,
   En orden, Aleatorio, Repetir, Continuo).
+- Flipnote: los Flipnote de la DSi (.ppm) y de la 3DS (.kwz) vuelven a
+  empezar como en la consola (Repetir, por defecto) o terminan como un vídeo
+  (Una vez). WiiMC+ también abre los vídeos Mobiclip (.mo) de los juegos de
+  Wii y los THP de los juegos de GameCube y Wii.
 - Fluidez de vídeos pesados: Máxima calidad, Normal (por defecto) o Máxima
   fluidez. Si un vídeo va a tirones, quita detalle.
 - Volumen uniforme, Salto atrás y Salto adelante.
@@ -287,8 +297,13 @@ opción elegida. Las más útiles:
 
 **Subtítulos**
 - Mostrar subtítulos: con «No» (por defecto) solo salen los subtítulos
-  forzados, los de las partes en otro idioma y los de los carteles.
-- Idioma, Tamaño, Color, Retardo.
+  forzados, los de las partes en otro idioma y los de los carteles; los
+  demás están igualmente y se encienden desde «Audio y subtítulos» en la
+  barra del vídeo. Con «Sí» salen encendidos.
+- Idioma: la pista que se elige; también es el idioma que se pide para los
+  subtítulos de los vídeos de internet (YouTube desde una lista). Si está
+  vacío, se pide el idioma de los menús.
+- Tamaño, Color, Retardo.
 - Idioma del texto de subtítulos: si las letras salen raras (Automático
   suele bastar).
 
@@ -297,7 +312,7 @@ opción elegida. Las más útiles:
   plasma), Carátulas y Banners en el salvapantallas.
 
 **Medios en línea y radio**
-- Calidad y Fluidez de los canales, Parar los canales demasiado pesados,
+- Calidad y Fluidez de los canales, Fluidez de los vídeos en línea, Parar los canales demasiado pesados,
   Espera antes de reproducir, Reserva de la radio, Comprobar los
   certificados.
 
@@ -334,4 +349,4 @@ dice quién los arregla: Tal cual, La TV o Suavizados.
 - Un cable de red (adaptador Ethernet USB) es mucho más estable que el
   Wi-Fi.
 
-WiiMC+ 1.1.2 de Passha64, hecho con la ayuda de la IA.
+WiiMC+ 1.2.0 de Passha64, hecho con la ayuda de la IA.

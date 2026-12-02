@@ -1,0 +1,21 @@
+descrizione Un MKV H.264 720x404 23,976 fps (come Dragon Ball Z EP001 di passionstreamingwii, utente 01/12: il video va al doppio, l'audio normale): MPlayer deve leggere 23,976 fps
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-dragonball.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 5000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 12000
+foto video
+fine

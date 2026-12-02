@@ -1,0 +1,30 @@
+descrizione Sottotitoli di RiiTube: il campo "subtitle=" della lista PLX porta l'indirizzo dei sottotitoli, WiiMC+ lo chiede nella lingua delle impostazioni (&lang=it) e li mostra (server tools/riitube-canali con RIITUBE_FAKE_SOURCE e RIITUBE_FAKE_SUBS=/srv/prove-extra/yt/auto-it.vtt sulla porta 8096)
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-sub.xml onlinemedia.xml
+impostazione subtitleVisibility 1
+impostazione subsV 1
+impostazione subtitleLanguage it
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta 4000
+foto lista
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta-log 60000 wii: sound 1
+aspetta 1000
+foto sottotitolo-1
+aspetta 3000
+foto sottotitolo-2
+fine
+atteso subs: from the list: http://192.0.2.2:8096/subs/wii/?q=dQw4w9WgXcQ&lang=it

@@ -3,6 +3,7 @@ durata 120
 server smb
 file-sd dati/settings-rete.xml settings.default.xml
 impostazione subtitleVisibility 0
+impostazione subsV 1
 
 
 aspetta 12000

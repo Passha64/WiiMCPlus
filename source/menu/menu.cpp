@@ -57,6 +57,7 @@
 
 extern "C" {
 #include "mplayer/stream/url.h"
+extern "C" volatile const char *wii_menu_where, *wii_player_where; // player.cpp (fix551)
 }
 
 u32 getipbyname(char *domain)
@@ -510,6 +511,46 @@ static void SuspendGuiHandOver()
 // Media, the radio's logo big, white shapes opening folders: user's videos,
 // 18/11 and 21/11). 32 such changes had no SuspendGui: now the window stops
 // the GUI itself for the change. Returns whether it did (GuiChangeEnd then).
+// fix552: during a video the windows are drawn by MPlayer's thread (and the
+// "Loading..." animator between two files): DrawMPlayerGui, video.cpp. The
+// GUI thread is handed over, so stopping it protected nothing: the menu's
+// thread changed the video bar (PrepareVideobar at the next episode, the TV
+// panel) while MPlayer ran through it. This lock is held by whoever draws
+// the video's GUI and by whoever changes a window then. Recursive: a click
+// handled while drawing may change a window in the same thread
+static mutex_t videoGuiLock = LWP_MUTEX_NULL;
+static volatile lwp_t videoGuiOwner = LWP_THREAD_NULL;
+static volatile int videoGuiDepth = 0;
+
+extern "C" void VideoGuiLock()
+{
+	if(videoGuiLock == LWP_MUTEX_NULL)
+		return; // before SetupGui: nothing draws a video yet
+	LWP_MutexLock(videoGuiLock);
+	videoGuiOwner = LWP_GetSelf();
+	videoGuiDepth++;
+}
+
+extern "C" void VideoGuiUnlock()
+{
+	if(videoGuiLock == LWP_MUTEX_NULL)
+		return;
+	if(--videoGuiDepth == 0)
+		videoGuiOwner = LWP_THREAD_NULL;
+	LWP_MutexUnlock(videoGuiLock);
+}
+
+static bool VideoGuiHeldByMe()
+{
+	return videoGuiDepth > 0 && videoGuiOwner == LWP_GetSelf();
+}
+
+void VideoGuiLockInit()
+{
+	if(videoGuiLock == LWP_MUTEX_NULL)
+		LWP_MutexInit(&videoGuiLock, true);
+}
+
 bool GuiChangeBegin()
 {
 	lwp_t self = LWP_GetSelf();
@@ -518,7 +559,19 @@ bool GuiChangeBegin()
 	if(GuiHeldBy(self))
 		return false; // already stopped by this thread: it restarts it
 	if(guiHalt && guiHolderCount == 0 && LWP_ThreadIsSuspended(guithread))
-		return false; // handed over (a video): nobody restarts it under us
+	{
+		// handed over (a video): MPlayer's thread draws, not the GUI's
+		// (fix552): the change waits for its frame to end. Not with the
+		// browser lock held: MPlayer takes it while drawing the bar (the
+		// previous/next buttons), the two locks always in that order
+		if(BrowserLockHeldByMe() && !VideoGuiHeldByMe())
+		{
+			printf("gui: a window of the video changed while the browser lock is held (not locked)\n");
+			return false;
+		}
+		VideoGuiLock();
+		return true;
+	}
 	// (stopped by another thread: counted too, so its ResumeGui does not
 	// restart the GUI in the middle of this change)
 	if(BrowserLockHeldByMe())
@@ -534,7 +587,11 @@ bool GuiChangeBegin()
 
 void GuiChangeEnd(bool stopped)
 {
-	if(stopped)
+	if(!stopped)
+		return;
+	if(VideoGuiHeldByMe())
+		VideoGuiUnlock(); // taken by GuiChangeBegin during a video (fix552)
+	else
 		ResumeGui();
 }
 
@@ -1547,7 +1604,8 @@ static void SetupMPlayerWindow()
 }
 
 static void SetupGui()
-{	
+{
+	VideoGuiLockInit(); // fix552	
 	static bool guiSetup = false;
 	
 	if(guiSetup)
@@ -1601,9 +1659,9 @@ static bool WatchdogTask()
 	{
 		char who[160], why[300];
 		GuiHolderNames(who, sizeof(who));
-		snprintf(why, sizeof(why), "GUI stopped for 5 s (diagnostics): halt %d, suspended %d, held by %s, menu %d, screensaver %d, credits %d",
+			snprintf(why, sizeof(why), "GUI stopped for 5 s (diagnostics): halt %d, suspended %d, held by %s, menu %d, screensaver %d, credits %d, the menu: %s, MPlayer: %s",
 			guiHalt, LWP_ThreadIsSuspended(guithread) ? 1 : 0, who, menuCurrent,
-			ssIsActive ? 1 : 0, creditsThreadHalt == 0 ? 1 : 0);
+			ssIsActive ? 1 : 0, creditsThreadHalt == 0 ? 1 : 0, (const char *)wii_menu_where, (const char *)wii_player_where);
 		printf("%s\n", why);
 		if(WiiSettings.debug >= 1)
 			SaveDebugLog(why, loadedFile);
@@ -1988,6 +2046,7 @@ void SetBufferingStatus(int s)
 void MPlayerMenu()
 {
 	guiShutdown = false;
+	VideoGuiLock(); // MPlayer's thread may already draw the video (fix552)
 	mainWindow = mplayerWindow;
 
 	mainWindow->SetVisible(false);
@@ -2001,6 +2060,7 @@ void MPlayerMenu()
 	EnableRumble();
 
 	SetVideobarPaused(false);
+	VideoGuiUnlock();
 	unsigned barFile = PlayerFilesLoaded(); // the file the bar is prepared for
 
 	while(Player_HasPlayerControl())
@@ -2024,7 +2084,9 @@ void MPlayerMenu()
 		if(PlayerFilesLoaded() != barFile)
 		{
 			barFile = PlayerFilesLoaded();
+			VideoGuiLock(); // MPlayer draws the bar meanwhile (fix552)
 			PrepareVideobar();
+			VideoGuiUnlock();
 		}
 
 		if(isInserted[DEVICE_DVD] && dvdLastUsed && Player_IsPaused() && 

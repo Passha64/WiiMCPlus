@@ -1,0 +1,21 @@
+descrizione Un flusso TS H.264 a 30 fps (come il canale Pluto TV dell utente, 01/12: «FPS seems to be: 60», video troppo veloce): MPlayer deve leggere 30
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-dragonball.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 5000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 12000
+foto video
+fine

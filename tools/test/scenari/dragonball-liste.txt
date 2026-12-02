@@ -1,0 +1,33 @@
+descrizione Media online: la lista di Dragon Ball Z aperta da un link e da Novedades (PLX), come il sito passionstreamingwii (utente 01/12: crash aprendo la lista, EP001 con l'icona della lista)
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-dragonball.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+foto radice
+punta-riga 2
+aspetta 500
+premi A
+aspetta 6000
+puntatore-via
+aspetta 800
+foto dbz-link
+premi B
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta 6000
+foto novedades
+punta-riga 2
+aspetta 500
+premi A
+aspetta 6000
+puntatore-via
+aspetta 800
+foto dbz-da-novedades
+fine

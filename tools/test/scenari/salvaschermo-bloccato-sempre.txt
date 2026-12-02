@@ -1,0 +1,30 @@
+descrizione Come Slam Dunk 01/12: video di Online Media in pausa, parte il salvaschermo, MPlayer si blocca per sempre; il supervisore lo chiude e il menu deve tornare (prima: GUI ferma)
+durata 300
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-slam-pausa.xml onlinemedia.xml
+impostazione screensaverDelay 120
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# My Lists, Slam Dunk 007
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 draw: screen buffers swapped by the video
+aspetta 4000
+premi A
+aspetta 1500
+foto in-pausa
+telecomando-spento
+aspetta-log 140000 screensaver: the video is paused in the player, the logo bounces
+aspetta 2000
+video-bloccato-sempre
+aspetta-log 40000 player: supervisor: no picture
+aspetta 30000
+foto menu
+fine
+vietato GUI stopped for 5 s

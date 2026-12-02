@@ -61,13 +61,25 @@ void VideoSmoothSet(int level)
 	WiiSettings.skipLoop = level == SMOOTH_MOST ? 1 : 0;
 }
 
-int ChannelSmoothGet()
+// onlineSkipLoop: 0 the deblocking filter on, 1 off, 2 off only for H.264
+// larger than 640x480 (the decoder decides: wii_auto_skiploop), like the
+// files with "Normal" (user 02/12: YouTube at 360 lines showed squares)
+// the same three levels for the TV channels and for the web videos of
+// Online Media, each with its own pair of values (user 02/12)
+static int OnlineLevelGet(int frameDrop, int skipLoop)
 {
-	return (WiiSettings.onlineFrameDrop == FRAMEDROPPING_ALWAYS || WiiSettings.onlineSkipLoop) ? CHANNEL_SMOOTH : CHANNEL_QUALITY;
+	if(frameDrop == FRAMEDROPPING_ALWAYS || skipLoop == 1)
+		return CHANNEL_SMOOTH;
+	return skipLoop == 2 ? CHANNEL_NORMAL : CHANNEL_QUALITY;
 }
 
-void ChannelSmoothSet(int level)
+static void OnlineLevelSet(int level, int *frameDrop, int *skipLoop)
 {
-	WiiSettings.onlineFrameDrop = level == CHANNEL_SMOOTH ? FRAMEDROPPING_ALWAYS : FRAMEDROPPING_AUTO;
-	WiiSettings.onlineSkipLoop = level == CHANNEL_SMOOTH ? 1 : 0;
+	*frameDrop = level == CHANNEL_SMOOTH ? FRAMEDROPPING_ALWAYS : FRAMEDROPPING_AUTO;
+	*skipLoop = level == CHANNEL_SMOOTH ? 1 : level == CHANNEL_NORMAL ? 2 : 0;
 }
+
+int ChannelSmoothGet() { return OnlineLevelGet(WiiSettings.onlineFrameDrop, WiiSettings.onlineSkipLoop); }
+void ChannelSmoothSet(int level) { OnlineLevelSet(level, &WiiSettings.onlineFrameDrop, &WiiSettings.onlineSkipLoop); }
+int OnlineVideoSmoothGet() { return OnlineLevelGet(WiiSettings.onlineVideoFrameDrop, WiiSettings.onlineVideoSkipLoop); }
+void OnlineVideoSmoothSet(int level) { OnlineLevelSet(level, &WiiSettings.onlineVideoFrameDrop, &WiiSettings.onlineVideoSkipLoop); }

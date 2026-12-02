@@ -61,9 +61,11 @@ void eosd_configure(struct mp_eosd_settings *res)
         res->srcw     != settings.srcw     ||
         res->srch     != settings.srch     ||
         res->mt       != settings.mt       ||
-        res->mt       != settings.mb       ||
-        res->mt       != settings.ml       ||
-        res->mt       != settings.mr       ||
+        res->mb       != settings.mb       ||   // fix544: each border with its own
+        res->ml       != settings.ml       ||   // (it compared mt with all four: with
+        res->mr       != settings.mr       ||   // bands only above and below, libass
+                                                // was set up again and its cache
+                                                // emptied at every frame)
         res->unscaled != settings.unscaled) {
         settings         = *res;
         settings.changed = 1;

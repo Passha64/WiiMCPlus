@@ -132,6 +132,7 @@ static void Reset(BROWSER *info)
 		mem2_free(i->desc, MEM2_BROWSER);
 		mem2_free(i->image, MEM2_BROWSER);
 		mem2_free(i->title, MEM2_BROWSER);
+		mem2_free(i->subtitle, MEM2_BROWSER);
 		n=i->next;
 		mem2_free(i, MEM2_BROWSER);
 		i=n;
@@ -449,6 +450,29 @@ static int SecondsIn(BROWSER *info, const char *file)
 		if(e->seconds > 0 && e->file && strcmp(e->file, file) == 0)
 			return e->seconds;
 	return 0;
+}
+
+// the subtitles' address a web list gave for a file (PLX "subtitle=",
+// RiiTube; fix554): among the rows shown, then the videos played in a row
+static bool SubtitleIn(BROWSER *info, const char *file, char *out, int len)
+{
+	for(BROWSERENTRY *e = info->first; e; e = e->next)
+		if(e->subtitle && e->file && strcmp(e->file, file) == 0)
+		{
+			snprintf(out, len, "%s", e->subtitle);
+			return true;
+		}
+	return false;
+}
+
+bool BrowserListSubtitle(const char *file, char *out, int len)
+{
+	if(!file || !file[0])
+		return false;
+	BrowserLock();
+	bool found = SubtitleIn(&browser, file, out, len) || SubtitleIn(&browserVideos, file, out, len);
+	BrowserUnlock();
+	return found;
 }
 
 int BrowserListSeconds(const char *file)
@@ -1050,7 +1074,16 @@ void BrowserPathLabelOnline(char *out, int len)
 	}
 	if(strstr(dir, "://"))
 	{
-		// a list from the web: its file name, without the extension
+		// a list from the web: the title it gives itself (a PLX, fix549),
+		// else its file name, without the extension
+		extern const char *PlaylistTitleFor(const char *dir); // playlistparse.cpp
+		const char *title = PlaylistTitleFor(dir);
+		if(title)
+		{
+			snprintf(folders, sizeof(folders), " " PATH_SEP " %s", title);
+			PathLabelJoin(out, len, gettext("Online Media"), folders);
+			return;
+		}
 		const char *name = strrchr(dir, '/');
 		name = (name && name[1]) ? name + 1 : dir;
 		const char *dot = strrchr(name, '.');

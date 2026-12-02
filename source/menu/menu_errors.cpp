@@ -14,6 +14,7 @@
 #include "menu_internal.h"
 #include "wiimc.h"
 #include "utils/gettext.h"
+#include "fileop.h" // DVDStopMotor
 #include "errors.h" // the catalogue of the playback errors (docs/ERRORS.md)
 
 // Set by MPlayer (mplayer.c, http.c) when a file is refused, fails or stops.
@@ -157,6 +158,9 @@ bool ShowVideoError()
 	}
 
 	printf("error %d (%s) told: %s\n", wii_error, WiiErrorName(wii_error), msg);
+	// a DVD video that failed: its motor stops now, not after 60 s (user 01/12)
+	if(strncmp(loadedFile[0] ? loadedFile : lastLoadFile, "dvd", 3) == 0)
+		DVDStopMotor("the DVD video gave an error");
 	wii_error = 0;
 	SaveDebugLog(msg, loadedFile[0] ? loadedFile : lastLoadFile); // with the debug setting: what MPlayer said, for diagnosis
 	WindowPrompt(gettext(title), msg, "OK", NULL);

@@ -1,0 +1,34 @@
+descrizione Sottotitoli di RiiTube lenti (il server ci mette 8 s, come YouTube la prima volta): il video parte subito, i sottotitoli si aggiungono quando arrivano e si accendono; senza lingua dei sottotitoli si chiede quella dei menu; nel pannello la traccia ha il nome della lingua mandata dal server (Content-Language). Server tools/riitube-canali sulla 8096 con RIITUBE_FAKE_SOURCE=/srv/prove-extra/yt/yt18.mp4 RIITUBE_FAKE_SUBS=/srv/prove-extra/yt/auto-it.vtt RIITUBE_FAKE_SUBS_DELAY=8 (utente 01/12)
+durata 150
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-sub.xml onlinemedia.xml
+impostazione subtitleVisibility 1
+impostazione subsV 1
+impostazione subtitleLanguage 
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta 4000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta-log 30000 subs: shown
+aspetta 1500
+foto sottotitolo
+punta 524 414
+aspetta 700
+premi A
+aspetta 1500
+foto pannello
+fine
+atteso &lang=en (fetched while the video starts)
+atteso subs: from the list after
+atteso language "it"

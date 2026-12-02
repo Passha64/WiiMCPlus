@@ -1271,6 +1271,9 @@ msgstr "L'appareil contenant le dossier WiiMC+ a été retiré. Les réglages et
 msgid "Playback stopped"
 msgstr "Lecture arrêtée"
 
+msgid "The video player stopped responding and cannot open other files. Restart WiiMC+."
+msgstr "Le lecteur vidéo ne répond plus et ne peut pas ouvrir d'autres fichiers. Redémarre WiiMC+."
+
 msgid "The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."
 msgstr "La vidéo ne répondait plus depuis 20 secondes et a été fermée. Le serveur ou l'appareil a peut-être cessé d'envoyer des données : réessayez."
 
@@ -2851,3 +2854,21 @@ msgstr "Compactes : plus de fichiers et de lettres de chaque nom, comme dans Wii
 
 msgid "Medium"
 msgstr "Moyennes"
+
+msgid "Normal: skips when needed; large videos less sharp"
+msgstr "Normal : saute si nécessaire ; grandes vidéos moins nettes"
+
+msgid "Flipnotes"
+msgstr "Flipnote"
+
+msgid "Once"
+msgstr "Une fois"
+
+msgid "Animations from Flipnote Studio (DSi, 3DS)."
+msgstr "Animations de Flipnote Studio (DSi, 3DS)."
+
+msgid "Online Video Smoothness"
+msgstr "Fluidité des vidéos en ligne"
+
+msgid "YouTube and the other videos of Online Media."
+msgstr "YouTube et les autres vidéos des Médias en ligne."

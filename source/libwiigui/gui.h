@@ -836,6 +836,7 @@ class GuiText : public GuiElement
 		int textScrollPos; //!< Current starting index of text string for scrolling
 		int textScrollInitialDelay; //!< Delay to wait before starting to scroll
 		int textScrollDelay; //!< Scrolling speed
+		u32 textScrollLast; //!< FrameTimer at the last step (fix546)
 		u16 style; //!< FreeTypeGX style attributes
 		bool wrap; //!< Wrapping toggle
 };

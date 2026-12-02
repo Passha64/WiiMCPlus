@@ -330,6 +330,7 @@ volatile int wii_radio_reconnecting = 0; // the cache thread is connecting a rad
 volatile int wii_radio_try_fd = -1;      // its new connection, while it waits for the answer (http.c)
 volatile unsigned wii_radio_try_ms = 0;  // since when
 volatile int wii_radio_gave_up = 0;      // ... and gave up after 30 s (mplayer.c: the message)
+volatile int wii_radio_put_off = 0; // fix548: put off by the menu, to do again at Resume
 static volatile unsigned wii_net_data_ms = 0; // the last data from the network
 
 // the supervisor (main/player.cpp): MPlayer is stuck; a read waiting on the
@@ -339,7 +340,8 @@ void wii_stream_kick(void)
   extern int net_shutdown(int s, unsigned int how);
   extern volatile int wii_test_hang; // mplayer.c: the test's "stuck read" ends too
   int fd = stream_net_active_fd;
-  wii_test_hang = 0;
+  if(wii_test_hang != 2) // 2: stuck for good (the test "video-bloccato-sempre")
+    wii_test_hang = 0;
   printf("player: supervisor: %s\n", fd >= 0 ? "the network read is stopped (socket closed)" : "no network read to stop");
   if(fd >= 0)
     net_shutdown(fd, 2);
@@ -599,6 +601,7 @@ int stream_read_internal(stream_t *s, void *buf, int len)
   // address every 2 s for 30 s; the player shows "Reconnecting..." and waits
   // (docs/NETWORK.md). Before: the end of the stream, the radio stopped
   if(len==0 && s->type==STREAMTYPE_STREAM && s->end_pos<=0 && !s->seek && wii_stream_finite && s->pos > 0 &&
+     !wii_radio_put_off && // fix548: our own closing at the menu, not the end of the file
      s->streaming_ctrl && s->streaming_ctrl->status == streaming_stopped_e)
   {
     // its length is known now: later reads stop here (stream_read_internal's
@@ -624,6 +627,7 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     unsigned start = (unsigned)GetTimerMS(); // u64 on the Wii: kept to 32 bits on both sides
     int r = 0, n = 0;
     wii_radio_reconnecting = 1;
+    wii_radio_put_off = 0;
     printf("radio: connection lost (%s), reconnecting\n",
       len == 0 && s->streaming_ctrl && s->streaming_ctrl->status == streaming_stopped_e ? "closed by the server" : "closed or no data");
     // how long and what for: the network manager's rule (netretry.cpp). The
@@ -669,6 +673,16 @@ int stream_read_internal(stream_t *s, void *buf, int len)
       printf("radio: given up (%s), stopped\n", res == NET_RETRY_NO_NETWORK ? "no network" : "no answer from the server");
       wii_radio_gave_up = 1;
       wii_net_gave_up = res;
+    }
+    // fix548: stopped by the menu (PauseAndGotoGUI: B, Home), not by the
+    // closing of the file: the video stays paused, not ended; Resume reads
+    // again and the reconnection starts over
+    if(r == 0 && stop_cache_thread && !wii_stream_closing && controlledbygui != 2 &&
+       res != NET_RETRY_NO_NETWORK && res != NET_RETRY_NO_SERVER)
+    {
+      printf("radio: reconnection put off, the video is paused in the menu\n");
+      wii_radio_put_off = 1;
+      return 0;
     }
     if(r == 0)
     {

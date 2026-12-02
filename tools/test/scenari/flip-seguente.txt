@@ -1,0 +1,30 @@
+descrizione Flipnote che si ripete (Flipnote = Ripetizione) e tasto "seguente" della barra: deve aprire il Flipnote dopo, non ricominciare con "Caricamento..." e la barra fermi sullo schermo; anche quello dopo si ripete (utente 02/12). Media: MEDIA=/srv/prove-flip
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+aspetta 500
+foto lista
+premi A
+aspetta-log 30000 player: opening over
+aspetta 3000
+punta 320 300
+aspetta 700
+punta 278 413
+aspetta 500
+foto barra
+premi A
+aspetta-log 30000 Playing smb1:/flip-dsi.ppm
+aspetta 2500
+foto seguente
+puntatore-via
+aspetta 14000
+foto ripete-anche-lui
+fine
+atteso Playing smb1:/flip-dsi.ppm

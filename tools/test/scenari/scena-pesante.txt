@@ -1,0 +1,32 @@
+descrizione Fluidità Normale: scena pesante (episodio 640x360 dell'utente da 3:15, picco 2 Mbit/s a 3:31) da SMB; se il decoder è in ritardo il deblocking si spegne per un po' e poi torna (utente 01/12)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+# come audio-due-tracce (GIU GIU = zz-lingue): un GIU in più = zz-pesante
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/zz-pesante/ open
+aspetta 1500
+# .., scena-pesante-sub.mkv, scena-pesante.mkv
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 40000
+foto fine
+fine
+atteso Playing smb1:/zz-pesante/scena-pesante.mkv

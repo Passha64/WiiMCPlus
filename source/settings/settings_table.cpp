@@ -42,7 +42,10 @@ static const int musicSorts[] = { SORT_TRACK, SORT_NAME, SORT_DATE };
 static const int videoReserves[] = { 2, 5, 10, 20, 30 };
 static const int onlineReserves[] = { 5, 10, 20, 30, 60 };
 static const int radioReserves[] = { 4, 8, 15, 30 };
-static const int guiZooms[] = { 100, 102, 104, 106, 108, 110, 112, 115, 120 };
+// up to 110% (user 01/12): the zoom enlarges the menu around the middle and
+// cuts its edges; at 120% the Back bar went partly off the screen. A file
+// with 112, 115 or 120 gets 110 (the "bad" value of the list)
+static const int guiZooms[] = { 100, 102, 104, 106, 108, 110 };
 
 #define G "Global"
 #define V "Videos"
@@ -67,7 +70,7 @@ const SettingDef settingTable[] = {
 	INT_R("guiAreaTop", G, "Visible area of the menu: top edge", guiAreaTop, 0, -60, 60, 0),
 	INT_R("guiAreaWidth", G, "Visible area of the menu: width (640: the whole picture)", guiAreaWidth, 640, 480, 720, 640),
 	INT_R("guiAreaHeight", G, "Visible area of the menu: height (480: the whole picture)", guiAreaHeight, 480, 360, 540, 480),
-	INT_L("guiZoom", G, "Zoom of the menu over the visible area, % (videos are not zoomed)", guiZoom, 100, guiZooms, 100),
+	INT_L("guiZoom", G, "Zoom of the menu over the visible area, % (videos are not zoomed)", guiZoom, 100, guiZooms, 110),
 	INT_R("scrollStyle", G, "Scroll bar: 0 dots dark, 1 dots light, 2 dots soft, 3 equaliser, 4 glass, 5 equaliser with track, 6 glass with track", scrollStyle, 5, 0, 6, 5), // default: the equaliser with its track (user 26/11; the equaliser alone since 17/11)
 	INT_R("scrollClick", G, "Scroll bar click: 0 go to the spot, 1 one page towards it", scrollClick, 0, 0, 1, 0),
 	INT_R("scrollShow", G, "Show the scroll bar: 0 always, 1 while scrolling, 2 while scrolling or pointed at", scrollShow, 0, 0, 2, 0),
@@ -119,6 +122,7 @@ const SettingDef settingTable[] = {
 	FLT_R("audioDelay", V, "Audio delay", audioDelay, 0, -2, 2, 0),
 	INT_L("autoResume", V, "Auto-resume", autoResume, 1, L01, 1),
 	INT_R("autoPlayNextVideo", V, "Auto-play next video", autoPlayNextVideo, AUTOPLAY_OFF, 0, AUTOPLAY_CONTINUOUS, AUTOPLAY_OFF),
+	INT_L("flipnoteLoop", V, "Flipnotes loop", flipnoteLoop, 1, L01, 1),
 	INT_R("skipBackward", V, "Skip backward", skipBackward, 10, 5, 1200, 10),
 	INT_R("skipForward", V, "Skip forward", skipForward, 30, 5, 1200, 30),
 	TXT("videosFolder", V, "Videos folder", videosFolder, "", SET_PATH),
@@ -150,8 +154,11 @@ const SettingDef settingTable[] = {
 	// Online Media
 	INT_F("onlineCacheFill", O, "Online Cache Fill %", onlineCacheFill, 20), // onlineReserve
 	INT_R("onlineQuality", O, "TV channel quality (0 lowest, 1 360p, 2 480p, 3 720p, 4 highest)", onlineQuality, ONLINE_QUALITY_360, 0, ONLINE_QUALITY_MODES - 1, ONLINE_QUALITY_360),
-	INT_R("onlineFrameDrop", O, "Online Media frame dropping (0 off, 1 auto, 2 always)", onlineFrameDrop, FRAMEDROPPING_ALWAYS, FRAMEDROPPING_DISABLED, FRAMEDROPPING_ALWAYS, FRAMEDROPPING_ALWAYS),
-	INT_L("onlineSkipLoop", O, "Online Media: skip deblocking filter", onlineSkipLoop, 1, L01, 1),
+	INT_R("onlineFrameDrop", O, "TV channels frame dropping (0 off, 1 auto, 2 always)", onlineFrameDrop, FRAMEDROPPING_ALWAYS, FRAMEDROPPING_DISABLED, FRAMEDROPPING_ALWAYS, FRAMEDROPPING_ALWAYS),
+	INT_R("onlineSkipLoop", O, "TV channels: skip deblocking filter (0 no, 1 yes, 2 only over 640x480)", onlineSkipLoop, 1, 0, 2, 1),
+	// the web videos of Online Media have their own (user 02/12: YouTube showed squares, the channels need speed)
+	INT_R("onlineVideoFrameDrop", O, "Online videos frame dropping (0 off, 1 auto, 2 always)", onlineVideoFrameDrop, FRAMEDROPPING_AUTO, FRAMEDROPPING_DISABLED, FRAMEDROPPING_ALWAYS, FRAMEDROPPING_AUTO),
+	INT_R("onlineVideoSkipLoop", O, "Online videos: skip deblocking filter (0 no, 1 yes, 2 only over 640x480)", onlineVideoSkipLoop, 2, 0, 2, 2),
 	INT_L("onlineStopSlow", O, "Online Media: stop channels too heavy for the Wii", onlineStopSlow, 1, L01, 1),
 	INT_L("onlineCheckCerts", O, "https: refuse sites with a certificate that is not valid (0/1)", onlineCheckCerts, 0, L01, 0), // the user's choice: open them anyway (fix224)
 	TXT("onlinemediaFolder", O, "Online media folder", onlinemediaFolder, "", 0), // checked in SettingsSpecialCheck

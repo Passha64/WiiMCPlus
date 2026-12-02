@@ -354,10 +354,14 @@ static int h264_parse_vui(mp_mpeg_header_t * picture, unsigned char * buf, unsig
 
     fixed_fps = getbits(buf, n, 1);
 
+    // a tick of H.264 is half a frame (a field): the frame rate is
+    // time_scale / (2 * num_units_in_tick), with fixed_frame_rate_flag or
+    // without (it only says that the rate does not change). Halved only
+    // with the flag, a stream of x264 at 30 fps read 60 and its video ran
+    // too fast (user 01/12, a Pluto TV channel; the TS channels at 1.75x)
     if(picture->timeinc_unit > 0 && picture->timeinc_resolution > 0)
-      picture->fps = (float) picture->timeinc_resolution / (float) picture->timeinc_unit;
-    if(fixed_fps)
-      picture->fps /= 2;
+      picture->fps = (float) picture->timeinc_resolution / (float) picture->timeinc_unit / 2;
+    (void)fixed_fps;
   }
 
   //fprintf(stderr, "H264_PARSE_VUI, OVESCAN=%u, VSP_COLOR=%u, CHROMA=%u, TIMING=%u, DISPW=%u, DISPH=%u, TIMERES=%u, TIMEINC=%u, FIXED_FPS=%u\n", overscan, vsp_color, chroma, timing, picture->display_picture_width, picture->display_picture_height,

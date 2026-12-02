@@ -1,0 +1,47 @@
+descrizione Video LARGO (854, disegno a tasselli) in pausa dentro il lettore: il salvaschermo parte e il video non si blocca (utente 01/12: Slam Dunk 832x480 in pausa, congelato quando è partito il logo, il supervisore lo ha chiuso)
+durata 260
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione screensaverDelay 120
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 500
+premi A
+aspetta 3000
+# Video: .., contatore.avi, contatore.mp4, zz-854.mp4
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 draw: screen buffers swapped by the video
+aspetta 2500
+premi A
+aspetta 1500
+foto in-pausa
+telecomando-spento
+aspetta-log 140000 screensaver: the video is paused in the player, the logo bounces
+aspetta 1000
+foto rimbalzo-1
+aspetta 5000
+foto rimbalzo-2
+aspetta 25000
+foto dopo-30s
+premi B
+aspetta 2000
+foto sveglio
+aspetta 3000
+foto ancora-in-pausa
+fine
+atteso screensaver: the video is paused in the player, the logo bounces
+atteso screensaver: the player's logo stops
+vietato player: supervisor
+vietato video stopped drawing

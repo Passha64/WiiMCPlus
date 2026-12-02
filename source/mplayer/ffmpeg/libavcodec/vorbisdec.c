@@ -1661,7 +1661,17 @@ static int vorbis_decode_frame(AVCodecContext *avccontext, void *data,
 
     init_get_bits(gb, buf, buf_size*8);
 
-    if ((len = vorbis_parse_audio_packet(vc)) <= 0)
+    len = vorbis_parse_audio_packet(vc);
+    /* WiiMC+: in the Wii .mo files (codec tag MoVo, libavformat/mobiclipmo.c)
+     * one packet holds several Vorbis packets with no sizes: say how much
+     * this one used, the player gives the rest again (never 0: no loop) */
+    if (avccontext->codec_tag == MKTAG('M','o','V','o')) {
+        int used = (get_bits_count(gb) + 7) >> 3;
+        buf_size = used > 0 && used < buf_size ? used : buf_size;
+        if (len == 0)
+            return buf_size;
+    }
+    if (len <= 0)
         return len;
 
     if (!vc->first_frame) {

@@ -1,0 +1,47 @@
+descrizione Titolo lungo nella barra del video: scorre a passo regolare (non fermo, non impazzito), anche dopo che la barra è stata nascosta (utente 01/12)
+durata 120
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+# come audio-due-tracce (GIU GIU = zz-lingue): un GIU in più = zz-pesante
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/zz-pesante/ open
+aspetta 1500
+# .., scena-pesante-sub.mkv, scena-pesante.mkv, zz-un titolo molto lungo…
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 4000
+punta 300 420
+aspetta 2000
+foto titolo-1
+aspetta 400
+foto titolo-2
+aspetta 400
+foto titolo-3
+puntatore-via
+aspetta 12000
+punta 300 420
+aspetta 2000
+foto dopo-1
+aspetta 400
+foto dopo-2
+fine
+atteso Playing smb1:/zz-pesante/zz-un titolo molto lungo

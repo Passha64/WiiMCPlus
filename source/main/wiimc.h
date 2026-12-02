@@ -13,7 +13,7 @@
 #include "player_events.h" // what MPlayer calls in WiiMC
 
 #define APPNAME			"WiiMC+"
-#define APPVERSION		"1.1.2"
+#define APPVERSION		"1.2.0"
 #define APPFOLDER		"wiimcplus"
 
 // HTTP User-Agent ("WiiMC/3.1.0 (IOSxx)"). It is kept as the one of WiiMC 3.1.0

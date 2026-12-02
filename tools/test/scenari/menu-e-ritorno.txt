@@ -1,0 +1,65 @@
+descrizione Tornare al menu e al video più volte: "watch: no room" non deve comparire (utente 02/12: "player state" aggiunto a ogni ritorno al menu riempiva la tabella della sorveglianza). Media: MEDIA=/srv/prove-mo
+durata 180
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione skipForward 5
+impostazione skipBackward 5
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 1500
+premi B
+aspetta 2500
+fine
+atteso Playing smb1:/mo-fastaudio.mo
+vietato watch: no room
+vietato TIMEOUT

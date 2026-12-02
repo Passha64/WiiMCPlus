@@ -35,6 +35,88 @@
 
 static FT_Library ftLibrary = NULL;		/**< FreeType FT_Library instance. */
 static FT_Face ftFace = NULL;			/**< FreeType reusable FT_Face typographic object. */
+
+/****************************************************************************
+ * Emoji (fix555): titles from YouTube and other sites carry them, and the
+ * menu's font has none (a box for each, several for one emoji). The common
+ * ones come from a small font of their own (Noto Emoji, 166 emoji, about
+ * 77 KB, fonts/emoji.ttf, in the colour of the text), used only for what the
+ * menu's font does not have; its face is made the first time one is needed.
+ * EmojiCleanText takes away what would still be boxes: the skin tones, the
+ * invisible joiners and variation selectors, the flags, and the emoji that
+ * are not among the common ones.
+ ***************************************************************************/
+#include "emoji_ttf.h"
+static FT_Face emojiFace = NULL;
+static bool emojiTried = false;
+
+static FT_Face EmojiFace()
+{
+	if(!emojiTried)
+	{
+		emojiTried = true;
+		if(!ftLibrary || FT_New_Memory_Face(ftLibrary, (const FT_Byte *)emoji_ttf, emoji_ttf_size, 0, &emojiFace) != 0)
+			emojiFace = NULL;
+	}
+	return emojiFace;
+}
+
+static bool InEmojiBlocks(unsigned c)
+{
+	return (c >= 0x1F000 && c <= 0x1FAFF) || (c >= 0x2600 && c <= 0x27BF) ||
+		(c >= 0x2B00 && c <= 0x2BFF) || (c >= 0x2300 && c <= 0x23FF) ||
+		(c >= 0x2190 && c <= 0x21FF) || c == 0x203C || c == 0x2049 || c == 0x2122 || c == 0x2139;
+}
+
+// the text as drawn: see above. Returns the new length
+int EmojiCleanText(wchar_t *t)
+{
+	if(!t || !ftFace)
+		return t ? wcslen(t) : 0;
+	int o = 0;
+	bool dropped = false;
+	for(int i = 0; t[i]; i++)
+	{
+		unsigned c = (unsigned)t[i];
+		if(c == 0xFE0E || c == 0xFE0F || c == 0x20E3 || (c >= 0x1F3FB && c <= 0x1F3FF) ||
+		   (c >= 0x1F1E6 && c <= 0x1F1FF) || (c >= 0xE0020 && c <= 0xE007F))
+		{
+			dropped = true; // a selector, a skin tone, a flag's letter, a tag
+			continue;
+		}
+		if(c == 0x200D)
+		{
+			// a joined emoji (a family, a profession): its first one only
+			dropped = true;
+			if(t[i + 1])
+				i++;
+			while(t[i + 1] == 0xFE0F || ((unsigned)t[i + 1] >= 0x1F3FB && (unsigned)t[i + 1] <= 0x1F3FF))
+				i++;
+			continue;
+		}
+		if(InEmojiBlocks(c) && FT_Get_Char_Index(ftFace, c) == 0 &&
+		   (!EmojiFace() || FT_Get_Char_Index(emojiFace, c) == 0))
+		{
+			dropped = true; // not among the common ones
+			continue;
+		}
+		t[o++] = t[i];
+	}
+	t[o] = 0;
+	if(dropped)
+	{
+		// the spaces left around what went: one, none at the ends
+		int w = 0;
+		for(int i = 0; t[i]; i++)
+			if(!(t[i] == ' ' && (w == 0 || t[w - 1] == ' ')))
+				t[w++] = t[i];
+		while(w > 0 && t[w - 1] == ' ')
+			w--;
+		t[w] = 0;
+		o = w;
+	}
+	return o;
+}
 static FT_GlyphSlot ftSlot = NULL;		/**< FreeType reusable FT_GlyphSlot glyph container object. */
 
 FreeTypeGX *fontSystem[MAX_FONT_SIZE+1];
@@ -82,6 +164,8 @@ void  operator delete[](void *p)
 
 bool InitFreeType(uint8_t* fontBuffer, FT_Long bufferSize)
 {
+	emojiFace = NULL; // made again with this library (fix555)
+	emojiTried = false;
 	FT_Init_FreeType(&ftLibrary);
 	if(FT_New_Memory_Face(ftLibrary, (FT_Byte *)fontBuffer, bufferSize, 0, &ftFace) != 0)
 		return false;
@@ -104,8 +188,10 @@ void DeinitFreeType()
 {
 	ClearFontData();
 	if(ftLibrary)
-		FT_Done_FreeType(ftLibrary);
+		FT_Done_FreeType(ftLibrary); // also the emoji's face (fix555)
 	ftLibrary = NULL;
+	emojiFace = NULL;
+	emojiTried = false;
 }
 
 void ChangeFontSize(FT_UInt pixelSize)
@@ -341,10 +427,29 @@ ftgxCharData *FreeTypeGX::cacheGlyphData(wchar_t charCode)
 	uint16_t textureWidth = 0, textureHeight = 0;
 
 	gIndex = FT_Get_Char_Index( ftFace, charCode );
-	if (!FT_Load_Glyph(ftFace, gIndex, FT_LOAD_DEFAULT | FT_LOAD_RENDER ))
+	FT_Face face = ftFace;
+	FT_GlyphSlot slot = ftSlot;
+	bool emoji = false;
+	if(gIndex == 0 && InEmojiBlocks((unsigned)charCode) && EmojiFace())
 	{
-		if(ftSlot->format == FT_GLYPH_FORMAT_BITMAP)
+		// fix555: the emoji font, at this text's size
+		FT_UInt e = FT_Get_Char_Index(emojiFace, charCode);
+		if(e != 0)
 		{
+			face = emojiFace;
+			slot = emojiFace->glyph;
+			gIndex = e;
+			emoji = true;
+			FT_Set_Pixel_Sizes(emojiFace, 0, this->ftPointSize);
+		}
+	}
+	if (!FT_Load_Glyph(face, gIndex, FT_LOAD_DEFAULT | FT_LOAD_RENDER ))
+	{
+		if(slot->format == FT_GLYPH_FORMAT_BITMAP)
+		{
+			FT_GlyphSlot ftSlot = slot; // (the emoji font's, or the menu's)
+			if(emoji)
+				gIndex = 0; // no kerning with the menu's font
 			FT_Bitmap *glyphBitmap = &ftSlot->bitmap;
 
 			textureWidth = adjustTextureWidth(glyphBitmap->width);

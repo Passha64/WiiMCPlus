@@ -323,23 +323,38 @@ static const char *const smoothNames[] = { "Best Quality", "Normal", "Smoothest"
 static void VideoSmoothChange()
 {
 	static const char *const rows[] = { "Best Quality: every frame",
-		"Normal: frames skipped only when needed", "Smoothest: less detail, smoother" };
+		"Normal: skips when needed; large videos less sharp" /* user 01/12: H.264 over 640x480 without deblocking */, "Smoothest: less detail, smoother" };
 	int l = LevelPanel(gettext("Heavy Video Smoothness"), rows, SMOOTH_LEVELS, VideoSmoothGet());
 	VideoSmoothSet(l);
 	printf("settings: video smoothness %s\n", smoothNames[l]);
 }
 static void VideoSmoothValue(char *out, int len) { V("%s", smoothNames[VideoSmoothGet()]); }
 
-static const char *const channelNames[] = { "Quality", "Smoothness" };
+static const char *const channelNames[] = { "Quality", "Normal", "Smoothness" };
 static void ChannelSmoothChange()
 {
 	static const char *const rows[] = { "Quality: frames skipped only when needed",
+		"Normal: skips when needed; large videos less sharp" /* user 02/12: like the files */,
 		"Smoothness: less detail, smoother" };
 	int l = LevelPanel(gettext("Channel Smoothness"), rows, CHANNEL_LEVELS, ChannelSmoothGet());
 	ChannelSmoothSet(l);
 	printf("settings: channel smoothness %s\n", channelNames[l]);
 }
 static void ChannelSmoothValue(char *out, int len) { V("%s", channelNames[ChannelSmoothGet()]); }
+
+// the web videos of Online Media (YouTube...) apart from the TV channels
+// (user 02/12: with the channels' level YouTube showed squares; with Normal
+// the channels lost the sync)
+static void OnlineVideoSmoothChange()
+{
+	static const char *const rows[] = { "Quality: frames skipped only when needed",
+		"Normal: skips when needed; large videos less sharp",
+		"Smoothness: less detail, smoother" };
+	int l = LevelPanel(gettext("Online Video Smoothness"), rows, CHANNEL_LEVELS, OnlineVideoSmoothGet());
+	OnlineVideoSmoothSet(l);
+	printf("settings: online video smoothness %s\n", channelNames[l]);
+}
+static void OnlineVideoSmoothValue(char *out, int len) { V("%s", channelNames[OnlineVideoSmoothGet()]); }
 
 // the buffers in words, the seconds in brackets (user 27/11): the place of
 // the value in its list gives the word
@@ -589,6 +604,10 @@ static void AutoPlayValue(char *out, int len)
 	}
 }
 
+// Flipnotes (.ppm DSi, .kwz 3DS): again and again as on the console, or once (user 02/12)
+static void FlipnoteLoopChange() { WiiSettings.flipnoteLoop ^= 1; }
+static void FlipnoteLoopValue(char *out, int len) { V("%s", WiiSettings.flipnoteLoop ? "Loop" : "Once"); }
+
 static const int skipTimes[] = { 5, 10, 15, 30, 60, 120, 300, 600, 1200 };
 #define SKIP_TIMES (int)(sizeof(skipTimes)/sizeof(int))
 static void SkipBackChange() { WiiSettings.skipBackward = NextOf(skipTimes, SKIP_TIMES, WiiSettings.skipBackward); }
@@ -668,6 +687,7 @@ static const SettingItem videoItems[] = {
 	{ "Language of the Audio",   false, NULL, AudioLanguageChange, AudioLanguageValue, "If the video has more than one." },
 	{ "Resume Where You Were",   false, NULL, AutoResumeChange,    AutoResumeValue, "Remembers the spot of every video." },
 	{ "Next Video",              false, NULL, AutoPlayChange,      AutoPlayValue, "When a video ends." },
+	{ "Flipnotes",               false, NULL, FlipnoteLoopChange,  FlipnoteLoopValue, "Animations from Flipnote Studio (DSi, 3DS)." },
 	SECTION("Picture and sound"),
 	{ "Heavy Video Smoothness",  false, NULL, VideoSmoothChange,   VideoSmoothValue, "If a video jerks, it takes away detail." },
 	{ "Sharper HD Videos",       false, NULL, SharperHdChange,     SharperHdValue, "Wide videos with more pixels. Automatic: only those." },
@@ -1027,6 +1047,7 @@ static const SettingItem onlineItems[] = {
 	SECTION("Channels and videos"),
 	{ "Channel Quality",       false, NULL,              OnlineQualityChange, OnlineQualityValue, "Higher = heavier." },
 	{ "Channel Smoothness",    false, NULL,              ChannelSmoothChange, ChannelSmoothValue, "If a channel jerks, it takes away detail." },
+	{ "Online Video Smoothness", false, NULL,            OnlineVideoSmoothChange, OnlineVideoSmoothValue, "YouTube and the other videos of Online Media." },
 	{ "Stop the Channels Too Heavy", false, NULL,            OnlineStopSlowChange, OnlineStopSlowValue, "Instead of letting them jerk." },
 	{ "Wait Before Playing",   false, NULL,              OnlineCacheChange,   OnlineCacheValue, "Longer: it starts later, stops less." }, // was "Cache Fill"
 	SECTION("Radio"),

@@ -39,6 +39,7 @@ typedef struct
 	char xml[MAXJOLIET + 1];
 	char processor[MAXPATHLEN + 1];
 	int seconds; // "duration=": the length (RiiTube's searches, 28/11)
+	char subtitle[MAXJOLIET + 1]; // "subtitle=": the address of its subtitles (RiiTube, fix554)
 } PLXENTRY;
 
 #define MAX_PLX_SIZE (512*1024)
@@ -61,6 +62,45 @@ static void FreeKeptList()
 	keptListUrl[0] = 0;
 }
 
+// fix547: a copy of the last list downloaded from the web, so that coming
+// back to its area (the end of a video, B out of it) reads it from here, not
+// from the server again (user 01/12, RiiTube). Only for that return
+// (webListReuse, set by MenuBrowse); a list opened from its row is always
+// downloaded. Lists up to 256 KB
+#define WEB_LIST_COPY_MAX (256*1024)
+static char *webListCopy = NULL;
+static int webListCopySize = 0;
+static char webListCopyUrl[MAXPATHLEN];
+bool webListReuse = false;
+
+static void KeepWebListCopy(const char *data, int size)
+{
+	if(webListCopy)
+		mem2_free(webListCopy, MEM2_OTHER);
+	webListCopy = NULL;
+	webListCopySize = 0;
+	webListCopyUrl[0] = 0;
+	if(size <= 0 || size > WEB_LIST_COPY_MAX)
+		return;
+	webListCopy = (char*)mem2_malloc(size, MEM2_OTHER);
+	if(!webListCopy)
+		return;
+	memcpy(webListCopy, data, size);
+	webListCopySize = size;
+	snprintf(webListCopyUrl, sizeof(webListCopyUrl), "%s", browser.dir);
+}
+
+// fix549: the title a PLX gives itself ("title=" before its first entry), for
+// the path line: a list from the web showed the end of its address there
+// ("?q=giorgio+vanni", "?channel=UCTjq...": RiiTube, user 01/12)
+static char plxTitle[128] = "";
+static char plxTitleUrl[MAXPATHLEN] = "";
+
+const char *PlaylistTitleFor(const char *dir)
+{
+	return (plxTitle[0] && dir && strcmp(plxTitleUrl, dir) == 0) ? plxTitle : NULL;
+}
+
 static int ParsePLXPlaylist()
 {
 	char *buffer = (char*)mem2_malloc(MAX_PLX_SIZE, MEM2_OTHER);
@@ -72,7 +112,19 @@ static int ParsePLXPlaylist()
 	int size = 0;
 
 	if(IsWebAddress(browser.dir))
-		size = http_request(browser.dir, NULL, buffer, MAX_PLX_SIZE, SILENT);
+	{
+		if(webListReuse && webListCopy && strcmp(webListCopyUrl, browser.dir) == 0)
+		{
+			memcpy(buffer, webListCopy, webListCopySize);
+			size = webListCopySize;
+			printf("playlist: %s read again from memory, not downloaded (%d bytes)\n", browser.dir, size);
+		}
+		else
+		{
+			size = http_request(browser.dir, NULL, buffer, MAX_PLX_SIZE, SILENT);
+			KeepWebListCopy(buffer, size);
+		}
+	}
 	else
 		size = LoadFile(buffer, MAX_PLX_SIZE, browser.dir, SILENT);
 	
@@ -128,6 +180,11 @@ static int ParsePLXPlaylist()
 			{
 				plxFile = true;
 			}
+			else if(strcmp(attribute, "title") == 0 && numEntries == 0 && newEntry.type == 0)
+			{
+				snprintf(plxTitle, sizeof(plxTitle), "%s", value);
+				snprintf(plxTitleUrl, sizeof(plxTitleUrl), "%s", browser.dir);
+			}
 			else if(strncmp(attribute, "type", 4) == 0)
 			{
 				// we're on a new entry - add previous entry to list, if complete
@@ -179,6 +236,10 @@ static int ParsePLXPlaylist()
 			else if(strncmp(attribute, "duration", 8) == 0)
 			{
 				newEntry.seconds = atoi(value);
+			}
+			else if(strncmp(attribute, "subtitle", 8) == 0)
+			{
+				snprintf(newEntry.subtitle, sizeof(newEntry.subtitle), "%s", value);
 			}
 			else if(strncmp(attribute, "processor", 9) == 0)
 			{
@@ -321,9 +382,21 @@ static int ParsePLXPlaylist()
 			f_entry->type = TYPE_SEARCH;
 		else if(list[i].type == 1)
 		{
-			f_entry->seconds = list[i].seconds > 0 ? list[i].seconds : 0;
-			f_entry->media = true; // "type=video" or "audio": played at once
-			                       // (RiiTube's searches: each video asked twice)
+			// "type=video" or "audio": played at once (RiiTube's searches:
+			// each video asked twice). Not an address of a list (.m3u, .pls):
+			// passionstreamingwii's Novedades writes type=video also for its
+			// series, and Dragon Ball Z was played as a video (user 01/12)
+			char uext[7];
+			GetExt(list[i].url, uext);
+			if(IsPlaylistExt(uext))
+				f_entry->type = TYPE_PLAYLIST;
+			else
+			{
+				f_entry->seconds = list[i].seconds > 0 ? list[i].seconds : 0;
+				f_entry->media = true;
+				if(list[i].subtitle[0] && IsAllowedProtocol(list[i].subtitle))
+					f_entry->subtitle = mem2_strdup(list[i].subtitle, MEM2_BROWSER);
+			}
 		}
 	}
 	free(list);
@@ -434,7 +507,10 @@ int ParsePlaylistFile()
 	// a web address that is not a playlist file: ask the server first. A
 	// radio stream was downloaded here for half a minute as a possible list
 	// (fix207); 0 = not a list, the caller plays it as a file
-	if(IsWebAddress(browser.dir) && !IsPlaylistExt(ext) && http_is_media(browser.dir))
+	// (fix547: not asked again for the list of the copy kept, on the way back:
+	// it was a list a moment ago; RiiTube took 3 s to answer)
+	bool fromCopy = webListReuse && webListCopy && strcmp(webListCopyUrl, browser.dir) == 0;
+	if(IsWebAddress(browser.dir) && !IsPlaylistExt(ext) && !fromCopy && http_is_media(browser.dir))
 		return 0;
 	if(IsWebAddress(browser.dir) && http_cancel)
 		return 0; // B in the "Please wait" window (fix207)
@@ -478,6 +554,42 @@ int ParsePlaylistFile()
 		return 0; // B while the plx was downloaded (fix207)
 	}
 	play_tree_t * list;
+	// fix547: a web list with its extension (.m3u, .pls), MPlayer would ask
+	// the server for it: downloaded here instead, so a copy is kept for the
+	// way back (and read from the copy on the way back)
+	if(!keptList && IsWebAddress(browser.dir) && ext[0] != 0)
+	{
+		if(webListReuse && webListCopy && strcmp(webListCopyUrl, browser.dir) == 0)
+		{
+			keptList = (char*)mem2_malloc(webListCopySize + 1, MEM2_OTHER);
+			if(keptList)
+			{
+				memcpy(keptList, webListCopy, webListCopySize);
+				keptList[webListCopySize] = 0;
+				keptListSize = webListCopySize;
+				snprintf(keptListUrl, sizeof(keptListUrl), "%s", browser.dir);
+				printf("playlist: %s read again from memory, not downloaded (%d bytes)\n", browser.dir, keptListSize);
+			}
+		}
+		else
+		{
+			char *buf = (char*)mem2_malloc(MAX_PLX_SIZE, MEM2_OTHER);
+			if(buf)
+			{
+				memset(buf, 0, MAX_PLX_SIZE);
+				int n = http_request(browser.dir, NULL, buf, MAX_PLX_SIZE - 1, SILENT);
+				if(n > 0 && n < MAX_PLX_SIZE - 1)
+				{
+					KeepWebListCopy(buf, n);
+					keptList = buf;
+					keptListSize = n;
+					snprintf(keptListUrl, sizeof(keptListUrl), "%s", browser.dir);
+				}
+				else
+					mem2_free(buf, MEM2_OTHER); // too big or no answer: MPlayer tries as before
+			}
+		}
+	}
 	if(keptList && strcmp(keptListUrl, browser.dir) == 0)
 	{
 		printf("playlist: %s read from the copy already downloaded (%d bytes)\n", browser.dir, keptListSize);
@@ -564,7 +676,11 @@ int ParsePlaylistFile()
 
 			if(root[0] != 0)
 			{
-				GetExt(root, ext);
+				// its own ext: the ext of this row's file is used again below
+				// (user 01/12: the first episode of a web list got the .m3u of
+				// the list it came from, shown and opened as a list)
+				char rootExt[7];
+				GetExt(root, rootExt);
 				f_entry->file = mem2_strdup(root, MEM2_BROWSER);
 				if(!f_entry->file) //no mem
 				{
@@ -572,7 +688,7 @@ int ParsePlaylistFile()
 					break;
 				}		
 				
-				if(IsPlaylistExt(ext) || IsWebAddress(root))
+				if(IsPlaylistExt(rootExt) || IsWebAddress(root))
 					f_entry->type = TYPE_PLAYLIST;
 				else
 					f_entry->type = TYPE_FOLDER;

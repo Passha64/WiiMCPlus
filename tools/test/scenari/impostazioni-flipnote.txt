@@ -1,0 +1,32 @@
+descrizione Impostazione Flipnote (utente 02/12): in Video, sotto Video seguente; Ripetizione di partenza, A la cambia in Una volta e si salva in settings.xml (flipnoteLoop 0)
+durata 120
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione language 5
+aspetta 12000
+punta-area impostazioni
+aspetta 500
+premi A
+aspetta 3000
+# Video
+punta-sezione 4
+aspetta 500
+premi A
+aspetta 2500
+punta-riga 0
+aspetta 500
+puntatore-via
+aspetta 300
+# Lingua audio, Riprendi, Video seguente, Flipnote
+premi GIU
+aspetta 500
+premi GIU
+aspetta 500
+premi GIU
+aspetta 800
+foto ripetizione
+premi A
+aspetta 1500
+foto una-volta
+premi B
+aspetta 3000
+fine

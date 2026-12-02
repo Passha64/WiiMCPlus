@@ -224,18 +224,34 @@ static GuiImageData *PlayerPicture(GuiImageData **rest)
 		*rest = NULL;
 		return themePic;
 	}
-	if(!playerWii)
-	{
-		playerWii = new GuiImageData(look_logo_wii_png);
-		playerRest = new GuiImageData(look_logo_mcplus_png);
-	}
 	*rest = playerRest;
-	return playerWii;
+	return playerWii; // made by VideoSaverPlayerPrepare (fix550)
+}
+
+// fix550: the logo's pictures made in the menu's thread, before a file
+// opens (LoadNewFile). Made at the first screensaver they came from the
+// GUI's memory in the MPlayer thread, while the GUI's threads are stopped:
+// one stopped holding that memory's lock left MPlayer waiting for ever, the
+// paused picture frozen (user 01/12, Slam Dunk, 2 min of pause)
+void VideoSaverPlayerPrepare()
+{
+	if(playerWii)
+		return;
+	playerWii = new GuiImageData(look_logo_wii_png);
+	playerRest = new GuiImageData(look_logo_mcplus_png);
 }
 
 void VideoSaverPlayerStart()
 {
 	GuiImageData *rest, *pic = PlayerPicture(&rest);
+	if(!pic)
+	{
+		static bool told = false;
+		if(!told)
+			printf("screensaver: the player's logo was not made before the video, none\n");
+		told = true;
+		return;
+	}
 	float s = LogoScale(rest ? NULL : pic);
 	int lw = (int)(pic->GetWidth() * s), lh = (int)(pic->GetHeight() * s);
 	playerBounce.Start(lw, lh);
@@ -277,7 +293,7 @@ void VideoSaverPlayerDraw()
 	Menu_DrawRectangle(-screenwidth, -screenheight, screenwidth * 3, screenheight * 3, (GXColor){0, 0, 0, 255}, 1);
 
 	GuiImageData *rest, *pic = PlayerPicture(&rest);
-	if(!pic->GetImage())
+	if(!pic || !pic->GetImage())
 		return;
 	float s = LogoScale(rest ? NULL : pic);
 	int w = pic->GetWidth(), h = pic->GetHeight();

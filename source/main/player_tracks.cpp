@@ -28,6 +28,12 @@ extern "C" int GX_FitUseful(int mode); // the Format changes this video's pictur
 
 // a language code of the file ("jpn", "ita", "en"...) as a word in the
 // language of the menus; an unknown code is shown as it is
+static const char *LanguageName(const char *code);
+const char *Player_LanguageName(const char *code)
+{
+	return LanguageName(code);
+}
+
 static const char *LanguageName(const char *code)
 {
 	static const struct { const char *c1, *c2, *c3, *name; } names[] = {

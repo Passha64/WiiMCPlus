@@ -47,6 +47,8 @@ typedef struct _bentry
 	            // played at once without asking the server whether it is a list
 	int seconds; // the length the list gives (PLX duration=, M3U #EXTINF:, PLS LengthN),
 	             // 0 = not told: used when the file does not tell its own (fix522)
+	char *subtitle; // the address of its subtitles the list gives (PLX subtitle=,
+	                // RiiTube; fix554), NULL if none
 	_bentry *next;
 	_bentry *prior;
 } BROWSERENTRY;
@@ -132,6 +134,7 @@ void BrowserPathLabel(char *out, int len);
 void BrowserPathLabelOnline(char *out, int len); // Online Media: "Online Media > Radio > ..."
 void PopulateVideoPlaylist();
 int BrowserListSeconds(const char *file); // the length a web list gave for this file, 0 if none
+bool BrowserListSubtitle(const char *file, char *out, int len); // its subtitles' address a web list gave (fix554)
 char *GetParentDir();
 
 // --- navigation (docs/NAVIGATION.md) ---

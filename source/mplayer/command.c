@@ -211,6 +211,10 @@ int mp_sub_name_at(MPContext *mpctx, int pos, char *buf, int len)
             extern char wii_extra_sub[], wii_extra_sub_name[];
             if (name && wii_extra_sub[0] && wii_extra_sub_name[0] && strcmp(name, wii_extra_sub) == 0)
                 name = wii_extra_sub_name;
+            // fix560: the subtitles of a list, by their language ("Italian")
+            extern char wii_late_sub_name[];
+            if (name && strncmp(name, "wiimem://subs/", 14) == 0 && wii_late_sub_name[0])
+                name = wii_late_sub_name;
         }
         if (name)
             snprintf(buf, len, "%s", mp_basename(name));

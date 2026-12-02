@@ -68,6 +68,7 @@ GuiText::GuiText(const char * t, int s, const GXColor &c)
 	textScrollPos = 0;
 	textScrollInitialDelay = TEXT_SCROLL_INITIAL_DELAY;
 	textScrollDelay = TEXT_SCROLL_DELAY;
+	textScrollLast = FrameTimer;
 
 	alignmentHor = ALIGN_CENTRE;
 	alignmentVert = ALIGN_MIDDLE;
@@ -102,6 +103,7 @@ GuiText::GuiText(const char * t)
 	textScrollPos = 0;
 	textScrollInitialDelay = TEXT_SCROLL_INITIAL_DELAY;
 	textScrollDelay = TEXT_SCROLL_DELAY;
+	textScrollLast = FrameTimer;
 
 	alignmentHor = presetAlignmentHor;
 	alignmentVert = presetAlignmentVert;
@@ -204,6 +206,7 @@ wchar_t* GuiText::ToWchar(const char* t)
 	if (bt > 0)
 	{
 		str[bt] = (wchar_t)'\0';
+		EmojiCleanText(str); // fix555: the common emoji drawn, the others away
 		NoteTextForFont(str); // Japanese/Chinese/Korean: the menu loads a font for them
 		return str;
 	}
@@ -459,6 +462,7 @@ void GuiText::SetScroll(int s)
 	textScrollPos = 0;
 	textScrollInitialDelay = TEXT_SCROLL_INITIAL_DELAY;
 	textScrollDelay = TEXT_SCROLL_DELAY;
+	textScrollLast = FrameTimer;
 }
 
 void GuiText::SetColor(const GXColor &c)
@@ -623,8 +627,14 @@ void GuiText::Draw()
 
 		if(textScroll == SCROLL_HORIZONTAL)
 		{
-			if(fontSystem[currentSize]->getWidth(text) > maxWidth && (FrameTimer % textScrollDelay == 0))
+			if(fontSystem[currentSize]->getWidth(text) > maxWidth && (FrameTimer - textScrollLast >= (u32)textScrollDelay))
 			{
+				// fix546: a step when enough screen refreshes have passed since
+				// the last one, not when FrameTimer is a multiple of the delay:
+				// during a video FrameTimer moves with the refreshes (video.cpp,
+				// DrawMPlayerGui), not one by one, and before it did not move at
+				// all (the title stood still, or moved at every frame)
+				textScrollLast = FrameTimer;
 				if(textScrollInitialDelay)
 				{
 					--textScrollInitialDelay;

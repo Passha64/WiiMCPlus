@@ -1,0 +1,28 @@
+descrizione Mobiclip .mo (mo-vorbis): parte, immagine e suono, finisce da sola. Media: MEDIA=/srv/prove-mo (file fatti con mobipeg di quatric: 12 s, testsrc e due toni)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+premi GIU
+aspetta 300
+aspetta 500
+foto lista
+premi A
+aspetta-log 30000 player: opening over
+aspetta 4000
+foto 4s
+aspetta 12000
+foto dopo-la-fine
+fine
+atteso Playing smb1:/mo-vorbis.mo
+atteso mplayer: end film

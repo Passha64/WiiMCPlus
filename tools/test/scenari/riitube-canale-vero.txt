@@ -1,0 +1,33 @@
+descrizione RiiTube con i canali (tools/riitube-canali, dati veri): una ricerca ha in cima i canali trovati ("Channel: ..."); aperto il canale, i suoi ultimi video; un video parte. Serve il server acceso a mano: python3 tools/riitube-canali/riitube_canali.py 8096 192.0.2.2 via-here (il banco non raggiunge RiiTube da solo)
+durata 200
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-canali.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+foto radice
+# righe: My Lists, YouTube - Cerca canale, YouTube - Canale Giorgio Vanni, YouTube - Ricerca giorgio vanni
+punta-riga 3
+aspetta 500
+premi A
+aspetta-log 60000 browser: the row under the pointer chosen
+aspetta 4000
+foto ricerca
+# .., Channel: Giorgio Vanni, Channel: Giorgio Vanni - Topic, i video
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 browser: the row under the pointer chosen
+aspetta 4000
+foto canale
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 120000 Starting playback
+aspetta 12000
+foto video
+fine
+atteso Playing http://192.0.2.2:8096/video/wii/

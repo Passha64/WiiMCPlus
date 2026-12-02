@@ -8,6 +8,7 @@
 #include <gccore.h> // IRQ_Disable
 #include <unistd.h>
 #include <math.h>   // floor
+#include <ogc/lwp_watchdog.h> // gettime, diff_sec (fix551)
 
 #include "wiimc.h"
 #include "player.h"
@@ -58,10 +59,37 @@ bool Player_CancelOpening()
 	return done;
 }
 
+// fix551: MPlayer stuck (the supervisor stopped it and it never answered):
+// the menu waited here for ever, the GUI stopped (user 01/12, Slam Dunk
+// paused). After 20 s the menu goes on without it; no file opens until it
+// comes back (mplayer.c clears this when the file closes) or WiiMC+ restarts
+#define STOP_GIVE_UP_S 20 // a stop not taken this long: MPlayer is stuck
+extern "C" { volatile int wii_player_stuck = 0; }
+// fix551: where MPlayer's thread and the menu's main thread are, written by
+// them at the places they can wait; the supervisor and the GUI's watchdog
+// put it in the log (a freeze told only "MPlayer in pause")
+extern "C" { volatile const char *wii_player_where = "?"; volatile const char *wii_menu_where = "?"; }
+
+bool Player_IsStuck() { return wii_player_stuck != 0; }
+
 void Player_WaitStopped()
 {
+	u64 start = gettime();
+	const char *was = (const char *)wii_menu_where;
+	wii_menu_where = "waiting for the player to stop";
 	while(controlledbygui == CONTROL_STOP)
+	{
 		usleep(STOP_POLL_USEC);
+		if(diff_sec(start, gettime()) >= STOP_GIVE_UP_S)
+		{
+			printf("player: MPlayer did not stop in %d s: it is stuck, the menu goes on without it\n", STOP_GIVE_UP_S);
+			SaveDebugLog("the player is stuck (diagnostics): the menu goes on without it", loadedFile);
+			wii_player_stuck = 1;
+			controlledbygui = CONTROL_GUI;
+			break;
+		}
+	}
+	wii_menu_where = was;
 }
 
 bool Player_HasGuiControl()    { return controlledbygui == CONTROL_GUI; }
@@ -270,8 +298,8 @@ static bool VideoWatchdog()
 			if(still >= WATCH_LOG_S * 2 && !logged)
 			{
 				char why[200];
-				snprintf(why, sizeof(why), "video stopped drawing for %d s (diagnostics): MPlayer in %s, at %.1f s%s",
-					WATCH_LOG_S, current_module ? current_module : "?", wiiGetTimePos(),
+				snprintf(why, sizeof(why), "video stopped drawing for %d s (diagnostics): MPlayer in %s (%s), at %.1f s%s",
+					WATCH_LOG_S, current_module ? current_module : "?", (const char *)wii_player_where, wiiGetTimePos(),
 					wiiIsPlaying() ? "" : ", not playing yet");
 				printf("%s\n", why);
 				SaveDebugLog(why, loadedFile);
@@ -303,12 +331,19 @@ static bool VideoWatchdog()
 		if(stopFor == STOP_SLOW_S * 2 || (stopFor > STOP_SLOW_S * 2 && stopFor % 30 == 0))
 		{
 			char why[200];
-			snprintf(why, sizeof(why), "stop not taken for %d s (diagnostics): MPlayer in %s",
-				stopFor / 2, current_module ? current_module : "?");
+			snprintf(why, sizeof(why), "stop not taken for %d s (diagnostics): MPlayer in %s (%s), the menu: %s",
+				stopFor / 2, current_module ? current_module : "?", (const char *)wii_player_where, (const char *)wii_menu_where);
 			printf("%s\n", why);
 			if(stopFor == STOP_SLOW_S * 2)
 				SaveDebugLog(why, loadedFile);
 			wii_stream_kick();
+		}
+		// fix551: 20 s and still not taken: MPlayer is stuck, no file opens
+		// until it answers again (mplayer.c) or WiiMC+ restarts
+		if(stopFor == STOP_GIVE_UP_S * 2 && !wii_player_stuck)
+		{
+			printf("player: the stop not taken in %d s: MPlayer is stuck, no file opens\n", STOP_GIVE_UP_S);
+			wii_player_stuck = 1;
 		}
 	}
 	else

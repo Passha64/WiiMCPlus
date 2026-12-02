@@ -1,0 +1,27 @@
+descrizione Canale HLS in diretta che comincia con 10 s di video senza audio (come Pluto TV con la pubblicità, utente 01/12: immagine 30 s indietro rispetto al suono): il video senza audio viene scartato all'avvio
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/tv-pubblicita.m3u lists/Prova pubblicita.m3u
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 0
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 2
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 40000 player: opening over
+aspetta 8000
+foto video
+fine
+atteso wii: start of a live channel
+atteso s of video without sound dropped

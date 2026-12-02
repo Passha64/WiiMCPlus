@@ -84,6 +84,10 @@ if(!filename) {
 
 //============ Open STDIN or plain FILE ============
 #ifdef GEKKO
+  if (strncmp(filename, "wiimem://subs/", 14) == 0) { // the subtitles of a list, in memory (fix560)
+    extern stream_t *wii_mem_stream(const char *fname);
+    return wii_mem_stream(filename);
+  }
   CleanFileName(filename);
 #endif  
 

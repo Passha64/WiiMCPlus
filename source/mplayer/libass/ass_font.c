@@ -139,6 +139,13 @@ static int is_han(uint32_t ch)
 // the subtitle font for a letter, NULL: the Latin one (first face)
 static const char *wii_font_for(uint32_t ch)
 {
+    // emoji.ttf (tools/make_sub_emoji.py): the menu's common emoji, the music
+    // notes of YouTube's subtitles, and empty glyphs for what is not drawn
+    // (selectors, joiners, skin tones, tags), otherwise boxes
+    if ((ch >= 0x1F000 && ch <= 0x1FAFF) || (ch >= 0x2600 && ch <= 0x27BF) || (ch >= 0x2B00 && ch <= 0x2BFF) ||
+        (ch >= 0x2300 && ch <= 0x23FF) || ch == 0x200D || ch == 0xFE0E || ch == 0xFE0F || ch == 0x20E3 ||
+        (ch >= 0xE0020 && ch <= 0xE007F))
+        return "emoji";
     if ((ch >= 0x370 && ch <= 0x3FF) || (ch >= 0x1F00 && ch <= 0x1FFF))
         return "greek";
     if ((ch >= 0x400 && ch <= 0x52F) || (ch >= 0x1C80 && ch <= 0x1C8F) || (ch >= 0x2DE0 && ch <= 0x2DFF) || (ch >= 0xA640 && ch <= 0xA69F))

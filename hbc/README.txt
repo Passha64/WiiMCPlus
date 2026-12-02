@@ -1,4 +1,4 @@
-WiiMC+ 1.1.2 - media player for the Nintendo Wii (based on WiiMC 3.1.0)
+WiiMC+ 1.2.0 - media player for the Nintendo Wii (based on WiiMC 3.1.0)
 =======================================================================
 
 WiiMC+ is made by Passha64 with the help of artificial intelligence. It is

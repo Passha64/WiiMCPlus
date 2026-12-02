@@ -1267,6 +1267,9 @@ msgstr "Устройството с папката на WiiMC+ беше изва
 msgid "Playback stopped"
 msgstr "Възпроизвеждането спря"
 
+msgid "The video player stopped responding and cannot open other files. Restart WiiMC+."
+msgstr "Видео плейърът спря да отговаря и не може да отвори други файлове. Рестартирайте WiiMC+."
+
 msgid "The video stopped responding for 20 seconds and was closed. The server or the device may have stopped sending data: try again."
 msgstr "Видеото не отговаряше от 20 секунди и беше затворено. Сървърът или устройството може да са спрели да изпращат данни: опитайте отново."
 
@@ -2850,3 +2853,21 @@ msgstr "Компактни: повече файлове и по-дълги им�
 
 msgid "Medium"
 msgstr "Средни"
+
+msgid "Normal: skips when needed; large videos less sharp"
+msgstr "Нормално: пропуска при нужда; големите видеа са по-малко ясни"
+
+msgid "Flipnotes"
+msgstr "Flipnote"
+
+msgid "Once"
+msgstr "Веднъж"
+
+msgid "Animations from Flipnote Studio (DSi, 3DS)."
+msgstr "Анимации от Flipnote Studio (DSi, 3DS)."
+
+msgid "Online Video Smoothness"
+msgstr "Плавност на онлайн видеата"
+
+msgid "YouTube and the other videos of Online Media."
+msgstr "YouTube и другите видеа от онлайн медиите."

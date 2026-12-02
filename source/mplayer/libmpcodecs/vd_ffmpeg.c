@@ -312,6 +312,26 @@ static int init(sh_video_t *sh){
         avctx->lowres = lavc_param_lowres;
     }
     avctx->skip_loop_filter = str2AVDiscard(lavc_param_skip_loop_filter_str);
+#ifdef GEKKO
+    {
+        // Heavy Video Smoothness "Normal" (user 01/12, RetroGen's H.264 High
+        // 854x480): an H.264 video larger than 640x480 is at the limit of
+        // the Wii; its deblocking filter is skipped, the others keep it
+        // Online Media: the level of a TV channel or of a web video (user
+        // 02/12, mplayer.c): 1 skip, 2 skip over 640x480, 0 keep
+        extern int wii_auto_skiploop, wii_online_file;
+        extern int wii_online_skiploop_mode(void);
+        int mode = wii_online_file ? wii_online_skiploop_mode() : (wii_auto_skiploop ? 2 : 0);
+        if (mode == 1 && avctx->skip_loop_filter < AVDISCARD_ALL) {
+            avctx->skip_loop_filter = AVDISCARD_ALL;
+            mp_msg(MSGT_DECVIDEO, MSGL_INFO, "wii: Online Media at Smoothness: deblocking filter skipped\n");
+        } else if (mode == 2 && avctx->skip_loop_filter < AVDISCARD_ALL &&
+            lavc_codec->id == CODEC_ID_H264 && sh->disp_w * sh->disp_h > 640 * 480) {
+            avctx->skip_loop_filter = AVDISCARD_ALL;
+            mp_msg(MSGT_DECVIDEO, MSGL_INFO, "wii: H.264 %dx%d larger than 640x480: deblocking filter skipped\n", sh->disp_w, sh->disp_h);
+        }
+    }
+#endif
     avctx->skip_idct        = str2AVDiscard(lavc_param_skip_idct_str);
     avctx->skip_frame       = str2AVDiscard(lavc_param_skip_frame_str);
 
@@ -779,6 +799,41 @@ static mp_image_t *decode(sh_video_t *sh, void *data, int len, int flags){
 #endif
     }
 
+#ifdef GEKKO
+    {
+        // Heavy Video Smoothness "Normal" (user 01/12: a 640x360 episode at
+        // 2 Mbit/s for a few seconds lost frames; with the deblocking filter
+        // off none): when the decoder is late (a frame to drop) the filter
+        // of H.264 goes off, and comes back after about 3 s on time
+        extern int wii_auto_skiploop;
+        static int light_frames = 0;
+        if (wii_auto_skiploop && avctx->codec_id == CODEC_ID_H264) {
+            if (flags & 3) {
+                if (light_frames == 0)
+                    mp_msg(MSGT_DECVIDEO, MSGL_INFO, "wii: late: deblocking filter off for a while\n");
+                light_frames = sh->fps > 1 ? (int)(sh->fps * 3) : 75;
+            }
+            if (light_frames > 0) {
+                avctx->skip_loop_filter = AVDISCARD_ALL;
+                if (--light_frames == 0)
+                    mp_msg(MSGT_DECVIDEO, MSGL_INFO, "wii: on time again: deblocking filter back\n");
+            }
+        } else
+            light_frames = 0;
+    }
+    {
+        // Pluto TV (ts_fix.h, user 01/12): its adverts are 1024x576 or
+        // 854x480 also in the smallest quality; the Wii cannot decode them
+        // in time and the picture fell behind. Their frames stay in the
+        // stream (the times of the frames go on: without correct-pts a frame
+        // taken away pulled the picture ahead of the sound), only the key
+        // frames are decoded
+        extern int wii_large_keyframes_only;
+        if (wii_large_keyframes_only && avctx->width * avctx->height > 640 * 480 &&
+            avctx->skip_frame < AVDISCARD_NONKEY)
+            avctx->skip_frame = AVDISCARD_NONKEY;
+    }
+#endif
     if (data)
     mp_msg(MSGT_DECVIDEO, MSGL_DBG2, "vd_ffmpeg data: %04x, %04x, %04x, %04x\n",
            ((int *)data)[0], ((int *)data)[1], ((int *)data)[2], ((int *)data)[3]);

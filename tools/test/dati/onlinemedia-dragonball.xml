@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="3.1.0">
+<link name="Novedades" addr="http://@HOST@:8080/extra/pws/Novedades/news" />
+<link name="Dragon Ball Z" addr="http://@HOST@:8080/extra/pws/Series%20anime/Dragon%20Ball%20Z.m3u" />
+</file>

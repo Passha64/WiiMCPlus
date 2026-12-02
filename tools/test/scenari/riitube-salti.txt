@@ -1,0 +1,31 @@
+descrizione RiiTube che dà la lunghezza e le Range (tools/riitube-canali, sorgente finta: yt18.mp4 a 150 KB/s): un salto all'80%, oltre la parte scaricata, e uno indietro al 20% funzionano. Server acceso a mano: RIITUBE_FAKE_SOURCE=http://127.0.0.1:8080/extra/yt/yt18.mp4 RIITUBE_FAKE_RATE=150000 python3 tools/riitube-canali/riitube_canali.py 8096 192.0.2.2
+durata 200
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-salti.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# My Lists, RiiTube con i salti
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta 10000
+foto prima
+punta 452 367
+aspetta 800
+foto barra
+premi A
+aspetta 12000
+foto dopo-avanti
+punta 188 367
+aspetta 800
+premi A
+aspetta 10000
+foto dopo-indietro
+fine
+atteso wii: seek

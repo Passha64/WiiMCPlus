@@ -40,6 +40,7 @@ void Player_GotoGui();         // during a video: hand control to the menu
 bool Player_HasGuiControl();    // the menu has control (nothing plays, or a video waits)
 bool Player_HasPlayerControl(); // the player has control
 bool Player_IsStopping();       // a file was asked to end and has not ended yet
+bool Player_IsStuck();          // MPlayer did not take a stop in 20 s: no file opens (fix551)
 
 // --- what is playing ------------------------------------------------------
 bool Player_IsPlaying();       // a file is loaded (paused or not)
@@ -90,6 +91,7 @@ enum { PLAYER_FIT_ORIGINAL, PLAYER_FIT_NO_SIDES, PLAYER_FIT_NO_TOPBOTTOM, PLAYER
 int Player_GetFit();
 void Player_NextFit();          // the Format button: whole -> fill -> stretch
 const char *Player_FitName(int fit); // in the menus' language
+const char *Player_LanguageName(const char *code); // "it", "ita" -> "Italian" in the menus' language
 // the line of the window after a key: "2 of 3 · Japanese", "Only one
 // track", "None", "Fill · 2 of 3"
 void Player_GetTrackLine(int kind, char *buf, int len);

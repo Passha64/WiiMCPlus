@@ -1,0 +1,25 @@
+descrizione stan.ppm (3,75 s) che si ripete: giri continui senza pause né seek (il suono va avanti senza buchi, PROVA_AUDIO=1), la barra mostra il tempo dentro il giro (utente 02/12). Media: MEDIA=/srv/prove-ppm (file dell utente, non nel repo)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi GIU
+aspetta 300
+aspetta 500
+foto lista
+premi A
+aspetta-log 30000 player: opening over
+aspetta 16000
+foto dopo-giri
+punta 320 300
+aspetta 800
+foto barra-nel-giro
+fine
+atteso Playing smb1:/stan.ppm
+vietato wii: seek 0.0

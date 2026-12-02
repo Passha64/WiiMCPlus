@@ -1,0 +1,33 @@
+descrizione Media online: un MP4 832x480 4:3 con audio MP3 (come Slam Dunk di passionstreaming) in pausa nel lettore, il salvaschermo parte e il video non si blocca (utente 01/12: congelato al logo, il supervisore lo ha chiuso)
+durata 260
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-slam-pausa.xml onlinemedia.xml
+impostazione screensaverDelay 120
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# My Lists, Slam Dunk 007
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 draw: screen buffers swapped by the video
+aspetta 4000
+premi A
+aspetta 1500
+foto in-pausa
+telecomando-spento
+aspetta-log 140000 screensaver: the video is paused in the player, the logo bounces
+aspetta 1000
+foto rimbalzo-1
+aspetta 25000
+foto dopo-25s
+premi B
+aspetta 2000
+foto sveglio
+fine
+vietato player: supervisor
+vietato video stopped drawing

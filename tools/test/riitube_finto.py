@@ -21,9 +21,11 @@
 # requests can be counted.
 # The mode file (server.sh modo riitube <m>): "veloce" sends as fast as the
 # network takes it (as RiiTube does: 9 MB in about 1 s), "lento" at 1.5
-# times the video's bit rate (the download is not far ahead).
+# times the video's bit rate (the download is not far ahead), "taglia" closes
+# the video being sent and answers a new one after 60 s.
 # Usage: riitube_finto.py <video file> <port> <host the links point to> <mode file> [wait s]
 import http.server
+import os
 import socketserver
 import sys
 import time
@@ -42,6 +44,14 @@ def mode():
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    # header names in small letters, as Cloudflare (in front of the real
+    # RiiTube) sends them: WiiMC+ read only "Content-Length" and waited for
+    # the answer until its time ran out (02/12). RIITUBE_CF_HEADERS=0: as written
+    def send_header(self, keyword, value):
+        if os.environ.get('RIITUBE_CF_HEADERS', '1') != '0':
+            keyword = keyword.lower()
+        super().send_header(keyword, value)
+
     protocol_version = 'HTTP/1.0'
 
     def log_message(self, fmt, *args):
@@ -107,6 +117,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         if self.path.startswith('/video/wii/'):
             time.sleep(WAIT)  # yt-dlp looking for the video
+            # "taglia": the server has closed the connection (a long pause)
+            # and answers a new one only after 60 s (the real one took 32 s
+            # to answer a reconnection, user's log 01/12)
+            if mode() == 'taglia':
+                time.sleep(60)
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.end_headers()
@@ -129,6 +144,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         b = f.read(chunk)
                         if not b:
                             break
+                        if mode() == 'taglia':
+                            # dropped, not closed (a reset, as a connection
+                            # lost while paused: "nop_streaming_read error")
+                            import socket, struct
+                            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+                            self.connection.close()
+                            sys.stdout.write('%.1f taglia: connection dropped after %d bytes\n' % (time.time(), sent))
+                            sys.stdout.flush()
+                            return
                         self.wfile.write(b)
                         sent += len(b)
                         if pause:

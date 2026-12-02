@@ -43,6 +43,7 @@
 #include "stream.h"
 #include "network.h"
 #include "http.h"
+#include "ts_fix.h"
 #include "url.h"
 #include "libmpdemux/demuxer.h"
 #include "osdep/timer.h"
@@ -92,9 +93,21 @@ typedef struct {
     unsigned char pbuf[HLS_CIPHER_BUF + 16]; // decrypted bytes not yet given
     int ppos, plen;
     int checked;         // the first decrypted piece was checked (log)
+
+    // Pluto TV (user 01/12): its packets made steady before MPlayer reads
+    // them (ts_fix.h): whole packets in tsb, tsout of them ready to give
+    ts_fix_t *fix;
+    unsigned char *tsb;
+    int tslen, tsout, tspos;
 } hls_priv_t;
 
+#define HLS_TS_BUF (128 * 188)
+
 static int hls_inner = 0; // our own requests must not come back here
+
+// 1 while a Pluto TV channel plays: video larger than 640x480 decodes only
+// its key frames (vd_ffmpeg.c, ts_fix.h)
+int wii_large_keyframes_only = 0;
 
 // the highest picture wanted from a master list, in lines (playback.cpp:
 // Channel Quality). 0 = the smallest. 360 by default: the Wii plays H.264
@@ -649,7 +662,7 @@ static int hls_open_next(hls_priv_t *h)
     return 0;
 }
 
-static int hls_fill_buffer(stream_t *s, char *buffer, int max_len)
+static int hls_fill_raw(stream_t *s, char *buffer, int max_len)
 {
     hls_priv_t *h = s->priv;
     while(!hls_stop()) {
@@ -696,6 +709,49 @@ static int hls_fill_buffer(stream_t *s, char *buffer, int max_len)
     return 0;
 }
 
+// Pluto TV: the bytes of the pieces gathered in whole packets of 188
+// bytes, rewritten by ts_fix, then given
+static int hls_fill_buffer(stream_t *s, char *buffer, int max_len)
+{
+    hls_priv_t *h = s->priv;
+    if(!h->fix)
+        return hls_fill_raw(s, buffer, max_len);
+    for(;;) {
+        if(h->tspos < h->tsout) {
+            int n = h->tsout - h->tspos;
+            if(n > max_len) n = max_len;
+            memcpy(buffer, h->tsb + h->tspos, n);
+            h->tspos += n;
+            return n;
+        }
+        // all given: the bytes of a packet not yet whole go to the start
+        int left = h->tslen - h->tsout;
+        if(left > 0 && h->tsout > 0)
+            memmove(h->tsb, h->tsb + h->tsout, left);
+        h->tslen = left;
+        h->tsout = h->tspos = 0;
+
+        int n = hls_fill_raw(s, (char *)h->tsb + h->tslen, HLS_TS_BUF - h->tslen);
+        if(n <= 0)
+            return n; // end, or a pause (see hls_fill_raw)
+        h->tslen += n;
+
+        int st = 0; // a packet starts with 0x47
+        while(st < h->tslen && h->tsb[st] != 0x47)
+            st++;
+        if(st > 0) {
+            memmove(h->tsb, h->tsb + st, h->tslen - st);
+            h->tslen -= st;
+        }
+        int whole = h->tslen / 188 * 188;
+        int kept = ts_fix_packets(h->fix, h->tsb, whole);
+        if(h->tslen > whole)
+            memmove(h->tsb + kept, h->tsb + whole, h->tslen - whole);
+        h->tslen = kept + (h->tslen - whole);
+        h->tsout = kept;
+    }
+}
+
 static void hls_close(stream_t *s)
 {
     hls_priv_t *h = s->priv;
@@ -706,6 +762,9 @@ static void hls_close(stream_t *s)
     hls_close_http(h->cur);
     hls_free_segs(h);
     free(h->media_url);
+    ts_fix_free(h->fix);
+    wii_large_keyframes_only = 0;
+    free(h->tsb);
     tls_aes128_free(h->aes);
     free(h->key_url);
     free(h);
@@ -770,6 +829,18 @@ static int hls_open(stream_t *stream, int mode, void *opts, int *file_format)
     h->next_seq = h->first_seq + start;
     mp_msg(MSGT_NETWORK, MSGL_INFO, "hls: %d pieces of %d s, %s, starting at %d\n",
            h->nsegs, h->target, h->endlist ? "complete" : "live", start);
+
+    // Pluto TV: tracks, times and adverts made steady (ts_fix.h, user 01/12);
+    // only for it, the other channels as they are
+    if(strstr(stream->url, "pluto") || strstr(stream->url, "jmp2.uk/plu-")) {
+        h->tsb = malloc(HLS_TS_BUF);
+        h->fix = h->tsb ? ts_fix_new() : NULL;
+        if(!h->fix) { free(h->tsb); h->tsb = NULL; }
+        else {
+            wii_large_keyframes_only = 1;
+            mp_msg(MSGT_NETWORK, MSGL_INFO, "hls: Pluto TV: tracks, times and adverts made steady (ts_fix)\n");
+        }
+    }
 
     stream->priv = h;
     wii_hls_active = 1;

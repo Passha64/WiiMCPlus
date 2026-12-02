@@ -3,7 +3,7 @@
 **Un reproductor multimedia para Nintendo Wii: vídeos, música, radios y
 canales de TV por internet desde SD, USB, tu PC (SMB, FTP, DLNA) y la web.**
 
-WiiMC+ 1.1.2 está basado en WiiMC 3.1.0, que a su vez está basado en
+WiiMC+ 1.2.0 está basado en WiiMC 3.1.0, que a su vez está basado en
 [WiiMC](https://github.com/dborth/wiimc) de Tantric y rodries y en WiiMC-SS
 de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
@@ -30,7 +30,7 @@ de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
 ## Descarga e instalación
 
-1. Descarga `WiiMCPlus-1.1.2.zip` desde la página [Releases](../../releases).
+1. Descarga `WiiMCPlus-1.2.0.zip` desde la página [Releases](../../releases).
 2. Copia la carpeta `apps` en la raíz de la tarjeta SD o de la memoria USB.
    Si estás actualizando, combínala con la que ya está: las opciones y las
    listas se conservan.
@@ -44,7 +44,7 @@ si la quieres, cópiala tú en `apps/wiimcplus`.
 **Canal para el menú de Wii (opcional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`,
 también en Releases, instala un canal de WiiMC+. Copia su carpeta `apps` en
 la tarjeta SD e inicia el instalador desde el Homebrew Channel. El canal
-inicia WiiMC+ desde la tarjeta SD, así que sirve también para la 1.1.2. Un
+inicia WiiMC+ desde la tarjeta SD, así que sirve también para la 1.2.0. Un
 canal antiguo de WiiMC puede quedarse: sigue abriendo el WiiMC antiguo.
 
 Si después de una actualización WiiMC+ no arranca bien, mantén pulsado **B**
@@ -73,6 +73,9 @@ mientras se inicia: vuelve al tema predeterminado y desactiva el 576p.
 - Episodio anterior/siguiente, puntos de reanudación, avance con las flechas.
 - Una barra con el fotograma, el título y el tiempo al volver a la lista con
   el vídeo en pausa.
+- Vídeos de Nintendo: Mobiclip (.mo) y THP de los juegos de Wii y GameCube,
+  Flipnote de la DSi (.ppm) y de la 3DS (.kwz), que se repiten como en la
+  consola.
 - Subtítulos y pistas de audio, corrección de formato, "16:9 en TV 4:3".
 - Subtítulos: una fuente para cada alfabeto, subtítulos forzados, WebVTT,
   subtítulos de servidores DLNA.
@@ -138,6 +141,8 @@ El resultado es `executables/wiimc.dol` (cópialo como
 WiiMC+ es software libre bajo la GNU General Public License v3 (`LICENSE`).
 Incluye MPlayer y FFmpeg (GPL), libsmb2 de Ronnie Sahlberg (LGPL 2.1) para
 SMB2/SMB3, Mbed TLS (Apache 2.0) para https y las fuentes Exo 2 y Noto Sans
-CJK (SIL Open Font License).
+CJK (SIL Open Font License). Los decodificadores Mobiclip y Flipnote vienen
+de [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) de
+quatric (MIT).
 
 El historial de versiones está en el [README en inglés](README.md#update-history).

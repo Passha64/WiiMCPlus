@@ -28,7 +28,7 @@ aspetta 6000
 punta 278 413
 aspetta 300
 premi A
-aspetta-log 30000 Playing smb1:/Video/zz-larghezza-628.mp4
+aspetta-log 30000 Playing smb1:/Video/zz-854.mp4
 aspetta 6000
 punta 320 300
 aspetta 300
@@ -38,4 +38,4 @@ foto terzo
 premi B
 aspetta 3000
 fine
-atteso Playing smb1:/Video/zz-larghezza-628.mp4
+atteso Playing smb1:/Video/zz-854.mp4

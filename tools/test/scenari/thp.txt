@@ -1,0 +1,23 @@
+descrizione THP (GameCube/Wii): video JPEG e audio ADPCM stereo, file fatto con tools/test/make_thp.py. Media: MEDIA=/srv/prove-nintendo (muto.thp 6 s senza audio, prova.thp 12 s col suono)
+durata 150
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+foto lista
+# .., muto, prova
+premi GIU
+aspetta 500
+premi A
+aspetta-log 30000 player: opening over
+aspetta 5000
+foto prova-5s
+aspetta 10000
+foto dopo-la-fine
+fine
+atteso Playing smb1:/prova.thp

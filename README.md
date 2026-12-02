@@ -3,7 +3,7 @@
 **A media player for the Nintendo Wii: videos, music, internet radio and TV
 channels from SD, USB, your PC (SMB, FTP, DLNA) and the web.**
 
-WiiMC+ 1.1.2 is based on WiiMC 3.1.0, which is based on
+WiiMC+ 1.2.0 is based on WiiMC 3.1.0, which is based on
 [WiiMC](https://github.com/dborth/wiimc) by Tantric and rodries and on
 WiiMC-SS by Diego A. By Passha64, made with the help of AI.
 
@@ -30,7 +30,7 @@ Album: Meiko Nakahara, Coconuts House (1982); cover art © its respective owners
 
 ## Download and installation
 
-1. Download `WiiMCPlus-1.1.2.zip` from the
+1. Download `WiiMCPlus-1.2.0.zip` from the
    [Releases](../../releases) page.
 2. Copy the `apps` folder to the root of your SD card or USB drive. If you
    are updating, merge it with the one already there: your settings and
@@ -45,7 +45,7 @@ into `apps/wiimcplus` yourself if you want it.
 **Channel for the Wii Menu (optional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`
 on the Releases page installs a WiiMC+ channel. Copy its `apps` folder to the
 SD card and start the installer from the Homebrew Channel. The channel starts
-WiiMC+ from the SD card, so it works with 1.1.2 too. An old WiiMC channel can
+WiiMC+ from the SD card, so it works with 1.2.0 too. An old WiiMC channel can
 stay: it keeps opening the old WiiMC.
 
 If WiiMC+ doesn't start well after an update, hold **B** while it starts: it
@@ -72,6 +72,9 @@ goes back to the default theme and turns off 576p.
 **Video**
 - Previous/next episode, resume points, seeking with the arrows.
 - A strip with the paused frame, title and time when you go back to the list.
+- Nintendo videos: Mobiclip (.mo) and THP from Wii and GameCube games,
+  Flipnotes from the DSi (.ppm) and the 3DS (.kwz), repeating as on the
+  console.
 - Subtitles and audio tracks, aspect correction, "16:9 on a 4:3 TV".
 - Subtitles: a font for each alphabet, forced subtitles, WebVTT, subtitles
   from DLNA servers.
@@ -144,9 +147,58 @@ The result is `executables/wiimc.dol` (copy it as `apps/wiimcplus/boot.dol`).
 WiiMC+ is free software under the GNU General Public License v3 (`LICENSE`).
 It includes MPlayer and FFmpeg (GPL), libsmb2 by Ronnie Sahlberg (LGPL 2.1)
 for SMB2/SMB3, Mbed TLS (Apache 2.0) for https, and the fonts Exo 2 and Noto
-Sans CJK (SIL Open Font License).
+Sans CJK (SIL Open Font License). The Mobiclip and Flipnote decoders come from
+[wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) by
+quatric (MIT).
 
 ## Update history
+
+[WiiMC+ 1.2.0 - December 2, 2026]
+
+- Nintendo videos (asked by larsenv, with quatric's decoders): Mobiclip .mo
+  from Wii games, THP from GameCube and Wii games, Flipnotes from the DSi
+  (.ppm) and the 3DS (.kwz). Flipnotes start again with no pause, as on the
+  console: Settings → Videos → Flipnotes chooses Loop or Once.
+- Online Video Smoothness, new in Settings → Online Media and Radio: YouTube
+  and the other web videos of Online Media have their own setting, Normal by
+  default (the deblocking filter stays on up to 640x480: no more squares on
+  YouTube). Channel Smoothness is for the TV channels only and has a Normal
+  level too.
+- Slow videos (a song with only its album cover, a few frames a second): the
+  pointer and the bar move smoothly.
+- Subtitles at the top and at the bottom of the screen move each with its own
+  edge of the picture (a sign at the top no longer moves the dialogue).
+- Next and previous on a video that repeats go to the next file, without
+  "Loading..." left on the screen; a video reached with next or auto-play
+  gets its own settings.
+- Fixed: after many videos some background checks had no room.
+
+Also in this version (1.1.3 was not released):
+
+- Subtitles of internet videos given by a list (YouTube from RiiTube): the
+  video starts at once and the subtitles come a few seconds later, in the
+  language of Settings → Subtitles → Language, or of the menus when it is
+  empty; in "Audio and subtitles" they are named by their language.
+- Subtitles follow the picture format, keep their size and shape and stay
+  away from the edges of the screen; videos with subtitles play smoother;
+  music notes and emoji in subtitles.
+- Emoji in titles (YouTube, files, DLNA, radios): the common ones are drawn,
+  the others, flags and skin tones are taken away instead of boxes.
+- Heavy Video Smoothness Normal: large H.264 videos and heavy scenes play
+  smoother.
+- TV channels and some MKV files no longer play at double speed; a live
+  channel that starts without sound no longer stays behind; Pluto TV
+  channels are steadier.
+- Online Media: back from a video the list is not downloaded again; the path
+  shows the list's own title; series in a list open as lists; B while a web
+  video connects again goes back at once.
+- The title in the video bar scrolls at a steady pace, also after standby.
+- Zoom of the Interface up to 110%; the DVD motor stops when the disc is not
+  used.
+- Fixed: a crash opening a video after one with subtitles, a crash opening
+  some web lists, a freeze pausing some wide videos with the screensaver; if
+  the video player stops responding, a message says to restart instead of
+  the menu waiting for ever.
 
 [WiiMC+ 1.1.2 - December 1, 2026]
 

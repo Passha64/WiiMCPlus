@@ -14,7 +14,7 @@
   Burn-in reduction is not set here on purpose: WiiMC+ takes it from the
   Wii system settings.
 -->
-<file app="WiiMC" version="1.1.2">
+<file app="WiiMC" version="1.2.0">
 
 <section name="Global" description="Global Settings">
 	<setting name="language" value="1" description="Menu language (1 English, 4 Español, 3 Français, 2 Deutsch, 5 Italiano, 16 Português, 12 Português Brasil, 0 Japanese)" />

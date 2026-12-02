@@ -381,13 +381,24 @@ ASS_Image* ass_mp_render_frame(ASS_Renderer *priv, ASS_Track* track, long long n
 
 static ASS_Renderer *ass_renderer;
 static int prev_visibility;
+#ifdef GEKKO
+#include <ogc/lwp_watchdog.h>
+// time spent in libass and number of calls, read by the A-V line (mplayer.c)
+unsigned long long wii_subs_us = 0;
+int wii_subs_calls = 0, wii_subs_changes = 0;
+#endif
 
 static void eosd_ass_update(struct mp_eosd_source *src, const struct mp_eosd_settings *res, double ts)
 {
 	long long ts_ms = (ts + sub_delay) * 1000 + .5;
 	ASS_Image *aimg;
 	struct mp_eosd_image *img;
-	if (res->changed || !src->initialized) {
+	// fix544: a reload asked by the player (start, subtitle settings) is done
+	// here with the borders of the screen: in ass_mp_render_frame it set the
+	// borders to 0 and libass drew over the whole screen (larger letters,
+	// lower, over the black bands). It went unseen while the borders were set
+	// again at every frame (eosd_configure, fix544)
+	if (res->changed || !src->initialized || ass_force_reload) {
 		double dar = (double) (res->w - res->ml - res->mr) / (res->h - res->mt - res->mb);
 		ass_configure(ass_renderer, res->w, res->h, res->unscaled);
 		ass_set_margins(ass_renderer, res->mt, res->mb, res->ml, res->mr);
@@ -396,10 +407,22 @@ static void eosd_ass_update(struct mp_eosd_source *src, const struct mp_eosd_set
 		// one, else an anamorphic video (640x480 shown 16:9) got narrow letters
 		ass_set_aspect_ratio(ass_renderer, dar, dar);
 		src->initialized = 1;
+		ass_force_reload = 0;
 	}
+#ifdef GEKKO
+	u64 t0 = gettime();
+#endif
 	aimg = sub_visibility && ass_track && ts != MP_NOPTS_VALUE ?
 		ass_mp_render_frame(ass_renderer, ass_track, ts_ms, &src->changed) :
 		NULL;
+#ifdef GEKKO
+	if (sub_visibility && ass_track) {
+		wii_subs_us += diff_usec(t0, gettime());
+		wii_subs_calls++;
+		if (src->changed)
+			wii_subs_changes++;
+	}
+#endif
 	if (!aimg != !src->images)
 		src->changed = 2;
 	if (src->changed) {

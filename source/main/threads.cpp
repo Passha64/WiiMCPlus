@@ -106,6 +106,17 @@ void WatchAdd(const char *name, WatchTask task, int periodMs)
 	IRQ_Restore(level);
 	LWP_MutexLock(watchLock);
 	int i;
+	// already watched: once is enough (user's log 02/12: "player state" was
+	// added at every return to the menu, the table filled up and other tasks,
+	// like "network try", would have found no room)
+	for(i = 0; i < taskCount; i++)
+		if(tasks[i].task == task)
+			break;
+	if(i < taskCount)
+	{
+		LWP_MutexUnlock(watchLock);
+		return;
+	}
 	for(i = 0; i < taskCount && tasks[i].task; i++);
 	if(i < WATCH_TASKS)
 	{

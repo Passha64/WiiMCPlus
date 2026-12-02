@@ -25,8 +25,10 @@ enum { SMOOTH_QUALITY, SMOOTH_NORMAL, SMOOTH_MOST, SMOOTH_LEVELS };
 int VideoSmoothGet();
 void VideoSmoothSet(int level);
 
-enum { CHANNEL_QUALITY, CHANNEL_SMOOTH, CHANNEL_LEVELS };
-int ChannelSmoothGet();
+enum { CHANNEL_QUALITY, CHANNEL_NORMAL, CHANNEL_SMOOTH, CHANNEL_LEVELS }; // Normal: user 02/12 (also the web videos of Online Media)
+int ChannelSmoothGet();   // TV channels
 void ChannelSmoothSet(int level);
+int OnlineVideoSmoothGet(); // the web videos of Online Media (user 02/12)
+void OnlineVideoSmoothSet(int level);
 
 #endif

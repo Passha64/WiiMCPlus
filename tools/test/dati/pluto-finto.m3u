@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1,Pluto finto programma
+http://@HOST@:8080/extra/pluto-finto/live.m3u8
+#EXTINF:-1,Pluto finto pubblicita
+http://@HOST@:8080/extra/pluto-finto/live.m3u8

@@ -120,6 +120,11 @@ e avanti si cambiano in Impostazioni → Video.
 Con un video da internet che si scarica mentre lo guardi, la parte già
 scaricata della linea è più chiara: ci puoi saltare dentro, ma non oltre.
 Un video da internet che non dice quanto dura mostra solo il tempo passato.
+Quando una lista dà i sottotitoli con i suoi video (YouTube), il video parte
+subito e i sottotitoli arrivano qualche secondo dopo; in «Audio e
+sottotitoli» hanno il nome della loro lingua. Con il formato dell'immagine i
+sottotitoli si spostano con l'immagine e restano della stessa grandezza,
+lontani dai bordi dello schermo.
 
 Con un DVD, 2 (L) apre il menu del disco.
 
@@ -190,8 +195,10 @@ Se la mano trema o sbagli riga, prova Impostazioni → Puntatore e telecomando �
   30 secondi; se non risponde si ferma con un messaggio e non parte altro.
 - Un canale TV si apre come un video, con il suo numero, «LIVE» e ↑ ↓ per
   cambiare canale. Impostazioni → Online e radio: Qualità dei canali,
-  Fluidità dei canali (Qualità o Fluidità: se un canale va a scatti, toglie
-  dettaglio) e Ferma i canali troppo pesanti (i canali che la Wii non
+  Fluidità dei canali (Qualità, Normale o Fluidità, predefinita: se un
+  canale va a scatti, toglie dettaglio), Fluidità dei video online per
+  YouTube e gli altri video di Media online (Normale, predefinita: i video
+  fino a 640x480 restano nitidi) e Ferma i canali troppo pesanti (i canali che la Wii non
   riesce a mostrare bene, per esempio in 1080p, si fermano con un
   messaggio).
 - Con la stella ☆ nel riproduttore una radio o un canale finisce in Media
@@ -234,7 +241,7 @@ voce scelta. Le più utili:
 **Aspetto**
 - Tema: colori e immagini (Wii nera, Wii, Carta e le loro varianti di
   colore, WiiMC Classic e i temi che metti nella cartella `themes`).
-- Zoom dell'interfaccia (100-120%): ingrandisce il menu; i video restano
+- Zoom dell'interfaccia (100-110%): ingrandisce il menu; i video restano
   come sono.
 - Barra di scorrimento: Equalizzatore (predefinita) o Vetro; Estensioni dei
   file (Film.mkv oppure solo Film).
@@ -262,6 +269,10 @@ voce scelta. Le più utili:
 **Video**
 - Lingua dell'audio, Riprendi da dove eri, Video seguente (Spento, In
   ordine, Casuale, Ripetizione, Continua).
+- Flipnote: i Flipnote del DSi (.ppm) e del 3DS (.kwz) ricominciano da capo
+  come sulla console (Ripetizione, predefinita) o finiscono come un video
+  (Una volta). WiiMC+ apre anche i video Mobiclip (.mo) dei giochi Wii e i
+  THP dei giochi GameCube e Wii.
 - Fluidità dei video pesanti: Massima qualità, Normale (predefinita) o
   Massima fluidità. Se un video va a scatti, toglie dettaglio.
 - Volume uniforme, Salto indietro e Salto avanti.
@@ -279,8 +290,13 @@ voce scelta. Le più utili:
 
 **Sottotitoli**
 - Mostra sottotitoli: con «No» (predefinito) partono solo i sottotitoli
-  forzati, quelli delle parti in un'altra lingua e dei cartelli.
-- Lingua, Grandezza, Colore, Ritardo.
+  forzati, quelli delle parti in un'altra lingua e dei cartelli; gli altri ci
+  sono comunque e si accendono da «Audio e sottotitoli» nella barra del
+  video. Con «Sì» partono accesi.
+- Lingua: la traccia da scegliere; è anche la lingua chiesta per i
+  sottotitoli dei video da internet (YouTube da una lista). Se è vuota, si
+  chiede la lingua dei menu.
+- Grandezza, Colore, Ritardo.
 - Lingua del testo dei sottotitoli: se le lettere escono strane
   (Automatica di solito basta).
 
@@ -289,7 +305,7 @@ voce scelta. Le più utili:
   Copertine e Banner nel salvaschermo.
 
 **Online e radio**
-- Qualità e Fluidità dei canali, Ferma i canali troppo pesanti, Attesa prima
+- Qualità e Fluidità dei canali, Fluidità dei video online, Ferma i canali troppo pesanti, Attesa prima
   di riprodurre, Riserva della radio, Controlla i certificati.
 
 **Cartelle**
@@ -323,4 +339,4 @@ dice chi li sistema: Come sono, La TV oppure Ammorbiditi.
   consumano poco e vanno bene.
 - Un cavo di rete (adattatore Ethernet USB) è molto più stabile del Wi-Fi.
 
-WiiMC+ 1.1.2 di Passha64, realizzato con l'aiuto dell'IA.
+WiiMC+ 1.2.0 di Passha64, realizzato con l'aiuto dell'IA.

@@ -38,8 +38,11 @@ extern "C" char wii_subfonts_dir[256]; // libass/ass_font.c: the folder of the s
 #include "mplayer/input/input.h"
 #include "mplayer/osdep/gx_supp.h"
 #include "playback.h"
+#include "settings_levels.h" // VideoSmoothGet (SetDeblocking)
 #include "player_state.h"
 #include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
+#include "player.h"     // Player_LanguageName
+#include "utils/http.h" // http_request_language (the subtitles of a list)
 #include "menu/menu_screenarea.h"
 #include "utils/safedir.h" // SafeMkdir: mkdir crashes on a device not mounted
 #include "appfiles.h" // AppFilePath: the files in the app folder
@@ -57,6 +60,36 @@ static bool IsOnlineVideo(const char *file)
 	return PlayerFileArea() == MENU_BROWSE_ONLINEMEDIA &&
 		(strncmp(file, "http:", 5) == 0 || strncmp(file, "https:", 6) == 0 ||
 		 strncmp(file, "mms:", 4) == 0);
+}
+
+/****************************************************************************
+ * SetDeblocking: the H.264 deblocking filter of the next file. Skipped with
+ * Heavy Video Smoothness "Smoothest" (or Channel Smoothness for Online
+ * Media) and for .dash; with "Normal" only for H.264 larger than 640x480
+ * (the decoder decides when it knows the size: wii_auto_skiploop, user
+ * 01/12); "Best Quality" keeps it
+ ***************************************************************************/
+extern "C" int wii_auto_skiploop;
+// Flipnotes (libavformat/flipnote.c) repeat by themselves, with no stop
+// between the turns (setting Flipnote, user 02/12)
+extern "C" int ff_flipnote_loop;
+extern "C" double ff_flipnote_loop_length;
+// Online Media: a TV channel or a web video is known only once the file is
+// open (no length, no end: wii_online_is_live, mplayer.c); the decoder
+// chooses then (vd_ffmpeg.c) between the two levels given here (user 02/12)
+extern "C" int wii_online_file, wii_live_skiploop, wii_video_skiploop;
+extern "C" int wii_online_is_live(void);
+static void SetDeblocking(const char *file, const char *ext)
+{
+	bool online = IsOnlineVideo(file);
+	wii_online_file = online;
+	wii_live_skiploop = WiiSettings.onlineSkipLoop;
+	wii_video_skiploop = WiiSettings.onlineVideoSkipLoop;
+	if(!online && (WiiSettings.skipLoop == 1 || strcasecmp(ext, "dash") == 0))
+		wiiDash();
+	else
+		wiiElse();
+	wii_auto_skiploop = !online && VideoSmoothGet() == SMOOTH_NORMAL;
 }
 
 // the options of MPlayer that depend on Online Media settings (fix216):
@@ -262,11 +295,92 @@ bool InitMPlayer()
 }
 
 
+// the language of the menus as a code for a subtitles server (fix560)
+static const char *MenuLanguageCode()
+{
+	static const char *codes[LANG_LENGTH] = { "ja", "en", "de", "fr", "es", "it", "nl", "zh-Hans",
+		"zh-Hant", "ko", "ro", "et", "pt-BR", "hu", "pl", "ru", "pt", "sk", "ta", "sv", "da", "bg", "uk" };
+	int l = WiiSettings.language;
+	return (l >= 0 && l < LANG_LENGTH && codes[l]) ? codes[l] : "";
+}
+
+/****************************************************************************
+ * The subtitles of a list (RiiTube's "subtitle=", fix560): fetched by a
+ * thread of their own while the video starts, given to MPlayer when they
+ * arrive (wiiLateSubReady, mplayer.c). Before, MPlayer fetched them before
+ * playing: the server takes up to 20 s for a video the first time, and the
+ * video waited all of it (user 01/12: 14 s in the log). One worker: a file
+ * asked while it fetches is fetched after it; the late answer of a file no
+ * longer playing is dropped (its number, subsWant).
+ ***************************************************************************/
+#define SUBS_MAX (1024 * 1024)
+static lwp_t subsThread = LWP_THREAD_NULL;
+static char subsUrl[1024];
+static volatile int subsWant = 0; // the number of the file asking (0: none)
+static mutex_t subsLock = LWP_MUTEX_NULL;
+extern "C" void wiiLateSubReady(int gen, char *data, int len, const char *name);
+extern "C" void wiiLateSubFile(int gen); // the number MPlayer's next file goes by
+
+static void *SubsFetchThread(void *)
+{
+	int done = 0;
+	char url[1024], lang[16];
+	while(1)
+	{
+		if(subsWant == done)
+		{
+			usleep(50000);
+			continue;
+		}
+		LWP_MutexLock(subsLock);
+		int gen = subsWant;
+		snprintf(url, sizeof(url), "%s", subsUrl);
+		LWP_MutexUnlock(subsLock);
+		done = gen;
+		char *buf = (char *)mem2_malloc(SUBS_MAX, MEM2_OTHER);
+		if(!buf)
+			continue;
+		u64 t = gettime();
+		u32 n = http_request_language(url, buf, SUBS_MAX - 1, lang);
+		char name[64];
+		char base[16];
+		snprintf(base, sizeof(base), "%s", lang);
+		char *dash = strchr(base, '-');
+		if(dash) *dash = 0; // "en-US": English
+		snprintf(name, sizeof(name), "%s", base[0] ? Player_LanguageName(base) : gettext("Subtitles"));
+		printf("subs: from the list after %d ms: %u bytes, language \"%s\"%s\n", diff_msec(t, gettime()), n,
+			lang, gen != subsWant ? " (another file already)" : "");
+		if(n > 0 && gen == subsWant)
+		{
+			buf[n] = 0;
+			wiiLateSubReady(gen, buf, n, name); // MPlayer frees it
+		}
+		else
+			mem2_free(buf, MEM2_OTHER);
+	}
+	return NULL;
+}
+
+static void SubsFetchStart(const char *url)
+{
+	if(subsLock == LWP_MUTEX_NULL)
+		LWP_MutexInit(&subsLock, false);
+	LWP_MutexLock(subsLock);
+	snprintf(subsUrl, sizeof(subsUrl), "%s", url);
+	int gen = subsWant + 1;
+	wiiLateSubFile(gen); // before subsWant: an answer for it is kept
+	subsWant = gen;
+	LWP_MutexUnlock(subsLock);
+	if(subsThread == LWP_THREAD_NULL)
+		ThreadStart(&subsThread, "subsfetch", SubsFetchThread, NULL, NULL, 32 * 1024, 40);
+}
+
 // the subtitles a DLNA server gives with this video (fix501), else none: MPlayer
 // does not look for subtitle files beside an http address
 static void SetExtraSubtitles(const char *file)
 {
 	char url[1024], ext[8], name[256];
+	wiiLateSubFile(0); // no list subtitles for this file, until SubsFetchStart (fix560)
 	if(DLNAGetSubUrl(file, url, sizeof(url), ext, sizeof(ext)))
 	{
 		const char *b = strrchr(file, '/');
@@ -276,6 +390,19 @@ static void SetExtraSubtitles(const char *file)
 		snprintf(name + strlen(name), sizeof(name) - strlen(name), ".%s", ext);
 		printf("subs: from the DLNA server: %s (%s)\n", name, url);
 		wiiSetExtraSub(url, name);
+	}
+	else if(BrowserListSubtitle(file, url, sizeof(url) - 16))
+	{
+		// fix554: the list gave the address of its subtitles (RiiTube's
+		// "subtitle="), in the language of the subtitle settings, else in
+		// the menus' one (fix560: empty, YouTube gave its English translation)
+		const char *lang = WiiSettings.subtitleLanguage[0] ? WiiSettings.subtitleLanguage : MenuLanguageCode();
+		if(lang[0])
+			snprintf(url + strlen(url), sizeof(url) - strlen(url), "%slang=%s",
+				strchr(url, '?') ? "&" : "?", lang);
+		printf("subs: from the list: %s (fetched while the video starts)\n", url);
+		wiiSetExtraSub(NULL, NULL);
+		SubsFetchStart(url);
 	}
 	else
 		wiiSetExtraSub(NULL, NULL);
@@ -316,6 +443,7 @@ void LoadMPlayerFile()
 
 	settingsSet = false;
 	nowPlayingSet = false;
+	ff_flipnote_loop = WiiSettings.flipnoteLoop; ff_flipnote_loop_length = 0; // read/set when the file opens (flipnote.c): a file that is not a repeating Flipnote never keeps the last one's turn
 	controlledbygui = CONTROL_STOP; // signal any previous file to end
 	sync_interlace = 0; // reset interlace-handling flag
 
@@ -375,10 +503,7 @@ void LoadMPlayerFile()
 	}
 
 	SetOnlineStreamOptions(loadedFile);
-	if(IsOnlineVideo(loadedFile) ? WiiSettings.onlineSkipLoop == 1 : (WiiSettings.skipLoop == 1 || strcasecmp(ext, "dash") == 0))
-		wiiDash();
-	else
-		wiiElse();
+	SetDeblocking(loadedFile, ext);
 
 	// THP doesn't support seek, yet the demuxer enables it
 	if(strcasecmp(ext, "thp") == 0)
@@ -541,10 +666,7 @@ static bool PickNextFile(bool load)
 		char ext[7];
 		GetExt(loadedFile, ext);
 		SetOnlineStreamOptions(loadedFile);
-		if(IsOnlineVideo(loadedFile) ? WiiSettings.onlineSkipLoop == 1 : (WiiSettings.skipLoop == 1 || strcasecmp(ext, "dash") == 0))
-			wiiDash();
-		else
-			wiiElse();
+		SetDeblocking(loadedFile, ext);
 		if(strcasecmp(ext, "thp") == 0)
 			wiiTHP();
 		if(strcasecmp(ext, "sfd") == 0) {
@@ -602,10 +724,7 @@ static bool PickNextFile(bool load)
 			GetExt(loadedFile, ext);
 
 			SetOnlineStreamOptions(loadedFile);
-			if(IsOnlineVideo(loadedFile) ? WiiSettings.onlineSkipLoop == 1 : (WiiSettings.skipLoop == 1 || strcasecmp(ext, "dash") == 0))
-				wiiDash();
-			else
-				wiiElse();
+			SetDeblocking(loadedFile, ext);
 
 			// THP doesn't support seek, yet the demuxer enables it
 			if(strcasecmp(ext, "thp") == 0)
@@ -721,6 +840,13 @@ extern "C" bool FindNextFile(bool load)
 	{
 		ListLengthForLoadedFile(); // the previous file has ended here
 		filesLoaded++; // loadedFile and loadedFileDisplay are the new file's now
+		// the settings that depend on the file (repeat of a Flipnote, frame
+		// dropping online or for a DVD) are chosen again for it when its
+		// picture opens (SetMPlayerSettings from vo_gekko). Before, a file
+		// reached with next/previous or auto-play kept the first one's (user
+		// 02/12: a Flipnote after a Flipnote did not repeat)
+		settingsSet = false;
+		ff_flipnote_loop = WiiSettings.flipnoteLoop; ff_flipnote_loop_length = 0; // read/set when the file opens (flipnote.c): a file that is not a repeating Flipnote never keeps the last one's turn
 		// wait for directory parsing to finish (to find subtitles), at most 5 s
 		WaitParseForSubtitles();
 		
@@ -889,7 +1015,8 @@ void SetMPlayerSettings()
 	if(strncmp(loadedFile, "dvd", 3) == 0) // always use framedropping for DVD
 		wiiSetProperty(MP_CMD_FRAMEDROPPING, FRAMEDROPPING_AUTO);
 	else if(IsOnlineVideo(loadedFile))
-		wiiSetProperty(MP_CMD_FRAMEDROPPING, WiiSettings.onlineFrameDrop); // see IsOnlineVideo
+		wiiSetProperty(MP_CMD_FRAMEDROPPING, wii_online_is_live() ? WiiSettings.onlineFrameDrop
+			: WiiSettings.onlineVideoFrameDrop); // a TV channel or a web video (see IsOnlineVideo)
 	else
 		wiiSetProperty(MP_CMD_FRAMEDROPPING, WiiSettings.frameDropping);
 

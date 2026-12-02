@@ -2,30 +2,28 @@
 <app version="1">
   <name>WiiMC+</name>
   <coder>Tantric, rodries, Diego A., Passha64</coder>
-  <version>1.1.2</version>
-  <release_date>20261201</release_date>
+  <version>1.2.0</version>
+  <release_date>20261202</release_date>
   <short_description>Media player, internet radio and TV channels</short_description>
   <long_description>WiiMC+ is a media player for the Wii, based on WiiMC 3.1.0 by Tantric and rodries and on WiiMC-SS by Diego A. Made by Passha64 with the help of artificial intelligence, and tested on a real Wii.
 Not related to the older WIIMC+ Enhancement Pack by cadbusca.
+
+New in 1.2.0:
+- Nintendo videos: Mobiclip .mo from Wii games, THP from GameCube and Wii games, Flipnotes from the DSi (.ppm) and the 3DS (.kwz), repeating as on the console (Settings, Videos, Flipnotes)
+- Online Video Smoothness: YouTube and the other web videos have their own setting, Normal by default (no more squares); Channel Smoothness is for the TV channels
+- Smooth pointer and bar in slow videos; subtitles at the top and at the bottom keep their place
+Also (1.1.3, not released):
+- Subtitles of internet videos given by a list (YouTube from RiiTube): the video starts at once, the subtitles come a few seconds later, in the language of the subtitle settings or of the menus, named by their language
+- Subtitles follow the picture format, keep their size, and play smoother; music notes and emoji in subtitles
+- Emoji in titles: the common ones drawn, the others taken away
+- Smoother heavy H.264 videos; TV channels and MKV files no longer play at double speed; steadier Pluto TV channels
+- Online Media: back from a video the list is not downloaded again, the path shows the list's title, series open as lists
+- Fixed: a crash opening a video after one with subtitles, a crash opening some web lists, a freeze pausing some wide videos
 
 New in 1.1.2:
 - Manual settings next to Calibrate the TV: Double Strike (240p), Deflicker, Picture Width and Visible Area in Screen; Sharper HD Videos and Sound Delay in Videos; Interlaced Videos in DVD
 - Calibrate the TV: on a tube TV in 480p (component cable) the deflicker stays off, for a sharp picture
 - Look, Lists, Rows: Medium and Compact rows show more files and more of each name
-
-New in 1.1.1:
-- Fixed a crash when opening large web lists (over 8 KB) in Online Media
-- Long videos and songs (an hour or more): the times no longer cover the progress line
-- Online Media: moving to the next video no longer shows the TV channel buttons and LIVE for a moment
-- Online Media and RiiTube: the next video played by itself shows its name from the list, not its address or ID
-
-New in 1.1.0:
-- A new look, with themes (black, white, paper and the WiiMC Classic theme) and 16:9 support
-- Simpler settings in 12 sections, and Calibrate the TV: TV, sound and screen edges in a few steps
-- European videos at 576p (component cable), with a test that goes back by itself
-- Subtitles: a font for each alphabet, forced subtitles, WebVTT, subtitles from DLNA servers
-- Music: queue, shuffle, repeat, music and radio without a break, favourite radios
-- RiiTube: videos start sooner, with their length and seeking in the downloaded part
 
 Also: internet radio and TV channels, your own .m3u lists, files from SD, USB, SMB (also SMB2/3), FTP, DLNA/UPnP and https, an optional channel for the Wii Menu, and English, Italian and Spanish user guides in this folder.
 

@@ -848,6 +848,13 @@ static off_t ts_detect_streams(demuxer_t *demuxer, tsdemux_init_t *param)
 
 			if((has_tables==0) && (video_found && audio_found) && (pos >= 1000000))
 				break;
+#ifdef GEKKO
+			// with the tables (PAT/PMT) the kinds of the tracks are known:
+			// 300 KB are enough. A live channel read the whole probe (2 MB:
+			// about 25 s at the 640 kbit/s of Pluto TV, user 01/12)
+			if(has_tables && video_found && audio_found && (pos - init_pos >= 300000))
+				break;
+#endif
 		}
 	}
 

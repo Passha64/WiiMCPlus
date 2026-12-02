@@ -21,6 +21,7 @@
 #include "menu.h"
 #include "messages.h" // MessageShow, MessageAskRetry (docs/ERRORS.md)
 #include "menu_internal.h"
+#include "menu_videosaver.h" // VideoSaverPlayerPrepare (fix550)
 #include "menu_userlists.h"
 #include "userlists.h"
 #include "look/look.h" // new look (docs/LOOK.md)
@@ -49,6 +50,7 @@ extern "C" {
 #include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
 #include "menu_screenarea.h"
 #include "appfiles.h" // AppFilePath: the files in the app folder
+extern "C" volatile const char *wii_menu_where; // player.cpp (fix551)
 
 // stack of the cover thread: only MenuBrowse() starts it
 #define THUMB_STACK (64*1024)
@@ -185,6 +187,16 @@ static void StationServersFrom(BROWSERENTRY *chosen)
 
 int LoadNewFile()
 {
+	// fix551: MPlayer stuck (Player_WaitStopped gave up): no file would open,
+	// the "Loading..." window would stay
+	if(Player_IsStuck())
+	{
+		printf("menu: the player is stuck, no file opens\n");
+		CancelAction();
+		ErrorPrompt(gettext("The video player stopped responding and cannot open other files. Restart WiiMC+."));
+		return 0;
+	}
+
 	BrowserRememberView(); // the folder as it is now, for B out of the file
 	// debug level 3-4: MPlayer also writes its detailed messages (e.g. about
 	// the HTTP connection) into the log kept in memory for wiimc_error_log.txt
@@ -232,6 +244,7 @@ int LoadNewFile()
 		return 0;
 
 	PlayerOpeningBegin(fromArea); // player_state.cpp: the file is kept with the area it comes from
+	VideoSaverPlayerPrepare(); // the paused video's logo, made here and not in the MPlayer thread (fix550)
 
 	ResetVideos();
 	DisableVideoImg();
@@ -627,6 +640,7 @@ void MenuBrowse(int menu)
 	resumeBar.Append(&resumePlayBtn);
 	resumeBar.Append(&closeVideoBtn);
 	BrowseStrips strips; // the strip under the list (menu_strips.cpp)
+	wii_menu_where = "list: the strip under it";
 	strips.Begin(menu, &resumeBar, showPath);
 	PlayerRequestTake(PLAYER_REQ_CLOSE_VIDEO); // an old Home press is not for this list
 	browseEnterTime = gettime();
@@ -813,7 +827,14 @@ void MenuBrowse(int menu)
 		SetLoadingCancelable(1); // B stops the web requests (fix299, as fix207)
 	}
 
+	// fix547: back to a list from the web (the end of a video): read again
+	// from the copy kept when it was downloaded (playlistparse.cpp)
+	extern bool webListReuse;
+	webListReuse = webStart;
+	wii_menu_where = "list: reading the folder";
 	BrowserChangeFolder(false);
+	wii_menu_where = "list: shown";
+	webListReuse = false;
 
 	if(webStart)
 	{

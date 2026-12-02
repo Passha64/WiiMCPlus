@@ -329,8 +329,11 @@ bool VideobarStarAsked()
 	return a;
 }
 
+extern "C" void VideoGuiLock(), VideoGuiUnlock(); // menu.cpp (fix552)
+
 void VideobarStarSet(bool full)
 {
+	VideoGuiLock(); // during a video MPlayer's thread draws the bar (fix552)
 	SuspendGui();
 	videobarStarIcon->SetImage(full ? vbStarFull : vbStar);
 	videobarStarIcon->SetScale(1);
@@ -338,6 +341,7 @@ void VideobarStarSet(bool full)
 	videobarStarBg->SetFill(full ? look.button : look.roundButton);
 	videobarStarOver->SetFill(full ? look.button : look.roundButton);
 	ResumeGui();
+	VideoGuiUnlock();
 }
 
 static void VideoAspectCallback(void *ptr)

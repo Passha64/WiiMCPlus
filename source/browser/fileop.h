@@ -62,6 +62,7 @@ extern bool devicesChanged;
 extern volatile bool usbNotAnswering; // fix305: a USB drive is there but cannot be read (devices.cpp)
 extern bool isInserted[];
 extern u64 dvdLastUsed;
+extern "C" void DVDStopMotor(const char *why); // devices.cpp: the DVD motor off now
 
 // filetypes.cpp: file extensions
 void StripExt(char* string);

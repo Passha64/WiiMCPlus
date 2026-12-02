@@ -42,6 +42,12 @@ void GX_SetScreenPos(int xshift, int yshift, float xzoom, float yzoom);
 void GX_SetFit(int mode);
 int GX_GetFit();
 int GX_FitUseful(int mode);
+void GX_PictureBox(int *left, int *top, int *right, int *bottom);
+// the subtitles over the video (vo_gekko.c): pieces of one RGBA8 picture as
+// big as the screen, each drawn at its own height (the lines at the top and
+// at the bottom follow each their own edge of the video, docs/SUBTITLES.md)
+typedef struct { u8 *data; int w, h, y; } GXSubsPart;
+int GX_SubsParts(GXSubsPart parts[2]);
 void GX_FileStarts(const char *file); // a new file: the Format back to Original // the Format changes the picture of this video
 void DrawMPlayer();
 void GX_StartYUV(u16 width, u16 height, u16 haspect, u16 vaspect);

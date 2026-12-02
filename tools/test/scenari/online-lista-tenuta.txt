@@ -1,0 +1,28 @@
+descrizione Media online: chiuso il video (B) si torna alla lista del web senza riscaricarla, col video appena visto scelto (utente 01/12, RiiTube)
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-slam-lento.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# la radice: Slam Dunk (episodi), Slam Dunk (un video)
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 playlist: 2 rows
+aspetta 2000
+# .., Slam Dunk 01, Slam Dunk 02
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 player: opening -> video
+aspetta 4000
+premi B
+aspetta 3000
+foto lista-dopo-b
+fine
+atteso read again from memory, not downloaded

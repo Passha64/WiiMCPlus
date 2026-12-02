@@ -238,6 +238,7 @@ struct SWiiSettings {
 	float 	audioDelay; // in secs
 	int 	autoResume;
 	int 	autoPlayNextVideo;
+	int 	flipnoteLoop;      // Flipnotes (.ppm, .kwz) start again at the end (user 02/12)
 	int		skipBackward;
 	int		skipForward;
 	char 	videosFolder[MAXPATHLEN];
@@ -274,7 +275,9 @@ struct SWiiSettings {
 	// TV channels and web videos of Online Media (fix216)
 	int 	onlineQuality;    // ONLINE_QUALITY_*: quality picked in an HLS master list
 	int 	onlineFrameDrop;  // FRAMEDROPPING_* for Online Media videos (default Always)
-	int 	onlineSkipLoop;   // 1 = skip the deblocking filter (faster)
+	int 	onlineSkipLoop;   // TV channels: 0 keep the deblocking filter, 1 skip it, 2 skip it over 640x480
+	int 	onlineVideoFrameDrop; // web videos of Online Media (YouTube...): FRAMEDROPPING_* (user 02/12)
+	int 	onlineVideoSkipLoop;  // web videos of Online Media: as onlineSkipLoop (default 2)
 	int 	onlineStopSlow;   // 1 = stop a channel the Wii cannot play in time
 	int 	onlineCheckCerts; // https: 1 = refuse a site whose certificate is not valid (tls_check_certs)
 	char	onlinemediaFolder[MAXPATHLEN];
@@ -307,9 +310,9 @@ extern struct SWiiSettings WiiSettings;
 const char validVideoExtensions[][7] =
 {
 	"3gp", "asf", "avi", "bik", "dash", "divx", "dpg", "dv", "dvr-ms", "evo", "f4v", 
-	"flc", "fli", "flv", "ifo", "iso", "ivf", "m1v", "m2t", "m2ts", "m2v", 
-	"m4v", "mkv", "mov", "mp4", "mp4v", "mpe", "mpeg", "mpg", "mqv", "nsv", 
-	"nuv", "ogm", "qt", "rm", "rmvb", "sfd", "swf", "thp", "trp", "ts", "vdr", "vfw",
+	"flc", "fli", "flv", "ifo", "iso", "ivf", "kwz", "m1v", "m2t", "m2ts", "m2v", 
+	"m4v", "mkv", "mo", "mov", "mp4", "mp4v", "mpe", "mpeg", "mpg", "mqv", "nsv", 
+	"nuv", "ogm", "ppm", "qt", "rm", "rmvb", "sfd", "swf", "thp", "trp", "ts", "vdr", "vfw",
 	"viv", "vob", "vro", "webm", "wmv", "y4m", ""
 };
 

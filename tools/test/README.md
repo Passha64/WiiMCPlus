@@ -146,6 +146,8 @@ Videos with the logs on and has one SMB share and one FTP site on them.
 | `riitube-video` | RiiTube "Most popular" (M3U with no durations, as the real one): the video told by its headers alone (HEAD) and asked for once, the end of its download is not a lost connection, seeks forward and back inside it, closed without an error |
 | `riitube-cerca` | RiiTube, a search (PLX with `type=video` rows, as the real one): the video asked for once, no HEAD, no other check |
 | `riitube-iso5` | RiiTube video as a fragmented MP4 "iso5" (default-base-is-moof, today's ffmpeg): the audio read in its place (before: 52 channels, memory gone, video stopped) |
+| `thp`, `mo-adpcm`, `mo-fastaudio`, `mo-pcm`, `mo-vorbis`, `mo-salti`, `flip-3ds`, `flip-dsi`, `flip-salti` | Nintendo formats (docs/NINTENDO-FORMATS.md), each with its own `MEDIA` folder (first line of the scenario): picture, sound (`PROVA_AUDIO=1` + `tono.py`), seeks, Flipnotes looping or ending by the setting |
+| `impostazioni-flipnote` | Video › Flipnote: Loop, A makes it Once, saved as `flipnoteLoop` 0 |
 | `riitube-lento` | RiiTube sending slowly: the video bar shows the part downloaded, long seeks stop where the download has come, a second video after the first (memory) |
 | `riitube-servizi` | RiiTube's Vimeo (MP4), Dailymotion (Length 0, MPEG-TS) and TV channels (live fragmented MP4): one request per video, the end of the download is not a lost connection, no seek where the duration is not known |
 | `video-web-rete-giu` | a web video (`Video/zz-lungo.mp4`, 5 min at 3 Mbit/s, bigger than the cache) loses the Wii's network for 90 s: "Connection lost", then it goes on from the same second; not the next video |
@@ -189,3 +191,7 @@ built on the PC, every power-cut case of docs/SAFE-SAVING.md, 1 second.
   8 s, reconnected, on with twice the reserve), `radio-spenta` (server gone:
   30 s of tries, message, nothing else starts), `rete-giu-menu`,
   `smb-lenta-annulla` (B closes the SMB connection being made).
+
+## RiiTube simulator
+
+`riitube_finto.py` (old RiiTube, port 8095) and `tools/riitube-canali/riitube_canali.py` (today's, with channels, seeking and subtitles; fake mode with `RIITUBE_FAKE_*`) answer with header names in small letters, as Cloudflare in front of the real RiiTube (`RIITUBE_CF_HEADERS=0`: as written). How to start them, the lists and the subtitles file: `dati/riitube/LEGGIMI.md`. Scenarios `riitube-sottotitoli-dopo`, `riitube-sottotitoli-cloudflare`.

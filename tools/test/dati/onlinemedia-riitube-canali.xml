@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="1.1.1">
+<link name="YouTube - Canale Giorgio Vanni" addr="http://@HOST@:8096/wiimc/?channel=giorgio+vanni" />
+<link name="YouTube - Cerca canale" type="search" addr="http://@HOST@:8096/wiimc/?channel=" />
+<link name="YouTube - Ricerca giorgio vanni" addr="http://@HOST@:8096/wiimc/?q=giorgio+vanni" />
+</file>

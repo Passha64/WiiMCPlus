@@ -1,0 +1,22 @@
+descrizione Sottotitoli veri di RiiTube (SRT di YouTube, servito in locale con un'emoji in più): le note ♪ e le emoji vengono da fonts/subtitles/emoji.ttf, i selettori e i colori della pelle non fanno quadratini
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-vero.xml onlinemedia.xml
+impostazione subtitleVisibility 1
+impostazione subsV 1
+impostazione subtitleLanguage it
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta 2500
+foto sottotitolo
+fine
+atteso subs: font emoji.ttf

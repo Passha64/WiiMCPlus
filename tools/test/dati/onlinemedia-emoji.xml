@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<file app="WiiMC" version="1.1.1">
+<link name="Titoli con le emoji 🔥" addr="http://@HOST@:8080/extra/emoji/emoji.m3u" />
+</file>

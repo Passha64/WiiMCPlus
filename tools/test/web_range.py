@@ -29,6 +29,14 @@ def mode():
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # a list without an extension (passionstreamingwii's "news", PLX) is text,
+    # as web hosting sends it, not application/octet-stream (01/12)
+    def guess_type(self, path):
+        import os
+        if '.' not in os.path.basename(path):
+            return 'text/plain'
+        return super().guess_type(path)
+
     def handle(self):
         while mode() == 'muto':  # the connection is open, nothing is read or sent
             time.sleep(0.2)
@@ -51,6 +59,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def send_head(self):
+        # /extra/lento/...: a slow server, 3 s before every answer (the user's
+        # Online Media sites, 01/12: the start of a video from there)
+        if '/lento/' in self.path:
+            time.sleep(3)
+        return self.send_head_ranges()
+
+    def send_head_ranges(self):
         rng = self.headers.get('Range')
         path = self.translate_path(self.path)
         m = re.match(r'bytes=(\d+)-(\d*)$', rng.strip()) if rng else None

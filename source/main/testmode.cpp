@@ -249,6 +249,13 @@ static bool ParseLine(char *line, Step *st)
 		st->x = 0;
 		return sscanf(rest, "%u %d", &st->ms, &st->x) >= 1;
 	}
+	if(strcmp(line, "video-bloccato-sempre") == 0)
+	{
+		// stuck for good: the supervisor's kick does not free it (fix551)
+		st->kind = STEP_PLAYER_HANG;
+		st->x = 2;
+		return true;
+	}
 	if(strcmp(line, "video-bloccato") == 0)
 	{
 		// MPlayer stops drawing as if stuck in a read (mplayer.c, wii_test_hang)
@@ -609,8 +616,8 @@ static void BeginStep(const Step *st, int n)
 		case STEP_PLAYER_HANG:
 		{
 			extern volatile int wii_test_hang;
-			wii_test_hang = 1;
-			printf("[TEST] step %d: MPlayer made to hang\n", n);
+			wii_test_hang = st->x == 2 ? 2 : 1;
+			printf("[TEST] step %d: MPlayer made to hang%s\n", n, st->x == 2 ? " for good" : "");
 			break;
 		}
 		case STEP_NET_GONE:

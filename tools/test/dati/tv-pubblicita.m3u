@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1,Canale con pubblicita senza audio
+http://@HOST@:8080/extra/hls-pubblicita/index.m3u8

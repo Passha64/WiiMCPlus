@@ -120,6 +120,10 @@ Settings → Videos.
 With an internet video that downloads while you watch it, the part of the
 line already downloaded is lighter: you can jump inside it, but not beyond.
 An internet video that does not say how long it is shows only the time played.
+When a list gives subtitles with its videos (YouTube), the video starts at
+once and the subtitles come a few seconds later; in "Audio and subtitles"
+they are named by their language. With the picture format, subtitles move
+with the picture and keep their size, away from the edges of the screen.
 
 With a DVD, 2 (L) opens the disc menu.
 
@@ -190,8 +194,10 @@ If your hand shakes or you miss the rows, try Settings → Pointer and Remote �
   starts.
 - A TV channel opens like a video, with its number, "LIVE" and ↑ ↓ to
   change channel. Settings → Online Media and Radio: Channel Quality,
-  Channel Smoothness (Quality or Smoothness: if a channel stutters, it
-  takes away detail) and Stop the Channels Too Heavy (channels the Wii
+  Channel Smoothness (Quality, Normal or Smoothness, the default: if a
+  channel stutters, it takes away detail), Online Video Smoothness for
+  YouTube and the other videos of Online Media (Normal, the default: videos
+  up to 640x480 stay sharp) and Stop the Channels Too Heavy (channels the Wii
   cannot play smoothly, e.g. 1080p, are stopped with a message).
 - With the star ☆ in the player, a radio or a channel ends up in Online
   Media → Favourite radios or Favourite channels.
@@ -234,7 +240,7 @@ chosen item. The most useful ones:
 **Look**
 - Theme: colours and pictures (Black Wii, Wii, Paper and their colour
   variants, WiiMC Classic and the themes you put in the `themes` folder).
-- Zoom of the Interface (100-120%): makes the menu bigger; videos stay as
+- Zoom of the Interface (100-110%): makes the menu bigger; videos stay as
   they are.
 - Scroll Bar: Equaliser (default) or Glass; File Extensions (Film.mkv or just
   Film).
@@ -262,6 +268,10 @@ chosen item. The most useful ones:
 **Videos**
 - Language of the Audio, Resume Where You Were, Next Video (Switched Off,
   Through, Shuffle, Loop, Continuous).
+- Flipnotes: Flipnotes from the DSi (.ppm) and the 3DS (.kwz) start again
+  as on the console (Loop, the default) or end like a video (Once). WiiMC+
+  also opens the Mobiclip videos (.mo) of Wii games and the THP videos of
+  GameCube and Wii games.
 - Heavy Video Smoothness: Best Quality, Normal (default) or Smoothest. If a
   video stutters, it takes away detail.
 - Even Volume, Jump Back and Jump Forward.
@@ -279,8 +289,13 @@ chosen item. The most useful ones:
 
 **Subtitles**
 - Show Subtitles: with "No" (default) only forced subtitles start, the ones
-  for parts in another language and for signs.
-- Language, Text Size, Color, Delay.
+  for parts in another language and for signs; the others are there anyway
+  and can be turned on from "Audio and subtitles" in the video bar. With
+  "Yes" they start on.
+- Language: the track to choose; it is also the language asked for the
+  subtitles of internet videos (YouTube from a list). Left empty, the
+  language of the menus is asked.
+- Text Size, Color, Delay.
 - Language of the Subtitle Text: if the letters come out strange (Automatic
   is usually enough).
 
@@ -289,7 +304,7 @@ chosen item. The most useful ones:
   and Banners in the screensaver.
 
 **Online Media and Radio**
-- Channel Quality and Smoothness, Stop the Channels Too Heavy, Wait Before
+- Channel Quality and Smoothness, Online Video Smoothness, Stop the Channels Too Heavy, Wait Before
   Playing, Reserve of the Radio, Check the Certificates.
 
 **Folders**
@@ -322,4 +337,4 @@ handles them: As They Are, The TV or Softened.
   disk with its own power supply. USB sticks use little power and are fine.
 - A network cable (USB Ethernet adapter) is much steadier than Wi-Fi.
 
-WiiMC+ 1.1.2 by Passha64, made with the help of AI.
+WiiMC+ 1.2.0 by Passha64, made with the help of AI.

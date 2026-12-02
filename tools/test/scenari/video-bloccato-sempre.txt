@@ -1,0 +1,39 @@
+descrizione Supervisore: MPlayer bloccato PER SEMPRE (lo stop non lo libera, come Slam Dunk in pausa 01/12): dopo 20 s il supervisore chiude e si torna alla lista col messaggio; dopo altri 20 s MPlayer è dato per bloccato: aprire un altro file dice di riavviare invece di restare in "Caricamento"
+durata 220
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+aspetta 2000
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 30000 browser: smb1:/Video/ open
+aspetta 1500
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 Starting playback
+aspetta 4000
+video-bloccato-sempre
+aspetta-log 40000 player: supervisor: no picture
+aspetta-log 40000 MPlayer is stuck, no file opens
+aspetta 1000
+foto menu
+punta-pulsante 1
+aspetta 500
+premi A
+aspetta 1500
+punta-riga 2
+aspetta 500
+premi A
+aspetta-log 10000 the player is stuck, no file opens
+aspetta 1500
+foto messaggio
+fine
+atteso stop not taken for 5 s (diagnostics): MPlayer in
+vietato GUI stopped for 5 s

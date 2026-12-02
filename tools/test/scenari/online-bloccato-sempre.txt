@@ -1,0 +1,29 @@
+descrizione Supervisore da Online Media: MPlayer bloccato per sempre su un video di una lista dal web (Slam Dunk 01/12: dopo lo stop del supervisore la GUI è rimasta ferma); il menu deve tornare
+durata 220
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-slam-lento.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+# la radice: Slam Dunk (episodi), Slam Dunk (un video)
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 20000 playlist: 2 rows
+aspetta 2000
+# .., Slam Dunk 01, Slam Dunk 02
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 player: opening -> video
+aspetta 4000
+video-bloccato-sempre
+aspetta-log 40000 player: supervisor: no picture
+aspetta 30000
+foto menu
+fine
+vietato GUI stopped for 5 s

@@ -27,6 +27,8 @@
 #include <ogc/lwp_watchdog.h> // gettime, diff_sec
 #include "menu/menu_screenarea.h"
 #include "menu/menu_videosaver.h" // the logo bouncing over a paused video
+#include "mplayer/osdep/gx_supp.h" // GX_SubsParts: the subtitles over the video (fix494)
+extern "C" volatile const char *wii_player_where; // player.cpp (fix551)
 
 extern bool AutobootExit; //if autobooting a video, ignore delay.
 
@@ -281,17 +283,40 @@ static bool PausedVideoBlank()
 	return false;
 }
 
-extern "C" u8 *GX_SubsPicture(int *w, int *h); // vo_gekko.c: the subtitles over the video (fix494)
 
+extern "C" void VideoGuiLock(), VideoGuiUnlock(); // menu.cpp (fix552)
+static int DrawMPlayerGuiLocked();
+
+// the video's GUI drawn by MPlayer's thread (or the "Loading..." animator):
+// the menu's thread waits for the frame before changing a window (fix552)
 int DrawMPlayerGui()
+{
+	VideoGuiLock();
+	int r = DrawMPlayerGuiLocked();
+	VideoGuiUnlock();
+	return r;
+}
+
+static int DrawMPlayerGuiLocked()
 {
 	UpdatePads();
 	if(PausedVideoBlank())
 		return 0; // the key that woke the picture up does nothing else
 	if(VideoSaverPlayerOn())
 	{
+		// fix553: the first call of a frame in tiles (safe_gc, gx_supp.c) is
+		// for the keys only: its caller then draws the video's tiles with the
+		// display list, which expects the video's GX setup. Drawing the logo
+		// here (ResetVideo_Menu) left the menu's vertex formats and TEV: the
+		// list was read as garbage and the graphics chip hung (user 01/12,
+		// Slam Dunk 832x480 paused: "waiting for the graphics chip"). The
+		// tiles' calls draw it, and their caller sets the video's GX again
+		if(safe_gc)
+			return 0;
+		wii_player_where = "drawing the screensaver's logo";
 		ResetVideo_Menu(); // reconfigure GX for GUI
 		VideoSaverPlayerDraw();
+		wii_player_where = "drawing a frame";
 		return 1;
 	}
 	if(safe_gc) { // GC controller reads 1 input as 2 inputs when using tiled rendering
@@ -302,8 +327,19 @@ int DrawMPlayerGui()
 	else if(point_on)
 		MPlayerInput();
 
-	int subsW = 0, subsH = 0;
-	u8 *subs = GX_SubsPicture(&subsW, &subsH);
+	// fix546: the scrolling texts of the bar (GuiText) count FrameTimer,
+	// which only the menu moved (Menu_Render): during a video it follows the
+	// screen refreshes (50 or 60 a second, like the menu)
+	{
+		static u32 lastRetrace = 0;
+		u32 r = VIDEO_GetRetraceCount();
+		if(lastRetrace != 0 && r != lastRetrace)
+			FrameTimer += r - lastRetrace;
+		lastRetrace = r;
+	}
+
+	GXSubsPart subsParts[2];
+	int subs = GX_SubsParts(subsParts);
 
 	if(!drawGui && !subs && Player_IsPaused())
 		return 1;
@@ -314,8 +350,8 @@ int DrawMPlayerGui()
 	ResetVideo_Menu(); // reconfigure GX for GUI
 	// the subtitles first, under the bars (drawn at the size of the screen, in
 	// the visible area like the menu: docs/SUBTITLES.md)
-	if(subs)
-		Menu_DrawImg(0, 0, subsW, subsH, subs, 0, 1, 1, 255, GX_TF_RGBA8);
+	for(int i = 0; i < subs; i++) // moved by the Format, the top and the bottom each with its edge
+		Menu_DrawImg(0, subsParts[i].y, subsParts[i].w, subsParts[i].h, subsParts[i].data, 0, 1, 1, 255, GX_TF_RGBA8);
 	if(drawGui)
 		DoMPlayerGuiDraw(); // draw GUI
 	return 1;

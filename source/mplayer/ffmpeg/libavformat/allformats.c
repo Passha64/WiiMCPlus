@@ -229,6 +229,9 @@ void av_register_all(void)
     REGISTER_MUXER    (TG2, tg2);
     REGISTER_MUXER    (TGP, tgp);
     REGISTER_DEMUXER  (THP, thp);
+    REGISTER_DEMUXER  (MOBICLIP_MO, mobiclip_mo);
+    REGISTER_DEMUXER  (FLIPNOTE_PPM, flipnote_ppm);
+    REGISTER_DEMUXER  (FLIPNOTE_KWZ, flipnote_kwz);
     REGISTER_DEMUXER  (TIERTEXSEQ, tiertexseq);
     REGISTER_MUXER    (MKVTIMESTAMP_V2, mkvtimestamp_v2);
     REGISTER_DEMUXER  (TMV, tmv);

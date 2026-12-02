@@ -62,6 +62,7 @@ extern "C" u32 __di_check_ahbprot(void);
 bool isInserted[3] = { false, false, false };
 bool devicesChanged = false;
 u64 dvdLastUsed = 0;
+static void DVDMotorWatch(); // the DVD motor (below, before MountDVD)
 dvdcss_t dvdcss = NULL;
 
 static char prefix[2][4] = { "sd", "usb" };
@@ -234,21 +235,13 @@ static void * devicecallback (void *arg)
 				TellDeviceGone(DEVICE_DVD, "DVD taken out");
 				devicesChanged = true;
 			}
-			else if(dvdLastUsed)
-			{
-				if(diff_sec(dvdLastUsed, gettime()) > 60)
-				{
-					DI_StopMotor();
-					dvdLastUsed = 0;
-					ISO9660_Unmount("dvd:");
-				}
-			}
 		}
 		else if(!WiiSettings.dvdDisabled && dvd->isInserted(dvd))
 		{
 			isInserted[DEVICE_DVD] = true;
 			devicesChanged = true;
 		}
+		DVDMotorWatch(); // also with the drive not seen as having a disc
 
 		devsleep = 1000*1000*2; // 2 sec
 
@@ -1254,6 +1247,39 @@ void FindAppPath()
  *
  * Tests if a ISO9660 DVD is inserted and available, and mounts it
  ***************************************************************************/
+/****************************************************************************
+ * The DVD motor (user 01/12: after a DVD that gave an error the drive kept
+ * spinning, also in other areas). Every use of the disc is noted here; the
+ * motor stops at once when the disc cannot be read or a DVD video fails, and
+ * 60 s after the last reading in the other cases (DVDMotorWatch, from the
+ * devices thread). Before only a disc read well was stopped, after 60 s
+ ***************************************************************************/
+static bool dvdSpun = false;
+static u64 dvdTouchedAt = 0;
+
+static void DVDTouched()
+{
+	dvdSpun = true;
+	dvdTouchedAt = gettime();
+}
+
+extern "C" void DVDStopMotor(const char *why)
+{
+	if(!dvdSpun && !dvdLastUsed)
+		return;
+	DI_StopMotor();
+	dvdLastUsed = 0;
+	ISO9660_Unmount("dvd:");
+	dvdSpun = false;
+	printf("dvd: motor stopped (%s)\n", why);
+}
+
+static void DVDMotorWatch()
+{
+	if((dvdSpun || dvdLastUsed) && diff_sec(dvdTouchedAt, gettime()) > 60)
+		DVDStopMotor("60 s without reading");
+}
+
 static bool MountDVD(bool silent)
 {
 	bool mounted = false;
@@ -1277,6 +1303,7 @@ static bool MountDVD(bool silent)
 	}
 
 	SuspendDeviceThread();
+	DVDTouched();
 
 	while(retry)
 	{
@@ -1308,6 +1335,8 @@ static bool MountDVD(bool silent)
 	if(!silent)
 		CancelAction();
 
+	if(!mounted)
+		DVDStopMotor("the disc could not be read");
 	ResumeDeviceThread();
 	return mounted;
 }
@@ -1317,6 +1346,7 @@ void SetLastDVDMotorTime()
 {
 	if(dvdLastUsed)
 		dvdLastUsed = gettime();
+	DVDTouched();
 }
 
 bool StartDVDMotor()
@@ -1324,6 +1354,7 @@ bool StartDVDMotor()
 	if(!dvd->isInserted(dvd))
 		return false;
 
+	DVDTouched();
 	if(dvdLastUsed)
 		return true;
 	
@@ -1334,6 +1365,7 @@ bool StartDVDMotor()
 		dvdLastUsed = gettime();
 		return true;
 	}
+	DVDStopMotor("the disc could not be read");
 	return false;
 }
 

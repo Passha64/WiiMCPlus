@@ -223,6 +223,13 @@ static const char * const preferred_list[] = {
     "nut",
     "nuv",
     "matroska,webm",
+    // WiiMC+: the Nintendo formats are taken by lavf at once: tried by the
+    // other demuxers first, a 270 MB .mo was read ~170 MB before it started
+    // (user 02/12, a Kirby .mo over SMB)
+    "mobiclip_mo",
+    "flipnote_ppm",
+    "flipnote_kwz",
+    "thp",
     "mov,mp4,m4a,3gp,3g2,mj2",
     "mpc",
     "mpc8",
@@ -384,7 +391,25 @@ static void handle_stream(demuxer_t *demuxer, AVFormatContext *avfc, int i) {
                 sh_video->video.dwScale= codec->time_base.num;
             }
             sh_video->fps=av_q2d(st->r_frame_rate);
-            sh_video->frametime=1/av_q2d(st->r_frame_rate);
+#ifdef GEKKO
+            {
+                // r_frame_rate is a guess of lavf; in MKV files of variable
+                // frame rate with B-frames (no DefaultDuration, x264, 2018)
+                // it came out double: 47.917 for 23.976, the video at twice
+                // the speed and the sound normal (WiiMC+ plays without
+                // correct-pts: the time of a frame comes from the fps; user
+                // 01/12, Dragon Ball Z of passionstreamingwii). The average
+                // rate of the file, when it is there and the guess is far
+                // above it, is the right one
+                double r = av_q2d(st->r_frame_rate), a = av_q2d(st->avg_frame_rate);
+                mp_msg(MSGT_DEMUX, MSGL_INFO, "wii: video fps %.3f (guess), average %.3f\n", r, a);
+                if (a > 1.0 && a < 121.0 && r > a * 1.4) {
+                    mp_msg(MSGT_DEMUX, MSGL_INFO, "wii: video fps %.3f is far above the average: %.3f used\n", r, a);
+                    sh_video->fps = a;
+                }
+            }
+#endif
+            sh_video->frametime=1/sh_video->fps;
             sh_video->format=bih->biCompression;
             if(st->sample_aspect_ratio.num)
                 sh_video->aspect = codec->width  * st->sample_aspect_ratio.num

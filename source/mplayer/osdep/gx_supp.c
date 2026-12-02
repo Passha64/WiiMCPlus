@@ -204,6 +204,18 @@ static int BandOverUnder(void)
 	return video_vaspect > 0 && mplayerheight / 2.0f - video_vaspect >= 2.0f;
 }
 
+// the picture as drawn now, in screen points from the top left corner (the
+// Format, the screen area, its position): the subtitles go by it (vo_gekko
+// subs_res). Before they went by the picture as it was opened, and after a
+// Format that makes it bigger they stayed where its bottom had been (user 01/12)
+void GX_PictureBox(int *left, int *top, int *right, int *bottom)
+{
+	*left = mplayerwidth / 2 + square[0];
+	*right = mplayerwidth / 2 + square[3];
+	*top = mplayerheight / 2 - square[1];
+	*bottom = mplayerheight / 2 - square[7];
+}
+
 int GX_FitUseful(int mode)
 {
 	switch(mode)
@@ -578,6 +590,7 @@ extern int sync_interlace;
 extern unsigned timerFadeBlack; // not an actual fade, just delay drawing mplayer to avoid 1 frame flicker.
 
 volatile unsigned wii_draw_count = 0; // every call: the watchdog sees MPlayer is alive (menu.cpp)
+extern volatile const char *wii_player_where; // player.cpp (fix551)
 
 inline void DrawMPlayer()
 {
@@ -595,8 +608,10 @@ inline void DrawMPlayer()
 	DCFlushRange(Vtexture, UVtexsize);
 
 	if(need_wait == true) {
+		wii_player_where = "waiting for the graphics chip";
 		GX_WaitDrawDone();
 	}
+	wii_player_where = "drawing a frame";
 
 	GX_InvVtxCache();
 	GX_InvalidateTexAll();

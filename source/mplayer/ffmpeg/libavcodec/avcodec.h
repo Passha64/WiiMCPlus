@@ -268,6 +268,7 @@ enum CodecID {
     CODEC_ID_V308       = MKBETAG('V','3','0','8'),
     CODEC_ID_V408       = MKBETAG('V','4','0','8'),
     CODEC_ID_YUV4       = MKBETAG('Y','U','V','4'),
+    CODEC_ID_MOBICLIP   = MKBETAG('M','O','B','I'), ///< WiiMC+: Wii .mo video (mobiclipdec.c)
 
     /* various PCM "codecs" */
     CODEC_ID_FIRST_AUDIO = 0x10000,     ///< A dummy id pointing at the start of audio codecs
@@ -334,6 +335,7 @@ enum CodecID {
     CODEC_ID_ADPCM_IMA_APC,
 
     CODEC_ID_ADPCM_THP_LE = MKBETAG('T','H','P','L'),
+    CODEC_ID_ADPCM_IMA_MOBICLIP = MKBETAG('M','O','A','D'), ///< WiiMC+: Wii .mo sound (mobiclipdec.c)
 	//CODEC_ID_PCM_S16BE_PLANAR,
 
     /* AMR */
@@ -415,6 +417,7 @@ enum CodecID {
     CODEC_ID_SONIC       = MKBETAG('S','O','N','C'),
     CODEC_ID_SONIC_LS    = MKBETAG('S','O','N','L'),
 	CODEC_ID_OPUS        = MKBETAG('O','P','U','S'),
+    CODEC_ID_FASTAUDIO   = MKBETAG('F','A','S','T'), ///< WiiMC+: Wii .mo sound (mobiclipdec.c)
 
     /* subtitle codecs */
     CODEC_ID_FIRST_SUBTITLE = 0x17000,          ///< A dummy ID pointing at the start of subtitle codecs.

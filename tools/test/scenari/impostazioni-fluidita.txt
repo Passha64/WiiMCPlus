@@ -16,7 +16,9 @@ punta-riga 0
 aspetta 500
 puntatore-via
 aspetta 300
-# Lingua audio, Riprendi, Video seguente, poi IMMAGINE E SUONO: Fluidità
+# Lingua audio, Riprendi, Video seguente, Flipnote, poi IMMAGINE E SUONO: Fluidità
+premi GIU
+aspetta 500
 premi GIU
 aspetta 500
 premi GIU
@@ -47,11 +49,22 @@ aspetta 300
 premi A
 aspetta 1500
 foto pannello-canali
+# tre livelli dal 02/12 (Qualità, Normale, Fluidità): i canali TV restano a Fluidità, da lì due su
+premi SU
+aspetta 500
 premi SU
 aspetta 500
 premi A
 aspetta 1500
 foto canali-qualita
+# sotto: Fluidità dei video online (Normale di partenza)
+premi GIU
+aspetta 500
+premi A
+aspetta 1500
+foto pannello-video-online
+premi B
+aspetta 1500
 fine
 atteso settings: video smoothness Smoothest
 atteso settings: channel smoothness Quality

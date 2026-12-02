@@ -353,7 +353,7 @@ static u32 tcp_write(const s32 s, const u8 *buffer, const u32 length)
  * http_request
  * Retrieves the specified URL, and stores it in the specified file or buffer
  ***************************************************************************/
-static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool silent, int total_redirects)
+static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool silent, int total_redirects, char *lang = NULL)
 {
 	u32 res = 0;
 	char *http_host=NULL;
@@ -454,10 +454,18 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 			break;
 
 		sscanf(line, "HTTP/1.%*u %u", &http_status);
-		sscanf(line, "Content-Length: %u", &content_length);
+		// header names in any case: Cloudflare (RiiTube) sends them in small
+		// letters, "content-length": the length was not read and the answer
+		// was waited for until the time ran out (user 02/12, 0 bytes of subtitles)
+		if(strncasecmp(line, "Content-Length:", 15) == 0)
+			sscanf(line + 15, " %u", &content_length);
 		// bounded: a long header from the server overflowed these buffers
-		sscanf(line, "Location: %1055s", redirect);
-		sscanf(line, "Transfer-Encoding: %127s", encoding);		
+		else if(strncasecmp(line, "Location:", 9) == 0)
+			sscanf(line + 9, " %1055s", redirect);
+		else if(strncasecmp(line, "Transfer-Encoding:", 18) == 0)
+			sscanf(line + 18, " %127s", encoding);
+		if(lang && strncasecmp(line, "Content-Language:", 17) == 0)
+			sscanf(line + 17, " %15[A-Za-z-]", lang); // the subtitles' language (fix560)
 	}
 
 	if (http_status != 200)
@@ -469,7 +477,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 		if((http_status == 301 || http_status == 302 || http_status == 303 || http_status == 307 || http_status == 308) &&
 			redirect[0] != 0 && total_redirects < 5)  //only 5 redirects allowed
 		{
-			u32 ret = http_request(redirect, hfile, buffer, maxsize, silent, total_redirects+1);
+			u32 ret = http_request(redirect, hfile, buffer, maxsize, silent, total_redirects+1, lang);
 			free(redirect);
 			return ret; 
 		}
@@ -490,7 +498,7 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 		return 0;
 	}
 
-	chunked = !(strcmp("chunked",encoding));
+	chunked = !(strcasecmp("chunked",encoding));
 	if (buffer != NULL)
 	{
 		if(!silent)
@@ -586,6 +594,14 @@ static u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool 
 	}
 
 	return sizeread;
+}
+
+// a download that also gives the answer's Content-Language ("" if none): the
+// subtitles of a list say which language the server chose (fix560). lang: 16 chars
+u32 http_request_language(char *url, char *buffer, u32 maxsize, char *lang)
+{
+	lang[0] = 0;
+	return http_request(url, NULL, buffer, maxsize, true, 0, lang);
 }
 
 u32 http_request(char *url, FILE *hfile, char *buffer, u32 maxsize, bool silent)

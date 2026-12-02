@@ -21,6 +21,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -340,7 +341,7 @@ static char partitionlabelplaying[50];
 
 static int enable_restore_points=1;
 static int end_film_error=0;
-static volatile int wii_skip_request = 0;
+static volatile int wii_skip_request = 0; // 2: next/previous asked by the user, 1: the pictures are over
 static unsigned wii_end_film_ms = 0; // when the last file ended (0 = none), see playing_file // next/previous video asked from the GUI (wiiSkipFile)
 
 static float online_stream_cache_min_percent=20;
@@ -925,12 +926,15 @@ void uninit_player(unsigned int mask)
             current_module = "sub_free";
             for (i = 0; i < mpctx->set_of_sub_size; ++i) {
                 sub_free(mpctx->set_of_subtitles[i]);
+                mpctx->set_of_subtitles[i] = NULL;
 #ifdef CONFIG_ASS
                 if (mpctx->set_of_ass_tracks[i])
                     ass_free_track(mpctx->set_of_ass_tracks[i]);
+                mpctx->set_of_ass_tracks[i] = NULL;
 #endif
             }
             mpctx->set_of_sub_size = 0;
+            mpctx->set_of_sub_pos = -1;
         }
         vo_sub_last = vo_sub = NULL;
         subdata     = NULL;
@@ -1327,6 +1331,18 @@ static int libmpdemux_was_interrupted(int eof)
 
 static int playtree_add_playlist(play_tree_t *entry)
 {
+#ifdef GEKKO
+    // WiiMC+ plays one file at a time, without MPlayer's play tree: a file
+    // that turns out to be a list (an address of Online Media opened as a
+    // video) crashed here on playtree_iter NULL (DSI, user 01/12, the list of
+    // Dragon Ball Z). The list is dropped and the file ends: "cannot play"
+    if (!mpctx->playtree_iter) {
+        mp_msg(MSGT_CPLAYER, MSGL_ERR, "wii: a list inside the file, not played (no play tree)\n");
+        if (entry)
+            play_tree_free_list(entry, 1);
+        return PT_NEXT_ENTRY;
+    }
+#endif
     play_tree_add_bpf(entry, filename);
 
 #ifdef CONFIG_GUI
@@ -2180,10 +2196,24 @@ double wiiGetDownloadedEnd()
 	return last;
 }
 
+// a Flipnote that repeats (libavformat/flipnote.c): its times keep growing
+// turn after turn; the menu sees and asks for times within the turn
+extern double ff_flipnote_loop_length;
+static double wii_current_time(void)
+{
+	double t = demuxer_get_current_time(mpctx->demuxer);
+	if(ff_flipnote_loop_length > 0)
+		t = fmod(t, ff_flipnote_loop_length);
+	return t;
+}
+
 static void wiiSeek(int sec, int mode)
 {
 	if(!playing_file || controlledbygui == 2)
 		return;
+
+	if(mode == 2 && ff_flipnote_loop_length > 0 && mpctx->demuxer) // a point of this turn
+		sec += floor(demuxer_get_current_time(mpctx->demuxer) / ff_flipnote_loop_length) * ff_flipnote_loop_length;
 
 	// why a seek is not done: into the log (user 25/11: a DLNA video did not
 	// move when the line was pressed, the same file works on Dolphin)
@@ -2400,6 +2430,82 @@ static float timing_sleep(float time_frame)
 extern int wiiSubsShow(void); // main/playback.cpp
 static int wii_forced_pos = -1; // the forced subtitles chosen by themselves (place for "sub")
 
+/* WiiMC+ (fix560): the subtitles of a list, fetched while the video starts
+   (playback.cpp SubsFetchThread). wiiLateSubFile: the number of the file
+   that will ask; wiiLateSubReady (fetch thread): its subtitles in memory;
+   the player's loop adds them (wii_late_sub_poll) as "wiimem://subs/<n>",
+   opened by open_stream from memory (stream/open.c). */
+static char *wii_late_sub = NULL;   // the SRT, mem2 (freed at the next one)
+static int wii_late_sub_len = 0;
+static volatile int wii_late_sub_gen = 0;   // its file's number (0: none)
+static volatile int wii_late_sub_want = 0;  // the number of the file asking now
+static int wii_late_sub_file = 0;           // the number of the file playing (mplayer_main)
+static int wii_late_sub_added = 0;          // added to it
+char wii_late_sub_name[64] = "";            // for the panel ("Italian")
+static double wii_late_sub_start = 0;
+
+void wiiLateSubFile(int gen)
+{
+	wii_late_sub_want = gen;
+}
+
+void wiiLateSubReady(int gen, char *data, int len, const char *name)
+{
+	char *old = NULL;
+	if (gen != wii_late_sub_want) {
+		mem2_free(data, MEM2_OTHER);
+		return;
+	}
+	old = wii_late_sub; // a previous file's: MPlayer has copied it (new_memory_stream)
+	wii_late_sub_len = len;
+	snprintf(wii_late_sub_name, sizeof(wii_late_sub_name), "%s", name);
+	wii_late_sub = data;
+	wii_late_sub_gen = gen;
+	if (old && old != data)
+		mem2_free(old, MEM2_OTHER);
+}
+
+// stream/open.c: "wiimem://subs/<n>" from memory, NULL when not this file's
+stream_t *wii_mem_stream(const char *fname)
+{
+	int gen = atoi(fname + 14);
+	if (!wii_late_sub || gen != wii_late_sub_gen)
+		return NULL;
+	return new_memory_stream((unsigned char *)wii_late_sub, wii_late_sub_len);
+}
+
+static int wii_is_late_sub(const char *name)
+{
+	return name && strncmp(name, "wiimem://subs/", 14) == 0;
+}
+
+// in the player's loop: the subtitles of this file arrived, added (and shown
+// when they are shown at the start, nothing else being shown)
+static void wii_late_sub_poll(void)
+{
+	char name[32];
+	int n;
+	if (wii_late_sub_added || !wii_late_sub_file || wii_late_sub_gen != wii_late_sub_file || !mpctx->sh_video)
+		return;
+	wii_late_sub_added = 1;
+	snprintf(name, sizeof(name), "wiimem://subs/%d", wii_late_sub_file);
+	n = mpctx->set_of_sub_size;
+	add_subtitles(name, mpctx->sh_video->fps, 1);
+	if (n == mpctx->set_of_sub_size)
+		return;
+	mpctx->sub_counts[SUB_SOURCE_SUBS]++;
+	++mpctx->global_sub_size;
+	printf("subs: from the list added at %.1f s (%s)\n", mpctx->sh_video->pts, wii_late_sub_name);
+	if (wiiSubsShow() && (mpctx->global_sub_pos < 0 || wii_forced_pos >= 0)) {
+		int id = n;
+		if (mp_property_do("sub_file", M_PROPERTY_SET, &id, mpctx) == M_PROPERTY_OK) {
+			wii_forced_pos = -1;
+			printf("subs: shown\n");
+		}
+	}
+}
+
+
 static int wii_lang_same(const char *a, const char *b)
 {
     if (!a || !b || !a[0] || !b[0])
@@ -2418,6 +2524,16 @@ static int select_subtitle(MPContext *mpctx)
     demuxer_t *d = mpctx->demuxer;
     const char *alang = mpctx->sh_audio ? mpctx->sh_audio->lang : NULL;
     mpctx->global_sub_pos = -1; // no subs by default
+    // fix560: the list's subtitles, fetched for this file, come later
+    wii_late_sub_file = wii_late_sub_want;
+    wii_late_sub_added = 0;
+    // the subtitles file shown in the previous file: those are freed. Setting
+    // "sub" to none below does not clear it when this file has no subtitles at
+    // all (UNAVAILABLE), and the closed captions check read the freed name:
+    // crash DSI in strrchr (user 01/12, a YouTube video after one with subtitles)
+    if (mpctx->set_of_sub_pos >= 0 && mpctx->set_of_sub_pos >= mpctx->set_of_sub_size)
+        printf("subs: the previous file's subtitles place %d forgotten (%d now)\n", mpctx->set_of_sub_pos, mpctx->set_of_sub_size);
+    mpctx->set_of_sub_pos = -1;
     wii_forced_pos = -1;
     dvdsub_id = -1; // the previous file's choice is not this file's
     if (vobsub_id >= 0) {
@@ -2501,7 +2617,8 @@ static int select_subtitle(MPContext *mpctx)
     monospaced = 0;
     if (mpctx->d_sub && mpctx->d_sub->sh && mpctx->d_sub->id >= 0 && ((sh_sub_t *)mpctx->d_sub->sh)->cc_track)
         monospaced = 1;
-    else if (mpctx->set_of_sub_pos >= 0 && mpctx->set_of_subtitles[mpctx->set_of_sub_pos] &&
+    else if (mpctx->set_of_sub_pos >= 0 && mpctx->set_of_sub_pos < mpctx->set_of_sub_size &&
+             mpctx->set_of_subtitles[mpctx->set_of_sub_pos] &&
              wii_is_cc_name(mp_basename(mpctx->set_of_subtitles[mpctx->set_of_sub_pos]->filename)))
         monospaced = 1;
     if (monospaced)
@@ -2957,6 +3074,23 @@ static void wii_guard(void)
 	if (wii_mem_log_ms == 0 || now - wii_mem_log_ms >= 15000) {
 		wii_mem_log_ms = now ? now : 1;
 		wii_log_memory("while playing");
+		// sound and picture (user 01/12: Pluto TV out of step): the times
+		// of both, to see if they go together
+		if (mpctx->sh_audio && mpctx->sh_video && mpctx->audio_out) {
+			double a = playing_audio_pts(mpctx->sh_audio, mpctx->d_audio, mpctx->audio_out);
+			double v = mpctx->sh_video->pts;
+			if (a != MP_NOPTS_VALUE && v != MP_NOPTS_VALUE)
+				printf("wii: sound %.2f s, picture %.2f s (picture %+.2f s)\n", a, v, v - a);
+				{
+					extern unsigned long long wii_subs_us;
+					extern int wii_subs_calls, wii_subs_changes;
+					if (wii_subs_calls > 0)
+						printf("wii: subtitles: %d frames, libass %.1f ms per frame, %d changes\n",
+							wii_subs_calls, wii_subs_us / 1000.0 / wii_subs_calls, wii_subs_changes);
+					wii_subs_us = 0;
+					wii_subs_calls = wii_subs_changes = 0;
+				}
+		}
 	}
 	if (wii_mem_probe_ms == 0 || now - wii_mem_probe_ms >= 1000) {
 		void *p = malloc(WII_GUARD_MEM_PROBE);
@@ -3322,6 +3456,7 @@ err_out:
 
 //int use_nocorrect;
 
+extern double wii_frame_wait; // vo_gekko.c
 static double update_video(int *blit_frame)
 {
     sh_video_t *const sh_video = mpctx->sh_video;
@@ -3346,6 +3481,7 @@ static double update_video(int *blit_frame)
         	int flush;
         	current_module = "video_read_frame";
             frame_time     = sh_video->next_frame_time;
+            wii_frame_wait = frame_time; // vo_gekko.c: a slow video draws the screen in the wait
             in_size = video_read_frame(sh_video, &sh_video->next_frame_time,
                                        &start, force_fps);
 #ifdef CONFIG_DVDNAV
@@ -3405,6 +3541,7 @@ static double update_video(int *blit_frame)
                                                         sh_video->pts));
     } else {
 		//find_prob = 1;
+        wii_frame_wait = 0; // (60 fps and more: never slow)
         int res = generate_video_frame(sh_video, mpctx->d_video);
         if (!res)
             return -1;
@@ -3451,7 +3588,8 @@ static void pause_loop(void)
   if (mpctx->video_out && mpctx->sh_video && vo_config_count)
     mpctx->video_out->control(VOCTRL_PAUSE, NULL);
 
-  while ( (cmd = mp_input_get_cmd(20, 1, 1)) == NULL || cmd->pausing == 4)
+  extern volatile const char *wii_player_where; // player.cpp (fix551)
+  while ( (wii_player_where = "pause: looking at the keys", cmd = mp_input_get_cmd(20, 1, 1)) == NULL || cmd->pausing == 4)
   {
     if (cmd)
     {
@@ -3472,6 +3610,12 @@ static void pause_loop(void)
       DrawMPlayer();
      // DrawMPlayer(); // Output 60FPS on pause.
       usec_sleep(100);
+    }
+    if(wii_test_hang == 2) // test build ("video-bloccato-sempre"): stuck while paused too
+    {
+      printf("[TEST] MPlayer hangs in the pause (no frames)\n");
+      while(wii_test_hang)
+        usleep(100000);
     }
 
     if(controlledbygui == 2) // mplayer shutdown requested!
@@ -4140,6 +4284,12 @@ if(wii_supervisor_stop) // stopped because stuck (docs/PLAYBACK.md): back to the
   wii_supervisor_stop = 0;
   end_film_error = 1;
   printf("player: the file closed after the supervisor's stop\n");
+  {
+    extern volatile int wii_player_stuck; // player.cpp (fix551)
+    if(wii_player_stuck)
+      printf("player: MPlayer answers again, files can open\n");
+    wii_player_stuck = 0;
+  }
 }
 if(end_film_error==0)
 {
@@ -4930,6 +5080,35 @@ stream_cache_min_percent=0.2;
             mpctx->delay = -audio_delay;
         }
 
+#ifdef GEKKO
+        // a live channel (no length) whose first seconds had video and no
+        // sound (Pluto TV: an advert stitched before the programme, user
+        // 01/12): the video queued in the meantime was shown first, the
+        // picture stayed about 30 s behind the sound and never caught up
+        // (the A-V correction takes 10% at a time). The video older than
+        // the first sound is dropped; a jump of the times (another
+        // timeline, over 120 s) is left alone
+        if (mpctx->sh_audio && mpctx->sh_video && mpctx->stream &&
+            mpctx->stream->type == STREAMTYPE_STREAM && mpctx->stream->end_pos == 0) {
+            double a0 = ds_get_next_pts(mpctx->d_audio);
+            double v0 = ds_get_next_pts(mpctx->d_video);
+            mp_msg(MSGT_CPLAYER, MSGL_INFO, "wii: start of a live channel: sound %.2f, video %.2f, %d video packets queued\n",
+                   a0, v0, mpctx->d_video->packs);
+            if (a0 != MP_NOPTS_VALUE && v0 != MP_NOPTS_VALUE && a0 - v0 > 3.0 && a0 - v0 < 120.0) {
+                int dropped = 0;
+                unsigned char *start;
+                double v;
+                while ((v = ds_get_next_pts(mpctx->d_video)) != MP_NOPTS_VALUE && v < a0 - 0.1) {
+                    if (ds_get_packet(mpctx->d_video, &start) < 0)
+                        break;
+                    dropped++;
+                }
+                mp_msg(MSGT_CPLAYER, MSGL_INFO, "wii: %.1f s of video without sound dropped (%d packets), the video starts at %.2f\n",
+                       a0 - v0, dropped, v);
+            }
+        }
+#endif
+
         if (!mpctx->sh_audio) {
             mp_msg(MSGT_CPLAYER, MSGL_INFO, MSGTR_NoSound);
             mp_msg(MSGT_CPLAYER, MSGL_V, "Freeing %d unused audio chunks.\n", mpctx->d_audio->packs);
@@ -5024,7 +5203,7 @@ seek_to_sec = 0;
 wii_audio_kbps = mpctx->sh_audio && mpctx->sh_audio->i_bps > 0 ? mpctx->sh_audio->i_bps * 8 / 1000 : 0;
 wii_audio_codec = mpctx->sh_audio ? WiiCodecName(mpctx->sh_audio->format) : "";
 wii_radio = 0;
-{ extern volatile int wii_radio_gave_up; wii_radio_gave_up = 0; }
+{ extern volatile int wii_radio_gave_up, wii_radio_put_off; wii_radio_gave_up = 0; wii_radio_put_off = 0; }
 wii_radio_wait = 0;
 if (!mpctx->sh_video && mpctx->sh_audio && mpctx->stream && mpctx->stream->type == STREAMTYPE_STREAM &&
     mpctx->stream->end_pos <= 0 && wii_is_web(fileplaying) && !wii_hls_active && stream_cache_size > 0)
@@ -5176,6 +5355,7 @@ wii_file_start_ms = wii_av_hold_ms;
                 }
             }
             wii_guard(); // stop before a freeze or a crash (fix297)
+            wii_late_sub_poll(); // the subtitles of a list, when they arrive (fix560)
 #endif
             if (!mpctx->sh_audio && mpctx->d_audio->sh) {
                 mpctx->sh_audio     = mpctx->d_audio->sh;
@@ -5416,10 +5596,23 @@ wii_file_start_ms = wii_av_hold_ms;
 #ifdef GEKKO
 	if(wii_skip_request) // next/previous video requested from the GUI
 	{
+		int asked = wii_skip_request == 2; // the user's, not the end of the pictures
 		wii_skip_request = 0;
+		// asked by the user, the file ends for good: no repeat (Flipnotes,
+		// Next Video = Loop, A-B) starts it again (user 02/12: it started
+		// again with "Loading..." and the bar left on the screen)
+		if(asked)
+		{
+			mpctx->loop_times = -1;
+			loop_tm = 0;
+		}
+		// "Loading..." only if another file comes: a file that repeats goes
+		// on by itself and nobody would take the window away (the end of a
+		// Flipnote's pictures, its sound still playing)
+		int repeats = mpctx->loop_times >= 0 || (loop_tm > 0 && (loop_st_point != 0 || loop_ed_point != 0));
 		// at once, drawn by this thread (the redraw thread starts only once
 		// this file is closed: two threads must never draw at the same time)
-		if(menuMode && mpctx->video_out && vo_config_count)
+		if(!repeats && menuMode && mpctx->video_out && vo_config_count)
 		{
 			ShowStatusPopup("Loading...", NULL);
 			DrawMPlayer();
@@ -5790,12 +5983,15 @@ if(mpctx->set_of_sub_size > 0) {
     current_module="sub_free";
     for(i = 0; i < mpctx->set_of_sub_size; ++i) {
         sub_free(mpctx->set_of_subtitles[i]);
+        mpctx->set_of_subtitles[i] = NULL;
 #ifdef CONFIG_ASS
         if(mpctx->set_of_ass_tracks[i])
             ass_free_track( mpctx->set_of_ass_tracks[i] );
+        mpctx->set_of_ass_tracks[i] = NULL;
 #endif
     }
     mpctx->set_of_sub_size = 0;
+    mpctx->set_of_sub_pos = -1;
 }
 vo_sub_last = vo_sub=NULL;
 subdata=NULL;
@@ -5945,7 +6141,7 @@ static void save_restore_point(char *_filename, char *_partitionlabel)
 		strncmp(_filename,"mms:",4) == 0)
 		return;
 
-	int position = demuxer_get_current_time(mpctx->demuxer);
+	int position = wii_current_time(); // within the turn of a repeating Flipnote
 
 	if(position <= 8 || !( mpctx->demuxer->seekable))
 	{
@@ -6011,9 +6207,11 @@ static void remove_subtitles()
 	for(i = 0; i < mpctx->set_of_sub_size; ++i)
 	{
 		sub_free(mpctx->set_of_subtitles[i]);
+		mpctx->set_of_subtitles[i] = NULL;
 	#ifdef CONFIG_ASS
 		if(mpctx->set_of_ass_tracks[i])
 		ass_free_track( mpctx->set_of_ass_tracks[i] );
+		mpctx->set_of_ass_tracks[i] = NULL;
 	#endif
 	}
 
@@ -6060,6 +6258,7 @@ static void reload_subtitles()
 	}
 }
 
+void wii_slow_video_wait(void); // vo_gekko.c
 static float timing_sleep(float time_frame)
 {
 	s64 frame=time_frame*1000000; //in us
@@ -6070,6 +6269,7 @@ static float timing_sleep(float time_frame)
 	while (frame > 10)
 	{
 		if(--cnt<=0) return 0.0;
+		if(frame>20000) wii_slow_video_wait(); // a slow video: the pointer and the bar drawn in the wait (vo_gekko.c)
 		if(frame>2000) usec_sleep(1000);
 		else if(frame>500) usec_sleep(100);
 		frame = frame - GetRelativeTime();
@@ -6129,14 +6329,26 @@ void PauseAndGotoGUI()
 		extern int wii_hls_active;
 		extern volatile int stream_net_active_fd;
 		extern int net_shutdown(int s, unsigned int how);
+		// fix548: a web video connecting again (the server dropped it
+		// during a pause) waits for the server's answer: RiiTube took 32 s,
+		// the picture stood still and the supervisor closed the video. Its
+		// new connection is closed: the reconnection is put off until Resume
+		extern volatile int wii_radio_reconnecting;
+		extern volatile int wii_radio_try_fd;
 		unsigned int t0 = GetTimerMS(), next_kick = 200;
+		bool told = false;
 		while(!CacheThreadSuspended())
 		{
 			usleep(50);
-			if(wii_hls_active && (unsigned)GetTimerMS() - t0 >= next_kick)
+			if((wii_hls_active || wii_radio_reconnecting) && (unsigned)GetTimerMS() - t0 >= next_kick)
 			{
-				int fd = stream_net_active_fd;
+				int fd = wii_hls_active ? stream_net_active_fd : wii_radio_try_fd;
 				next_kick += 250;
+				if(wii_radio_reconnecting && !told)
+				{
+					printf("player: menu asked while connecting again: the connection is put off\n");
+					told = true;
+				}
 				if(fd >= 0)
 					net_shutdown(fd, 2);
 			}
@@ -6756,6 +6968,25 @@ void wiiDash()
 	//m_config_set_option(mconfig,"lavdopts","skiploopfilter=all:fast=1"); // test fast=1
 }
 
+// 1: an H.264 video larger than 640x480 skips its deblocking filter
+// (vd_ffmpeg.c; Heavy Video Smoothness "Normal", user 01/12)
+int wii_auto_skiploop = 0;
+
+// Online Media (user 02/12): the TV channels and the web videos (YouTube...)
+// have each their Smoothness. playback.cpp gives both before the file opens;
+// once it is open, a live channel is a file with no length and no end
+// (as Player_IsLive) and the decoder takes its level (vd_ffmpeg.c)
+int wii_online_file = 0;          // an Online Media web address
+int wii_live_skiploop = 1, wii_video_skiploop = 2; // 0 keep, 1 skip, 2 skip over 640x480
+int wii_online_is_live(void)
+{
+	return wii_online_file && mpctx->demuxer && demuxer_get_time_length(mpctx->demuxer) <= 0 && !wiiStreamHasEnd();
+}
+int wii_online_skiploop_mode(void)
+{
+	return wii_online_is_live() ? wii_live_skiploop : wii_video_skiploop;
+}
+
 void wiiElse()
 {
 	m_config_set_option(mconfig,"lavdopts","skiploopfilter=default");
@@ -6912,7 +7143,7 @@ void wiiSkipFile()
 {
 	if(!playing_file || controlledbygui == 2)
 		return;
-	wii_skip_request = 1;
+	wii_skip_request = 2; // the user's (1: the pictures are over)
 	if(wiiIsPaused())
 		wiiPause(); // the pause loop only wakes up on a command
 }
@@ -6950,7 +7181,7 @@ double wiiGetTimePos()
 	if (!mpctx->sh_video && mpctx->sh_audio && mpctx->audio_out)
 		return playing_audio_pts(mpctx->sh_audio, mpctx->d_audio, mpctx->audio_out);
 
-	return demuxer_get_current_time(mpctx->demuxer);
+	return wii_current_time();
 }
 
 void wiiGetTimeDisplay(char * buf)
@@ -6962,7 +7193,7 @@ void wiiGetTimeDisplay(char * buf)
 		//return;
 
 	int len = demuxer_get_time_length(mpctx->demuxer);
-	int pts = demuxer_get_current_time(mpctx->demuxer);
+	int pts = wii_current_time();
 
 	sprintf(buf, "%02d:%02d:%02d / %02d:%02d:%02d",
 		pts/3600,(pts/60)%60,pts%60,

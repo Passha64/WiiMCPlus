@@ -130,6 +130,7 @@ void avcodec_register_all(void)
     REGISTER_DECODER (SVQ3, svq3);
     REGISTER_DECODER (THEORA, theora);
     REGISTER_DECODER (THP, thp);
+    REGISTER_DECODER (MOBICLIP, mobiclip);
     REGISTER_DECODER (UTVIDEO, utvideo);
     REGISTER_ENCDEC  (V308, v308);
     REGISTER_ENCDEC  (V408, v408);
@@ -285,6 +286,8 @@ void avcodec_register_all(void)
     REGISTER_ENCDEC  (ADPCM_SWF, adpcm_swf);
     REGISTER_DECODER (ADPCM_THP, adpcm_thp);
     REGISTER_DECODER (ADPCM_THP_LE, adpcm_thp_le);
+    REGISTER_DECODER (ADPCM_IMA_MOBICLIP, adpcm_ima_mobiclip);
+    REGISTER_DECODER (FASTAUDIO, fastaudio);
     REGISTER_DECODER (ADPCM_XA, adpcm_xa);
     REGISTER_ENCDEC  (ADPCM_YAMAHA, adpcm_yamaha);
 

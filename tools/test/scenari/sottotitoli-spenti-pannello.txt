@@ -1,0 +1,26 @@
+descrizione Sottotitoli spenti nelle impostazioni: il pannello Audio e sottotitoli li elenca e si possono accendere durante il video (utente 01/12)
+durata 120
+server web
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube-vero.xml onlinemedia.xml
+impostazione subtitleVisibility 0
+impostazione subsV 1
+impostazione subtitleLanguage it
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 60000 player: opening -> video
+aspetta 2500
+foto spenti
+punta 524 414
+aspetta 700
+premi A
+aspetta 1500
+foto pannello
+fine

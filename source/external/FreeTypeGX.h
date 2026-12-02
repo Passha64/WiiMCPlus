@@ -107,6 +107,7 @@ typedef struct ftgxDataOffset_ ftgxDataOffset;
 const GXColor ftgxWhite = (GXColor){0xff, 0xff, 0xff, 0xff}; /**< Constant color value used only to sanitize Doxygen documentation. */
 
 bool InitFreeType(uint8_t* fontBuffer, FT_Long bufferSize);
+int EmojiCleanText(wchar_t *text); // emoji drawn or taken away, see FreeTypeGX.cpp (fix555)
 void DeinitFreeType();
 void ChangeFontSize(FT_UInt pixelSize);
 wchar_t* charToWideChar(const char* p);
