@@ -32,6 +32,7 @@
 #include "libmpcodecs/dec_audio.h"
 #include "stream/stream.h"
 #include "demuxer.h"
+#include "wii_cellpts.h"
 #include "parse_es.h"
 #include "stheader.h"
 #include "mp3_hdr.h"
@@ -487,8 +488,13 @@ static int demux_mpg_read_packet(demuxer_t *demux,int id){
           demux->sub->id &= 0x1F;
         if(!dvdsub_lang && demux->sub->id == -1)
           demux->sub->id = aid;
-        if(demux->sub->id==aid){
-            ds=demux->sub;
+        {
+          // a DVD menu's buttons (stream_dvdnav.c): kept from its first
+          // packet, the player shows them (user 08/12)
+          extern int wii_dvdnav_menu_sid;
+          if(demux->sub->id==aid || wii_dvdnav_menu_sid==aid){
+              ds=demux->sub;
+          }
         }
       } else if((aid >= 0x80 && aid <= 0x8F) || (aid >= 0x98 && aid <= 0xAF) || (aid >= 0xC0 && aid <= 0xCF)) {
 
@@ -595,8 +601,12 @@ static int demux_mpg_read_packet(demuxer_t *demux,int id){
     if(l<len)
       resize_demux_packet(dp, l);
     len = l;
-    if(set_pts)
+    if(set_pts) {
       dp->pts=pts/90000.0f;
+      // a DVD film across its cells: one time line (wii_cellpts.c)
+      if (demux->stream->type == STREAMTYPE_DVDNAV)
+        dp->pts = wii_cellpts_fix(ds == demux->video ? 0 : ds == demux->audio ? 1 : ds == demux->sub ? 2 : -1, dp->pts);
+    }
     dp->pos=demux->filepos;
     /*
       workaround:

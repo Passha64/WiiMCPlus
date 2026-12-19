@@ -162,6 +162,19 @@ static int os2_open(const char *name, int oflag)
 }
 #endif
 
+/* On the Wii the drive is not a file that open() can read: the name comes
+ * from the disc through libdvdread (UDF volume name, else the ISO one). */
+static int dvd_read_name_reader(char *name, dvd_reader_t *dvd) {
+  char volid[33];
+  if (DVDUDFVolumeInfo(dvd, volid, sizeof(volid), NULL, 0) != 0 || !volid[0])
+    if (DVDISOVolumeInfo(dvd, volid, sizeof(volid), NULL, 0) != 0 || !volid[0])
+      return 0;
+  strncpy(name, volid, 48);
+  name[48] = 0;
+  fprintf(MSG_OUT, "libdvdnav: DVD Title: %s\n", name);
+  return 1;
+}
+
 static void dvd_read_name(char *name, char *serial, const char *device) {
     /* Because we are compiling with _FILE_OFFSET_BITS=64
      * all off_t are 64bit.
@@ -255,6 +268,8 @@ static int ifoOpenNewVTSI(vm_t *vm, dvd_reader_t *dvd, int vtsN) {
     fprintf(MSG_OUT, "libdvdnav: ifoRead_TITLE_VOBU_ADMAP vtsi failed\n");
     return 0;
   }
+  /* WiiMC+: the time map, for seeking to a time (searching.c); optional */
+  ifoRead_VTS_TMAPT(vm->vtsi);
   (vm->state).vtsN = vtsN;
 
   return 1;
@@ -390,7 +405,8 @@ int vm_reset(vm_t *vm, const char *dvdroot) {
       /* return 0; Not really used for now.. */
     }
     /* ifoRead_TXTDT_MGI(vmgi); Not implemented yet */
-    dvd_read_name(vm->dvd_name, vm->dvd_serial, dvdroot);
+    if (!dvd_read_name_reader(vm->dvd_name, vm->dvd))
+      dvd_read_name(vm->dvd_name, vm->dvd_serial, dvdroot);
     vm->map  = remap_loadmap(vm->dvd_name);
   }
   if (vm->vmgi) {
@@ -806,6 +822,13 @@ int vm_get_subp_active_stream(vm_t *vm, int mode) {
   int streamN;
   subpN = (vm->state).SPST_REG & ~0x40;
   streamN = vm_get_subp_stream(vm, subpN, mode);
+
+  /* In the film, shown and not there is how some discs say "none" (a
+   * stream number the title does not have): nothing, as a DVD player
+   * does. The first one that exists would show the first language
+   * (Shrek, Spanish menu: "Ninguno" = 0x46, the film has 0 and 1). */
+  if(streamN == -1 && (vm->state).domain == VTS_DOMAIN && ((vm->state).SPST_REG & 0x40))
+    return -1;
 
   /* If no such stream, then select the first one that exists. */
   if(streamN == -1) {
@@ -1885,6 +1908,12 @@ static pgcit_t* get_MENU_PGCIT(vm_t *vm, ifo_handle_t *h, uint16_t lang) {
 	&& h->pgci_ut->lu[i].lang_code != lang)
     i++;
   if(i == h->pgci_ut->nr_of_lus) {
+   /* said once, not at every menu (WiiMC+: two lines several times a
+      second in a disc's menus) */
+   static uint16_t told_lang, told_used;
+   if(lang != told_lang || h->pgci_ut->lu[0].lang_code != told_used) {
+    told_lang = lang;
+    told_used = h->pgci_ut->lu[0].lang_code;
     fprintf(MSG_OUT, "libdvdnav: Language '%c%c' not found, using '%c%c' instead\n",
 	    (char)(lang >> 8), (char)(lang & 0xff),
  	    (char)(h->pgci_ut->lu[0].lang_code >> 8),
@@ -1896,6 +1925,7 @@ static pgcit_t* get_MENU_PGCIT(vm_t *vm, ifo_handle_t *h, uint16_t lang) {
 	    (char)(h->pgci_ut->lu[i].lang_code & 0xff));
     }
     fprintf(MSG_OUT, "\n");
+   }
     i = 0; /*  error? */
   }
 

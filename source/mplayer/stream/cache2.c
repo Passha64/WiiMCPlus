@@ -117,6 +117,15 @@ typedef struct {
   volatile int control_res;
   volatile double stream_time_length;
   volatile double stream_time_pos;
+  volatile off_t stream_time_filepos; // where the stream was when stream_time_pos was read
+  // the time of the places read into the cache (a DVD, user 08/12: one press
+  // back came to the same place, the time asked was the one of the disc's
+  // reading, seconds ahead of the picture): the reader's time is the one of
+  // the last place at or before it
+#define TIME_MARKS 256
+  volatile off_t time_mark_pos[TIME_MARKS];
+  volatile double time_mark_time[TIME_MARKS];
+  volatile unsigned time_marks; // written so far (the ring keeps the last TIME_MARKS)
 } cache_vars_t;
 
 float cache_fill_status=0;
@@ -153,9 +162,33 @@ static float cache_speed = 0; // bytes per second, 0 = not measured yet
 
 float cache_get_speed(void) { return cache_speed; }
 
+// the same into the log every 10 s (user 14/12: the Wii's Wi-Fi and LAN
+// adapter compared): bytes over the time spent inside the reads
+static unsigned long long cache_log_bytes = 0;
+static unsigned cache_log_ms = 0, cache_log_reads = 0;
+static unsigned long long cache_log_last = 0; // GetTimerMS() is 64 bit on the Wii
+
 static void cache_speed_sample(int len, unsigned ms)
 {
   if(len <= 0) return;
+  cache_log_bytes += len;
+  cache_log_ms += ms;
+  cache_log_reads++;
+  if(GetTimerMS() - cache_log_last >= 10000) {
+    if(cache_log_last && cache_log_ms) {
+      // straight to the log with write(): this thread's own stdout buffer
+      // kept the line from the log on the Wii
+      char line[200];
+      int n = snprintf(line, sizeof(line), "cache: reading from the source: %u KB in %u ms of reading, %u KB/s (%u reads of %u KB, %u ms each)\n",
+        (unsigned)(cache_log_bytes / 1024), cache_log_ms,
+        (unsigned)(cache_log_bytes * 1000 / cache_log_ms / 1024), cache_log_reads,
+        (unsigned)(cache_log_bytes / cache_log_reads / 1024), cache_log_ms / cache_log_reads);
+      if(n > 0) write(1, line, n < (int)sizeof(line) ? n : (int)sizeof(line) - 1);
+    }
+    cache_log_bytes = 0;
+    cache_log_ms = cache_log_reads = 0;
+    cache_log_last = GetTimerMS();
+  }
   cache_spd_bytes += len;
   cache_spd_ms += ms;
   if(cache_spd_ms >= 1000) {
@@ -564,9 +597,16 @@ static int cache_execute_control(cache_vars_t *s) {
       s->stream_time_length = len;
     else
       s->stream_time_length = 0;
-    if (s->stream->control(s->stream, STREAM_CTRL_GET_CURRENT_TIME, &pos) == STREAM_OK)
+    if (s->stream->control(s->stream, STREAM_CTRL_GET_CURRENT_TIME, &pos) == STREAM_OK) {
       s->stream_time_pos = pos;
-    else
+      s->stream_time_filepos = s->stream->pos;
+      if (s->stream->type == STREAMTYPE_DVD || s->stream->type == STREAMTYPE_DVDNAV) {
+        unsigned i = s->time_marks % TIME_MARKS;
+        s->time_mark_pos[i] = s->stream->pos;
+        s->time_mark_time[i] = pos;
+        s->time_marks++;
+      }
+    } else
       s->stream_time_pos = MP_NOPTS_VALUE;
 #if FORKED_CACHE
     // if parent PID changed, main process was killed -> exit
@@ -606,6 +646,7 @@ static int cache_execute_control(cache_vars_t *s) {
       break;
   }
   if (s->control_res == STREAM_OK && needs_flush) {
+    s->time_marks = 0; // a jump in time: the marks before are of another place
     s->read_filepos = s->stream->pos;
     s->eof = s->stream->eof;
     cache_flush(s);
@@ -1077,7 +1118,36 @@ int cache_do_control(stream_t *stream, int cmd, void *arg) {
       return s->stream_time_length ? STREAM_OK : STREAM_UNSUPPORTED;
     case STREAM_CTRL_GET_CURRENT_TIME:
       *(double *)arg = s->stream_time_pos;
-      return s->stream_time_pos != MP_NOPTS_VALUE ? STREAM_OK : STREAM_UNSUPPORTED;
+      if (s->stream_time_pos == MP_NOPTS_VALUE)
+        return STREAM_UNSUPPORTED;
+      {
+        // the mark of the place being read by the player (see time_marks)
+        unsigned n = s->time_marks, k, from = n > TIME_MARKS ? n - TIME_MARKS : 0;
+        off_t best = -1, rp = s->read_filepos;
+        double t = 0;
+        for (k = from; k < n; k++) {
+          off_t p = s->time_mark_pos[k % TIME_MARKS];
+          if (p <= rp && p > best && rp - p <= s->buffer_size) {
+            best = p;
+            t = s->time_mark_time[k % TIME_MARKS];
+          }
+        }
+        if (best >= 0) {
+          *(double *)arg = t;
+          return STREAM_OK;
+        }
+      }
+      // a DVD tells the time of the place read on the disc, up to the whole
+      // cache (seconds) ahead of the reader: take away the part still in the
+      // cache, at the title's average bytes per second
+      if (s->stream->type == STREAMTYPE_DVD && s->stream_time_length > 0 &&
+          s->stream->end_pos > s->stream->start_pos) {
+        double rate = (s->stream->end_pos - s->stream->start_pos) / s->stream_time_length;
+        off_t ahead = s->stream_time_filepos - s->read_filepos;
+        if (ahead > 0 && ahead <= s->buffer_size && s->stream_time_pos > ahead / rate)
+          *(double *)arg = s->stream_time_pos - ahead / rate;
+      }
+      return STREAM_OK;
     case STREAM_CTRL_GET_LANG:
       s->control_lang_arg = *(struct stream_lang_req *)arg;
     case STREAM_CTRL_GET_NUM_CHAPTERS:

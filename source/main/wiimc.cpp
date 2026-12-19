@@ -159,7 +159,10 @@ void ActivateExitThread()
 static void ShutdownCB()
 {
 	// the Wii Remote's power button held down: WiiMC closes (as it always did)
-	printf("power button of the remote: exit\n");
+	static bool said = false; // the callback comes many times while held
+	if(!said)
+		printf("power button of the remote: exit\n");
+	said = true;
 	ExitRequested = true;
 	//ShutdownRequested = true; // Power button is more responsive when a crash occurs
 	ActivateExitThread();

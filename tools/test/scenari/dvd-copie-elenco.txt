@@ -1,0 +1,39 @@
+descrizione Copie di DVD in un elenco SMB: la .iso col nome senza estensione, la cartella con VIDEO_TS come una voce sola; la .iso si apre come DVD e, tornati all'elenco, ha l'icona play. Media: MEDIA=/srv/prove-dvd (Cartella DVD/VIDEO_TS, Film di prova.iso, zz-dopo.mp4)
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+foto elenco
+segna apro la iso
+premi GIU
+aspetta 500
+foto scelta-iso
+premi A
+aspetta-log 40000 a DVD copy, opened as a DVD
+aspetta-log 40000 player: opening over
+aspetta 6000
+foto iso-in-riproduzione
+premi B
+aspetta 5000
+foto elenco-dopo-iso
+segna apro la cartella
+premi SU
+aspetta 500
+foto scelta-cartella
+premi A
+aspetta-log 40000 a DVD copy, opened as a DVD
+aspetta-log 40000 player: opening over
+aspetta 6000
+foto cartella-in-riproduzione
+premi B
+aspetta 5000
+foto elenco-dopo-cartella
+fine
+atteso a DVD copy, opened as a DVD: smb1:/Film di prova.iso
+atteso a DVD copy, opened as a DVD: smb1:/Cartella DVD/VIDEO_TS

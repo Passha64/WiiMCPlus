@@ -13,7 +13,7 @@
 #include "player_events.h" // what MPlayer calls in WiiMC
 
 #define APPNAME			"WiiMC+"
-#define APPVERSION		"1.2.0"
+#define APPVERSION		"1.3.1"
 #define APPFOLDER		"wiimcplus"
 
 // HTTP User-Agent ("WiiMC/3.1.0 (IOSxx)"). It is kept as the one of WiiMC 3.1.0
@@ -79,6 +79,7 @@ void wiiFastForward();
 void wiiRewind();
 void wiiSync();
 void wiiSkipFile(); // end the current file as if finished (next/previous video)
+void wiiDVDScene(int dir); // a DVD: next / previous scene (from the last scene the next episode)
 double wiiGetTimeLength();
 double wiiGetDownloadedEnd(); // seconds a file the server cannot seek can reach, -1: all (mplayer.c)
 int wiiStreamHasEnd();        // a web file in a container with an end, its length known or not (mplayer.c)
@@ -91,6 +92,7 @@ void wiiGetSubText(char *buf, int len);
 // the tracks of a kind (0 audio, 1 subtitles), their names (a language code
 // or a file name) and the one in use; a track chosen (player_tracks.cpp)
 int wiiListTracks(int kind, char names[][48], int *isLang, int max, int *cur);
+int wiiSubKind(int index); // a DVD: what its subtitle track is for (0: not said)
 void wiiSelectTrack(int kind, int index);
 void wiiGetCacheDebug(char *buf, int len);
 void wiiGetNetDebug(char *buf, int len);

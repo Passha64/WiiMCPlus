@@ -4,9 +4,9 @@
  * netretry.cpp
  * A connection lost while a file plays (a web video, a DLNA video, a radio):
  * what is missing - the Wii's own network, the internet, or only that server
- * - and how long to wait for it. One rule for every player that reconnects;
- * the players ask, they decide nothing themselves. Decided with the user on
- * 18/11, see docs/NETWORK.md "Lost while playing":
+ * - and how long to wait for it. One rule for every player that reconnects:
+ * the players ask, they decide nothing themselves (docs/NETWORK.md, "Lost
+ * while playing"):
  *
  *  - the Wii's network or the internet missing (they were there): wait, the
  *    file stays where it is and goes on by itself when they come back; no
@@ -33,29 +33,31 @@
 #include "testmode.h"
 #include "threads.h" // WatchAdd
 
-#define WAIT_NETWORK_MS (10 * 60 * 1000) // network or internet missing (the user, 18/11)
-#define WAIT_SERVER_MS  (60 * 1000)      // internet there, the server not (the user, 18/11)
-#define PROBE_MS        1000             // one look at the internet: at most 1 s per reference
-#define PROBE_KEEP_MS   3000             // a look is good for 3 s (several players asking)
-#define STEP_MS         100              // waits look at the stop this often
-#define TRY_ANSWER_MS   8000             // a try: the server's answer waited for at most 8 s
-#define IOS_O_NONBLOCK  0x04             // the flag of IOS sockets (as in tcp.c, http.cpp)
+#define NETWORK_WAIT_MAX_MS       (10 * 60 * 1000) // network or internet missing: wait this long
+#define SERVER_WAIT_MAX_MS        (60 * 1000)      // internet there, the server silent: try this long
+#define INTERNET_CHECK_TIMEOUT_MS 1000             // one reference server gets at most 1 s to answer
+#define INTERNET_CHECK_VALID_MS   3000             // an answer is reused for 3 s (several players may ask)
+#define STOP_CHECK_EVERY_MS       100              // while waiting, look this often whether the player stops
+#define TRY_ANSWER_TIMEOUT_MS     8000             // a new connection gets at most 8 s to answer
+#define IOS_O_NONBLOCK            0x04             // the flag of IOS sockets (as in tcp.c, http.cpp)
 
 /****************************************************************************
  * Home or internet
  ***************************************************************************/
 
-static bool ParseIP(const char *host, unsigned char b[4])
+// reads text like "192.168.1.10" into its 4 numbers;
+// false if the text is not an IPv4 address
+static bool ParseIPv4(const char *text, unsigned char resultIp[4])
 {
-	unsigned v[4];
-	char end;
-	if(!host || sscanf(host, "%u.%u.%u.%u%c", &v[0], &v[1], &v[2], &v[3], &end) != 4)
+	unsigned part[4];
+	char extra;
+	if(!text || sscanf(text, "%u.%u.%u.%u%c", &part[0], &part[1], &part[2], &part[3], &extra) != 4)
 		return false;
 	for(int i = 0; i < 4; i++)
 	{
-		if(v[i] > 255)
+		if(part[i] > 255)
 			return false;
-		b[i] = (unsigned char)v[i];
+		resultIp[i] = (unsigned char)part[i];
 	}
 	return true;
 }
@@ -67,90 +69,90 @@ static bool ParseIP(const char *host, unsigned char b[4])
 // (names are not looked up here: the network may be the thing missing)
 extern "C" bool NetIsHomeHost(const char *host)
 {
-	unsigned char b[4];
+	unsigned char ip[4];
 	if(!host || !host[0])
 		return false;
-	if(ParseIP(host, b))
+	if(ParseIPv4(host, ip))
 	{
-		if(TestModeInternetRef(NULL, 0) && b[0] == 192 && b[1] == 0 && b[2] == 2)
-			return false; // test build ("internet-prova"): the test servers are the internet
-		return b[0] == 10 || b[0] == 127 || (b[0] == 172 && (b[1] & 0xF0) == 16) ||
-			(b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) ||
-			(b[0] == 192 && b[1] == 0 && b[2] == 2);
+		if(TestModeInternetRef(NULL, 0) && ip[0] == 192 && ip[1] == 0 && ip[2] == 2)
+			return false; // test build ("internet-prova"): the test servers play the internet
+		return ip[0] == 10 || ip[0] == 127 || (ip[0] == 172 && (ip[1] & 0xF0) == 16) ||
+			(ip[0] == 192 && ip[1] == 168) || (ip[0] == 169 && ip[1] == 254) ||
+			(ip[0] == 192 && ip[1] == 0 && ip[2] == 2);
 	}
-	const char *dot = strrchr(host, '.');
-	if(!dot)
+	const char *lastDot = strrchr(host, '.');
+	if(!lastDot)
 		return true;
-	return strcasecmp(dot, ".local") == 0 || strcasecmp(dot, ".lan") == 0 || strcasecmp(dot, ".home") == 0;
+	return strcasecmp(lastDot, ".local") == 0 || strcasecmp(lastDot, ".lan") == 0 || strcasecmp(lastDot, ".home") == 0;
 }
 
 /****************************************************************************
- * One look at the internet: a connection to a public reference (Cloudflare
- * and Google DNS, port 53), at most 1 s each. Any answer counts, a refusal
- * too: the way out of the house works. Only when something failed, never
+ * Is the internet there? A connection to a public reference (Cloudflare and
+ * Google DNS, port 53), at most 1 s each. Any answer counts, a refusal too:
+ * the way out of the house works. Asked only when something failed, never
  * on a timer; the Wii's network is never started again for it (that would
  * stop the USB drive, docs/NETWORK.md)
  ***************************************************************************/
 
-static bool ProbeOne(const unsigned char ip[4], int port)
+static bool ServerAnswers(const unsigned char ip[4], int port)
 {
-	s32 s = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
-	if(s < 0)
+	s32 sock = net_socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
+	if(sock < 0)
 		return false;
-	net_fcntl(s, F_SETFL, net_fcntl(s, F_GETFL, 0) | IOS_O_NONBLOCK);
+	net_fcntl(sock, F_SETFL, net_fcntl(sock, F_GETFL, 0) | IOS_O_NONBLOCK);
 
-	struct sockaddr_in sa;
-	memset(&sa, 0, sizeof(sa));
-	sa.sin_family = AF_INET;
-	sa.sin_len = sizeof(sa);
-	sa.sin_port = htons(port);
-	memcpy(&sa.sin_addr, ip, 4);
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_len = sizeof(addr);
+	addr.sin_port = htons(port);
+	memcpy(&addr.sin_addr, ip, 4);
 
 	bool answered = false;
-	u64 t0 = gettime();
-	while(diff_msec(t0, gettime()) < PROBE_MS)
+	u64 start = gettime();
+	while(diff_msec(start, gettime()) < INTERNET_CHECK_TIMEOUT_MS)
 	{
-		s32 r = net_connect(s, (struct sockaddr *)&sa, sizeof(sa));
-		if(r == -EISCONN || r == 0 || r == -ECONNREFUSED)
+		s32 result = net_connect(sock, (struct sockaddr *)&addr, sizeof(addr));
+		if(result == -EISCONN || result == 0 || result == -ECONNREFUSED)
 		{
 			answered = true;
 			break;
 		}
-		if(r != -EINPROGRESS && r != -EALREADY && r != -EAGAIN)
+		if(result != -EINPROGRESS && result != -EALREADY && result != -EAGAIN)
 			break; // no route, network down: no need to wait
 		usleep(20 * 1000);
 	}
-	net_close(s);
+	net_close(sock);
 	return answered;
 }
 
 static bool InternetAnswers()
 {
-	static u64 lastLook = 0;
-	static bool lastAnswer = false;
+	static u64 lastCheckTime = 0;
+	static bool lastCheckResult = false;
 	u64 now = gettime();
-	if(lastLook && diff_msec(lastLook, now) < PROBE_KEEP_MS)
-		return lastAnswer;
+	if(lastCheckTime && diff_msec(lastCheckTime, now) < INTERNET_CHECK_VALID_MS)
+		return lastCheckResult;
 
 	if(TestModeInternetGone()) // test build: "internet-giu <s>"
-		lastAnswer = false;
+		lastCheckResult = false;
 	else
 	{
-		char ref[32];
+		char testRef[32];
 		unsigned char ip[4];
-		if(TestModeInternetRef(ref, sizeof(ref)) && ParseIP(ref, ip))
-			lastAnswer = ProbeOne(ip, 8080); // test build: the test servers' machine
+		if(TestModeInternetRef(testRef, sizeof(testRef)) && ParseIPv4(testRef, ip))
+			lastCheckResult = ServerAnswers(ip, 8080); // test build: the test servers' machine
 		else
 		{
 			static const unsigned char cloudflare[4] = { 1, 1, 1, 1 };
 			static const unsigned char google[4] = { 8, 8, 8, 8 };
-			lastAnswer = ProbeOne(cloudflare, 53) || ProbeOne(google, 53);
+			lastCheckResult = ServerAnswers(cloudflare, 53) || ServerAnswers(google, 53);
 		}
 	}
-	lastLook = gettime();
-	printf("net: internet %s (looked in %u ms)\n", lastAnswer ? "answers" : "does not answer",
-		(unsigned)diff_msec(now, lastLook));
-	return lastAnswer;
+	lastCheckTime = gettime();
+	printf("net: internet %s (looked in %u ms)\n", lastCheckResult ? "answers" : "does not answer",
+		(unsigned)diff_msec(now, lastCheckTime));
+	return lastCheckResult;
 }
 
 extern "C" NetPathState NetCheckPath(const char *host)
@@ -166,16 +168,17 @@ extern "C" NetPathState NetCheckPath(const char *host)
  * The wait of a player that lost its connection
  ***************************************************************************/
 
-static volatile NetWaitKind showing = NET_WAIT_NONE; // one file plays at a time
+// what the screen should say now (one file plays at a time)
+static volatile NetWaitKind waitOnScreen = NET_WAIT_NONE;
 
 extern "C" NetWaitKind NetRetryShowing(void)
 {
-	return showing;
+	return waitOnScreen;
 }
 
-static const char *PathName(NetPathState p)
+static const char *DescribePath(NetPathState path)
 {
-	switch(p)
+	switch(path)
 	{
 		case NET_PATH_WII_DOWN:      return "the Wii's network is down";
 		case NET_PATH_INTERNET_DOWN: return "the internet does not answer";
@@ -183,161 +186,163 @@ static const char *PathName(NetPathState p)
 	}
 }
 
-// waits ms in steps, giving up at once when the player stops
-static bool Sleep(unsigned ms, bool (*stop)(void))
+// waits ms, in small steps so that it ends at once when the player stops
+// (B, Home, the file closed). False: the player stopped
+static bool SleepUnlessStopped(unsigned ms, bool (*playerIsStopping)(void))
 {
-	for(unsigned t = 0; t < ms; t += STEP_MS)
+	for(unsigned waited = 0; waited < ms; waited += STOP_CHECK_EVERY_MS)
 	{
-		if(stop && stop())
+		if(playerIsStopping())
 			return false;
-		usleep(STEP_MS * 1000);
+		usleep(STOP_CHECK_EVERY_MS * 1000);
 	}
-	return !(stop && stop());
+	return !playerIsStopping();
 }
 
-extern "C" void NetRetryBegin(NetRetry *r, const char *host)
+extern "C" void NetRetryBegin(NetRetry *retry, const char *host)
 {
-	memset(r, 0, sizeof(*r));
-	snprintf(r->host, sizeof(r->host), "%s", host ? host : "");
-	r->home = NetIsHomeHost(r->host);
+	memset(retry, 0, sizeof(*retry));
+	snprintf(retry->host, sizeof(retry->host), "%s", host ? host : "");
 }
 
-extern "C" void NetRetryEnd(NetRetry *r)
+extern "C" void NetRetryEnd(NetRetry *retry)
 {
-	if(r->netSince)
-		printf("net: playback: the wait ended after %u s\n", (unsigned)(diff_msec(r->netSince, gettime()) / 1000));
-	showing = NET_WAIT_NONE;
+	if(retry->networkMissingSince)
+		printf("net: playback: the wait ended after %u s\n", (unsigned)(diff_msec(retry->networkMissingSince, gettime()) / 1000));
+	waitOnScreen = NET_WAIT_NONE;
 }
 
-extern "C" NetRetryResult NetRetryWait(NetRetry *r, bool (*stop)(void))
+// called after every failed try: sleeps as the rule says, then tells the
+// player what to do (try again, or give up and why)
+extern "C" NetRetryResult NetRetryWait(NetRetry *retry, bool (*playerIsStopping)(void))
 {
 	for(;;)
 	{
-		if(stop && stop())
+		if(playerIsStopping())
 			return NET_RETRY_STOPPED;
 
-		NetPathState path = NetCheckPath(r->host);
+		NetPathState path = NetCheckPath(retry->host);
 		if(path != NET_PATH_OK)
 		{
 			// the network or the internet is missing: wait for it, no try spent
-			if(!r->netSince)
+			if(!retry->networkMissingSince)
 			{
-				r->netSince = gettime();
-				r->serverSince = 0;
+				retry->networkMissingSince = gettime();
+				retry->serverSilentSince = 0;
 				printf("net: playback: connection to %s lost, %s: waiting for it (at most %d min)\n",
-					r->host, PathName(path), WAIT_NETWORK_MS / 60000);
+					retry->host, DescribePath(path), NETWORK_WAIT_MAX_MS / 60000);
 			}
-			showing = NET_WAIT_NETWORK;
-			unsigned limit = TestModeNetWaitSec() ? TestModeNetWaitSec() * 1000u : WAIT_NETWORK_MS; // test build: "attesa-rete"
-			if(diff_msec(r->netSince, gettime()) >= limit)
+			waitOnScreen = NET_WAIT_NETWORK;
+			unsigned maxWaitMs = TestModeNetWaitSec() ? TestModeNetWaitSec() * 1000u : NETWORK_WAIT_MAX_MS; // test build: "attesa-rete"
+			if(diff_msec(retry->networkMissingSince, gettime()) >= maxWaitMs)
 			{
-				printf("net: playback: %s for %u s, stopped\n", PathName(path), limit / 1000);
+				printf("net: playback: %s for %u s, stopped\n", DescribePath(path), maxWaitMs / 1000);
 				return NET_RETRY_NO_NETWORK;
 			}
 			if(path == NET_PATH_WII_DOWN)
 				NetPlaybackWaits(); // the manager starts the Wii's network again
-			if(!Sleep(1000, stop))
+			if(!SleepUnlessStopped(1000, playerIsStopping))
 				return NET_RETRY_STOPPED;
 			continue;
 		}
 
-		if(r->netSince)
+		if(retry->networkMissingSince)
 		{
-			// back: try at once, and the server gets its full minute
+			// the network is back: try at once, and the server gets its full minute
 			printf("net: playback: the connection is back after %u s, trying %s again\n",
-				(unsigned)(diff_msec(r->netSince, gettime()) / 1000), r->host);
-			r->netSince = 0;
-			r->serverSince = 0;
-			r->tries = 0;
-			showing = NET_WAIT_SERVER;
+				(unsigned)(diff_msec(retry->networkMissingSince, gettime()) / 1000), retry->host);
+			retry->networkMissingSince = 0;
+			retry->serverSilentSince = 0;
+			retry->serverTries = 0;
+			waitOnScreen = NET_WAIT_SERVER;
 			return NET_RETRY_AGAIN;
 		}
 
-		// the way is there: the server did not answer
-		showing = NET_WAIT_SERVER;
-		if(!r->serverSince)
-			r->serverSince = gettime();
-		unsigned since = (unsigned)diff_msec(r->serverSince, gettime());
-		if(since >= WAIT_SERVER_MS)
+		// the way is there: it is the server that does not answer
+		waitOnScreen = NET_WAIT_SERVER;
+		if(!retry->serverSilentSince)
+			retry->serverSilentSince = gettime();
+		unsigned silentMs = (unsigned)diff_msec(retry->serverSilentSince, gettime());
+		if(silentMs >= SERVER_WAIT_MAX_MS)
 		{
-			printf("net: playback: %s did not answer for %u s, stopped\n", r->host, since / 1000);
+			printf("net: playback: %s did not answer for %u s, stopped\n", retry->host, silentMs / 1000);
 			return NET_RETRY_NO_SERVER;
 		}
-		// the first try at once (a server that closed the connection, as after
-		// a long pause, answers again), then spaced out: 1, 2, 3, every 5 s
-		static const unsigned gaps[] = { 0, 1000, 2000, 3000, 5000 };
-		unsigned gap = gaps[r->tries < 4 ? r->tries : 4];
-		r->tries++;
-		printf("net: playback: %s did not answer (%u s): try %d in %u s\n", r->host, since / 1000, r->tries, gap / 1000);
-		if(!Sleep(gap, stop))
+		// the first try at once (a server that only closed an idle connection
+		// answers again), then spaced out so as not to hammer a server in
+		// trouble: 1, 2, 3, then every 5 s
+		static const unsigned gapsMs[] = { 0, 1000, 2000, 3000, 5000 };
+		unsigned gapMs = gapsMs[retry->serverTries < 4 ? retry->serverTries : 4];
+		retry->serverTries++;
+		printf("net: playback: %s did not answer (%u s): try %d in %u s\n", retry->host, silentMs / 1000, retry->serverTries, gapMs / 1000);
+		if(!SleepUnlessStopped(gapMs, playerIsStopping))
 			return NET_RETRY_STOPPED;
 		return NET_RETRY_AGAIN;
 	}
 }
 
 /****************************************************************************
- * One try: the answer of the server is waited for at most 8 s. The socket's
- * receive timeout is not always kept on the Wii: a DLNA video reconnected
- * the very second the network came back, the server's answer never came
- * and the read waited for good (user's log 19/11: 40 s, then the supervisor
- * closed the video). The watch closes the socket: the read fails, the try
- * fails and the rule above goes on (the radio has had this since fix361)
+ * One try: the server's answer to a new connection is waited for at most
+ * 8 s. On the Wii the socket's receive timeout is not always kept: a try
+ * could wait for an answer forever. A watch closes the socket instead: the
+ * read fails, the try fails and NetRetryWait decides the next step
  ***************************************************************************/
 
-static volatile int tryFd = -1;
-static volatile u64 tryStart = 0;
-static bool tryWatchOn = false;
+static volatile int trySocket = -1;     // the connection being tried, -1: none
+static volatile u64 tryStartTime = 0;
+static bool tryWatchStarted = false;
 
-static bool TryWatch()
+static bool CloseSilentTry()
 {
-	int fd = tryFd;
-	if(fd >= 0 && diff_msec(tryStart, gettime()) >= TRY_ANSWER_MS)
+	int sock = trySocket;
+	if(sock >= 0 && diff_msec(tryStartTime, gettime()) >= TRY_ANSWER_TIMEOUT_MS)
 	{
-		printf("net: playback: no answer to the new connection for %d s, closing it\n", TRY_ANSWER_MS / 1000);
-		tryFd = -1;
-		net_shutdown(fd, 2);
+		printf("net: playback: no answer to the new connection for %d s, closing it\n", TRY_ANSWER_TIMEOUT_MS / 1000);
+		trySocket = -1;
+		net_shutdown(sock, 2);
 	}
 	return true;
 }
 
 extern "C" void NetTryBegin(int fd)
 {
-	if(!tryWatchOn)
+	if(!tryWatchStarted)
 	{
-		tryWatchOn = true;
-		WatchAdd("network try", TryWatch, 500);
+		tryWatchStarted = true;
+		WatchAdd("network try", CloseSilentTry, 500);
 	}
-	tryStart = gettime();
-	tryFd = fd;
+	tryStartTime = gettime();
+	trySocket = fd;
 }
 
 extern "C" void NetTryEnd(void)
 {
-	tryFd = -1;
+	trySocket = -1;
 }
 
 /****************************************************************************
  * A read of the playing file from a share (SMB, FTP): the device tries once
- * and gives up at once, without its own waits (15 s for the network, up to 4
- * logins of 10 s): the rule above decides how long to wait and what for.
- * Before (user's log 19/11) the FTP device stayed ~30 s inside one read, the
- * player's cache ran dry, the file ended and closing it waited for the read
+ * and gives up at once, without its own waits (15 s for the network, up to
+ * 4 logins of 10 s), so that NetRetryWait alone decides how long to wait.
+ * The device's own waits sat inside one read for ~30 s: the player's cache
+ * ran dry and the file ended
  ***************************************************************************/
 
-static volatile lwp_t playbackReader = LWP_THREAD_NULL;
+static volatile lwp_t playerReaderThread = LWP_THREAD_NULL; // the player's thread while it reads
 
 extern "C" void NetPlaybackReadBegin(void)
 {
-	playbackReader = LWP_GetSelf();
+	playerReaderThread = LWP_GetSelf();
 }
 
 extern "C" void NetPlaybackReadEnd(void)
 {
-	playbackReader = LWP_THREAD_NULL;
+	playerReaderThread = LWP_THREAD_NULL;
 }
 
+// true when the caller is the player reading its file
 extern "C" bool NetPlaybackRead(void)
 {
-	lwp_t t = playbackReader;
-	return t != LWP_THREAD_NULL && t == LWP_GetSelf();
+	lwp_t reader = playerReaderThread;
+	return reader != LWP_THREAD_NULL && reader == LWP_GetSelf();
 }

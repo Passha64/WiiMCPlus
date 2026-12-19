@@ -396,6 +396,15 @@ void PlayAdjacentVideo(int dir)
 	char path[MAXPATHLEN];
 	char display[128];
 
+	// a DVD: the next / previous scene, from the last scene the next episode
+	// (user 08/12: the buttons were off on a DVD)
+	if(Player_IsPlayingDVD())
+	{
+		if(!Player_InDVDMenu())
+			wiiDVDScene(dir);
+		return;
+	}
+
 	BrowserLock();
 	BROWSERENTRY *e = FindAdjacentVideo(dir);
 
@@ -440,10 +449,16 @@ static void UpdatePrevNextButtons()
 		return;
 	prevNextChecked = now;
 
-	BrowserLock();
-	bool prev = FindAdjacentVideo(-1) != NULL;
-	bool next = FindAdjacentVideo(1) != NULL;
-	BrowserUnlock();
+	bool prev, next;
+	if(Player_IsPlayingDVD()) // scenes and episodes; none in the disc's menu
+		prev = next = !Player_InDVDMenu();
+	else
+	{
+		BrowserLock();
+		prev = FindAdjacentVideo(-1) != NULL;
+		next = FindAdjacentVideo(1) != NULL;
+		BrowserUnlock();
+	}
 	SetButtonUsable(videobarPrevBtn, prev);
 	SetButtonUsable(videobarNextBtn, next);
 }

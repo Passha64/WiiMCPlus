@@ -126,7 +126,16 @@ sottotitoli» hanno il nome della loro lingua. Con il formato dell'immagine i
 sottotitoli si spostano con l'immagine e restano della stessa grandezza,
 lontani dai bordi dello schermo.
 
-Con un DVD, 2 (L) apre il menu del disco.
+Con un DVD, 2 (L) apre il menu del disco. Nel menu del disco punta un
+pulsante o spostati con le frecce e premi A. Durante il film, precedente e
+successivo nella barra vanno alla scena prima e dopo (nei primi 3 secondi di
+una scena, precedente va alla scena prima). L'audio e i sottotitoli scelti nel
+menu del disco restano; i sottotitoli forzati compaiono da soli.
+
+Le copie dei DVD funzionano su tutte le Wii, anche senza lettore DVD: un file
+.iso o una cartella con VIDEO_TS su SD, USB o in una cartella di rete (SMB) è
+un video nell'elenco Video, con il nome del file o della cartella. Si apre con
+i menu del disco e si guarda come il disco. La copia non deve essere protetta.
 
 ## Spostarsi con le frecce
 
@@ -272,7 +281,8 @@ voce scelta. Le più utili:
 - Flipnote: i Flipnote del DSi (.ppm) e del 3DS (.kwz) ricominciano da capo
   come sulla console (Ripetizione, predefinita) o finiscono come un video
   (Una volta). WiiMC+ apre anche i video Mobiclip (.mo) dei giochi Wii e i
-  THP dei giochi GameCube e Wii.
+  THP dei giochi GameCube e Wii, e i formati vecchi: RealMedia (.rm, .rmvb),
+  Smacker (.smk), Cinepak, MS Video 1 e Indeo 3.
 - Fluidità dei video pesanti: Massima qualità, Normale (predefinita) o
   Massima fluidità. Se un video va a scatti, toglie dettaglio.
 - Volume uniforme, Salto indietro e Salto avanti.
@@ -313,8 +323,8 @@ voce scelta. Le più utili:
   dall'ultima aperta) e le cartelle di Video, Musica, Copertine, Banner e
   Liste.
 
-**Rete** e **DVD**: vedi «Rete» qui sopra; il DVD funziona solo sulle Wii
-che leggono i DVD video. In 480p, nella sezione DVD, Video interlacciati
+**Rete** e **DVD**: vedi «Rete» qui sopra; il disco DVD funziona solo sulle
+Wii che leggono i DVD video (le copie dei DVD funzionano su tutte le Wii). In 480p, nella sezione DVD, Video interlacciati
 dice chi li sistema: Come sono, La TV oppure Ammorbiditi.
 
 ## Se qualcosa non va
@@ -339,4 +349,4 @@ dice chi li sistema: Come sono, La TV oppure Ammorbiditi.
   consumano poco e vanno bene.
 - Un cavo di rete (adattatore Ethernet USB) è molto più stabile del Wi-Fi.
 
-WiiMC+ 1.2.0 di Passha64, realizzato con l'aiuto dell'IA.
+WiiMC+ 1.3.1 di Passha64, realizzato con l'aiuto dell'IA.

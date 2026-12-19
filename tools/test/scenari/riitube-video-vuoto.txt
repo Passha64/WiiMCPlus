@@ -1,0 +1,32 @@
+descrizione RiiTube risponde 200 e chiude senza mandare niente (una diretta che non sa mandare, utente 02/12): prima 75 s di tentativi come una radio e poi "Formato del canale non riconosciuto"; ora dopo 3 risposte vuote si ferma in pochi secondi col messaggio "Il server ha risposto ma non ha mandato niente"
+durata 120
+server riitube
+host modo riitube vuoto
+file-sd dati/settings-rete.xml settings.default.xml
+file-sd dati/onlinemedia-riitube.xml onlinemedia.xml
+aspetta 12000
+punta-area online
+aspetta 500
+premi A
+aspetta 3000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 30000 browser:
+aspetta 4000
+# righe: .., Video di prova uno, due, tre
+punta-riga 1
+aspetta 500
+premi A
+segna clic sul video
+puntatore-via
+aspetta-log 40000 gui: message
+aspetta 1500
+foto messaggio
+fine
+atteso radio: the server answered 3 times without sending anything, stopped
+atteso wii: opening stopped: the server sent nothing
+atteso The server answered but sent nothing
+vietato radio: try 3
+vietato format not recognized
+vietato player: supervisor

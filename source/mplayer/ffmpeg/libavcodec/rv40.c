@@ -47,51 +47,63 @@ static const int16_t mode2_offs[] = {
 /**
  * Initialize all tables.
  */
+#ifdef GEKKO
+/* The Wii: the tables are made in the heap the first time a RealVideo 4 file
+ * plays (about 100 KB), like rv34.c, instead of static arrays that would take
+ * that memory from the start even if no RealVideo file is ever opened */
+#define RV40_TABLE(vlc, arr)
+#define RV40_VLC_FLAGS 0
+#else
+#define RV40_TABLE(vlc, arr) ((vlc).table = (arr))
+#define RV40_VLC_FLAGS INIT_VLC_USE_NEW_STATIC
+#endif
 static av_cold void rv40_init_tables(void)
 {
     int i;
+#ifndef GEKKO
     static VLC_TYPE aic_table[1 << AIC_TOP_BITS][2];
     static VLC_TYPE aic_mode1_table[AIC_MODE1_NUM << AIC_MODE1_BITS][2];
     static VLC_TYPE aic_mode2_table[11814][2];
     static VLC_TYPE ptype_table[NUM_PTYPE_VLCS << PTYPE_VLC_BITS][2];
     static VLC_TYPE btype_table[NUM_BTYPE_VLCS << BTYPE_VLC_BITS][2];
+#endif
 
-    aic_top_vlc.table = aic_table;
+    RV40_TABLE(aic_top_vlc, aic_table);
     aic_top_vlc.table_allocated = 1 << AIC_TOP_BITS;
     init_vlc(&aic_top_vlc, AIC_TOP_BITS, AIC_TOP_SIZE,
              rv40_aic_top_vlc_bits,  1, 1,
-             rv40_aic_top_vlc_codes, 1, 1, INIT_VLC_USE_NEW_STATIC);
+             rv40_aic_top_vlc_codes, 1, 1, RV40_VLC_FLAGS);
     for(i = 0; i < AIC_MODE1_NUM; i++){
         // Every tenth VLC table is empty
         if((i % 10) == 9) continue;
-        aic_mode1_vlc[i].table = &aic_mode1_table[i << AIC_MODE1_BITS];
+        RV40_TABLE(aic_mode1_vlc[i], &aic_mode1_table[i << AIC_MODE1_BITS]);
         aic_mode1_vlc[i].table_allocated = 1 << AIC_MODE1_BITS;
         init_vlc(&aic_mode1_vlc[i], AIC_MODE1_BITS, AIC_MODE1_SIZE,
                  aic_mode1_vlc_bits[i],  1, 1,
-                 aic_mode1_vlc_codes[i], 1, 1, INIT_VLC_USE_NEW_STATIC);
+                 aic_mode1_vlc_codes[i], 1, 1, RV40_VLC_FLAGS);
     }
     for(i = 0; i < AIC_MODE2_NUM; i++){
-        aic_mode2_vlc[i].table = &aic_mode2_table[mode2_offs[i]];
+        RV40_TABLE(aic_mode2_vlc[i], &aic_mode2_table[mode2_offs[i]]);
         aic_mode2_vlc[i].table_allocated = mode2_offs[i + 1] - mode2_offs[i];
         init_vlc(&aic_mode2_vlc[i], AIC_MODE2_BITS, AIC_MODE2_SIZE,
                  aic_mode2_vlc_bits[i],  1, 1,
-                 aic_mode2_vlc_codes[i], 2, 2, INIT_VLC_USE_NEW_STATIC);
+                 aic_mode2_vlc_codes[i], 2, 2, RV40_VLC_FLAGS);
     }
     for(i = 0; i < NUM_PTYPE_VLCS; i++){
-        ptype_vlc[i].table = &ptype_table[i << PTYPE_VLC_BITS];
+        RV40_TABLE(ptype_vlc[i], &ptype_table[i << PTYPE_VLC_BITS]);
         ptype_vlc[i].table_allocated = 1 << PTYPE_VLC_BITS;
         ff_init_vlc_sparse(&ptype_vlc[i], PTYPE_VLC_BITS, PTYPE_VLC_SIZE,
                             ptype_vlc_bits[i],  1, 1,
                             ptype_vlc_codes[i], 1, 1,
-                            ptype_vlc_syms,     1, 1, INIT_VLC_USE_NEW_STATIC);
+                            ptype_vlc_syms,     1, 1, RV40_VLC_FLAGS);
     }
     for(i = 0; i < NUM_BTYPE_VLCS; i++){
-        btype_vlc[i].table = &btype_table[i << BTYPE_VLC_BITS];
+        RV40_TABLE(btype_vlc[i], &btype_table[i << BTYPE_VLC_BITS]);
         btype_vlc[i].table_allocated = 1 << BTYPE_VLC_BITS;
         ff_init_vlc_sparse(&btype_vlc[i], BTYPE_VLC_BITS, BTYPE_VLC_SIZE,
                             btype_vlc_bits[i],  1, 1,
                             btype_vlc_codes[i], 1, 1,
-                            btype_vlc_syms,     1, 1, INIT_VLC_USE_NEW_STATIC);
+                            btype_vlc_syms,     1, 1, RV40_VLC_FLAGS);
     }
 }
 

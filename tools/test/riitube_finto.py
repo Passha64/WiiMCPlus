@@ -22,7 +22,9 @@
 # The mode file (server.sh modo riitube <m>): "veloce" sends as fast as the
 # network takes it (as RiiTube does: 9 MB in about 1 s), "lento" at 1.5
 # times the video's bit rate (the download is not far ahead), "taglia" closes
-# the video being sent and answers a new one after 60 s.
+# the video being sent and answers a new one after 60 s, "vuoto" answers
+# "200 OK" to every video and closes without a byte (the real one with a live
+# it does not send, user's log 02/12).
 # Usage: riitube_finto.py <video file> <port> <host the links point to> <mode file> [wait s]
 import http.server
 import os
@@ -125,6 +127,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.end_headers()
+            if mode() == 'vuoto':
+                sys.stdout.write('%.1f vuoto: answered, closed without data\n' % time.time())
+                sys.stdout.flush()
+                return
             slow = mode() == 'lento'
             video = VIDEO
             if 'q=id3' in self.path and 'site=' not in self.path:

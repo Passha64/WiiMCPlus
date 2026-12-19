@@ -79,7 +79,7 @@ LDFLAGS		+=	-Wl,--wrap,net_gethostbyname
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
 LIBS    := -lmplayerwii -lavformat -lavcodec -lswscale -lavutil \
-                        -ljpeg -ldi -liso9660 -liconv -lpng -lz -lmxml $(FREETYPE_LIBS) \
+                        -ljpeg -ldi -liconv -lpng -lz -lmxml $(FREETYPE_LIBS) \
                         -lsmb2 -lmbedtls_wii -lfat -lwiiuse -lbte -logc -ltinysmb
 
 ifeq ($(ENABLE_NTFS), 1)

@@ -128,7 +128,18 @@ vídeo empieza enseguida y los subtítulos llegan unos segundos después; en
 imagen, los subtítulos se mueven con la imagen y mantienen su tamaño, lejos
 de los bordes de la pantalla.
 
-Con un DVD, 2 (L) abre el menú del disco.
+Con un DVD, 2 (L) abre el menú del disco. En el menú del disco apunta a un
+botón o muévete con las flechas y pulsa A. Durante la película, anterior y
+siguiente en la barra van a la escena anterior y siguiente (en los primeros
+3 segundos de una escena, anterior va a la escena anterior). El audio y los
+subtítulos elegidos en el menú del disco se mantienen; los subtítulos forzados
+aparecen solos.
+
+Las copias de DVD funcionan en todas las Wii, también sin lector de DVD: un
+archivo .iso o una carpeta con VIDEO_TS en SD, USB o en una carpeta de red
+(SMB) es un vídeo en la lista Vídeo, con el nombre del archivo o de la
+carpeta. Se abre con los menús del disco y se ve como el disco. La copia no
+debe estar protegida.
 
 ## Moverse con las flechas
 
@@ -278,7 +289,8 @@ opción elegida. Las más útiles:
 - Flipnote: los Flipnote de la DSi (.ppm) y de la 3DS (.kwz) vuelven a
   empezar como en la consola (Repetir, por defecto) o terminan como un vídeo
   (Una vez). WiiMC+ también abre los vídeos Mobiclip (.mo) de los juegos de
-  Wii y los THP de los juegos de GameCube y Wii.
+  Wii y los THP de los juegos de GameCube y Wii, y los formatos antiguos:
+  RealMedia (.rm, .rmvb), Smacker (.smk), Cinepak, MS Video 1 e Indeo 3.
 - Fluidez de vídeos pesados: Máxima calidad, Normal (por defecto) o Máxima
   fluidez. Si un vídeo va a tirones, quita detalle.
 - Volumen uniforme, Salto atrás y Salto adelante.
@@ -321,8 +333,8 @@ opción elegida. Las más útiles:
   la última abierta) y las carpetas de Vídeos, Música, Carátulas, Banners y
   Listas.
 
-**Red** y **DVD vídeo**: mira «Red» más arriba; el DVD solo funciona en las
-Wii que leen DVD de vídeo. En 480p, en la sección DVD, Vídeos entrelazados
+**Red** y **DVD vídeo**: mira «Red» más arriba; el disco DVD solo funciona en
+las Wii que leen DVD de vídeo (las copias de DVD funcionan en todas las Wii). En 480p, en la sección DVD, Vídeos entrelazados
 dice quién los arregla: Tal cual, La TV o Suavizados.
 
 ## Si algo falla
@@ -349,4 +361,4 @@ dice quién los arregla: Tal cual, La TV o Suavizados.
 - Un cable de red (adaptador Ethernet USB) es mucho más estable que el
   Wi-Fi.
 
-WiiMC+ 1.2.0 de Passha64, hecho con la ayuda de la IA.
+WiiMC+ 1.3.1 de Passha64, hecho con la ayuda de la IA.

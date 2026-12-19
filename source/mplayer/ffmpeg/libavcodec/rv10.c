@@ -507,12 +507,23 @@ static av_cold int rv10_decode_init(AVCodecContext *avctx)
 
     /* init rv vlc */
     if (!done) {
+#ifdef GEKKO
+        /* the Wii: the tables in the heap the first time a RealVideo 1/2 file
+         * plays (128 KB), not static arrays taken from the start */
+        init_vlc(&rv_dc_lum, DC_VLC_BITS, 256,
+                 rv_lum_bits, 1, 1,
+                 rv_lum_code, 2, 2, 0);
+        init_vlc(&rv_dc_chrom, DC_VLC_BITS, 256,
+                 rv_chrom_bits, 1, 1,
+                 rv_chrom_code, 2, 2, 0);
+#else
         INIT_VLC_STATIC(&rv_dc_lum, DC_VLC_BITS, 256,
                  rv_lum_bits, 1, 1,
                  rv_lum_code, 2, 2, 16384);
         INIT_VLC_STATIC(&rv_dc_chrom, DC_VLC_BITS, 256,
                  rv_chrom_bits, 1, 1,
                  rv_chrom_code, 2, 2, 16388);
+#endif
         done = 1;
     }
 

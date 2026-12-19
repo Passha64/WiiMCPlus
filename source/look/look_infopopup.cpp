@@ -74,8 +74,10 @@ void LookInfoPopup::Refresh()
 void LookInfoPopup::ShowTrack(int k)
 {
 	kind = k;
-	icon.SetImage(k == PLAYER_TRACK_AUDIO ? &audioData : k == PLAYER_INFO_FIT ? &fitData : &subsData);
-	title.SetText(k == PLAYER_TRACK_AUDIO ? "Audio" : k == PLAYER_INFO_FIT ? "Picture format" : "Subtitles");
+	bool fit = k == PLAYER_INFO_FIT || k == PLAYER_INFO_ZOOM;
+	icon.SetImage(k == PLAYER_TRACK_AUDIO ? &audioData : fit ? &fitData : &subsData);
+	title.SetText(k == PLAYER_TRACK_AUDIO ? "Audio" : k == PLAYER_INFO_FIT ? "Picture format" :
+		k == PLAYER_INFO_ZOOM ? "Video Zoom" : "Subtitles");
 	Refresh(); // its width, the places of the icon and the title
 	shownAt = gettime();
 	SetVisible(true);

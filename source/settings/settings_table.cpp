@@ -149,7 +149,8 @@ const SettingDef settingTable[] = {
 	INT_R("nativeLoops", M, "Number of loops", nativeLoops, 1, 0, 9999, 0),
 	TXT("musicFolder", M, "Music folder", musicFolder, "", SET_PATH),
 	// DVD
-	INT_R("dvdMenu", D, "DVD Menu", dvdMenu, 1, -1000000, 12, 1),
+	INT_R("dvdMenu", D, "DVD Menu", dvdMenu, 0, -1000000, 12, 1),
+	INT_N("dvdMenuV", D, "DVD Menu version (an older file is set to Show once)", dvdMenuV, 1, SET_NEW_IF_LOST),
 	INT_L("dvdDisabled", D, "DVD Disabled", dvdDisabled, 1, L01, 1), // most Wii consoles (2008 and later) can't read DVD-Video
 	// Online Media
 	INT_F("onlineCacheFill", O, "Online Cache Fill %", onlineCacheFill, 20), // onlineReserve
@@ -385,6 +386,15 @@ void SettingsTableAfterLoad()
 		WiiSettings.subtitleVisibility = 0;
 		WiiSettings.subsV = 1;
 		printf("settings: Show subtitles of the old default, now Off (once)\n");
+	}
+	// the disc's menus work now: Show is the default, and a file saved
+	// before (Skip to Main Title, the old default, when the menus could not
+	// be used) gets Show once, then the choice stays
+	if(WiiSettings.dvdMenuV < 1)
+	{
+		printf("settings: DVD Menu %d of the old default, now Show (once)\n", WiiSettings.dvdMenu);
+		WiiSettings.dvdMenu = 0;
+		WiiSettings.dvdMenuV = 1;
 	}
 	if(WiiSettings.scrollV < 1)
 	{

@@ -35,6 +35,7 @@
 #include "pointer.h" // fileBrowserRows
 #include "songtitles.h"     // SongTagsLookup, SongTagsNeeded
 #include "utils/safesave.h" // SafeWriteFile, SafeLoadFile
+#include "dvdfolder.h" // DvdFolderFind: a DVD copied as a folder
 #include "threads.h" // ThreadStart, ThreadJoin (docs/THREADS.md)
 
 #define PARSESTACK (32*1024)
@@ -516,15 +517,37 @@ static bool ParseDirEntries()
 				continue;
 		}
 
+		// a DVD copied as a folder (VIDEO_TS): one video to play, named as
+		// its folder (user 09/12; dvdfolder.cpp)
+		char dvdRel[MAXPATHLEN], dvdShown[MAXJOLIET+1];
+		bool dvdItem = false;
+		if(S_ISDIR(filestat.st_mode) && shows->videos &&
+		   DvdFolderFind(browser.dir, entry->d_name, dvdRel, sizeof(dvdRel), dvdShown, sizeof(dvdShown)))
+		{
+			dvdItem = true;
+			filestat.st_mode = S_IFREG;
+			snprintf(ext, sizeof(ext), "ifo");
+		}
+
 		// add the entry
 		BROWSERENTRY *f_entry = AddEntryFiles();
 		if(f_entry)
 		{
-			f_entry->file = mem2_strdup(entry->d_name, MEM2_BROWSER);
+			f_entry->file = mem2_strdup(dvdItem ? dvdRel : entry->d_name, MEM2_BROWSER);
 			if(!f_entry->file) // no mem
 			{
 				DeleteEntryFiles(f_entry);
 				goto nomemParseDirEntries;
+			}
+			// its name in the list: a DVD folder as its folder, an .iso
+			// without the extension (user 08/12)
+			if(dvdItem)
+				f_entry->display = mem2_strdup(dvdShown, MEM2_BROWSER);
+			else if(!S_ISDIR(filestat.st_mode) && strcasecmp(ext, "iso") == 0)
+			{
+				snprintf(tmp, sizeof(tmp), "%s", entry->d_name);
+				StripExt(tmp);
+				f_entry->display = mem2_strdup(tmp, MEM2_BROWSER);
 			}
 			f_entry->length = filestat.st_size;
 #ifdef _DIRENT_HAVE_D_STAT
@@ -556,7 +579,10 @@ static bool ParseDirEntries()
 
 			/* Video mode thumbnails */
 			if(f_entry && WiiSettings.artwork && shows->artwork) {
-				GetFullPath(f_entry, entry->d_name);
+				if(dvdItem) // the movie folder's picture next to it: "Totoro.jpg"
+					snprintf(entry->d_name, sizeof(entry->d_name), "%s%s.x", browser.dir, dvdShown);
+				else
+					GetFullPath(f_entry, entry->d_name);
 			//	sprintf(art_disp, entry->d_name); // Copy display name
 			//	GetDisplay(f_entry, art_disp, 256);
 				/* Remove the extension. */

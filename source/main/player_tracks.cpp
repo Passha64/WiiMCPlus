@@ -20,6 +20,7 @@
 
 #include "wiimc.h"
 #include "player.h"
+#include "settings.h" // WiiSettings: the zoom of the video
 #include "utils/gettext.h"
 
 extern "C" void GX_SetFit(int mode); // mplayer/osdep/gx_supp.c
@@ -50,6 +51,24 @@ static const char *LanguageName(const char *code)
 	return code;
 }
 
+// the kind of a DVD's subtitle track as words (NULL: not said, or plain)
+static const char *SubKindName(int kind)
+{
+	switch(kind)
+	{
+		case 2:  return "large";
+		case 3:  return "for children";
+		case 5:  return "for the deaf";
+		case 6:  return "for the deaf, large";
+		case 7:  return "for the deaf, for children";
+		case 9:  return "forced";
+		case 13: return "commentary";
+		case 14: return "commentary, large";
+		case 15: return "commentary, for children";
+		default: return NULL;
+	}
+}
+
 int Player_GetTracks(int kind, PlayerTracks *t)
 {
 	char raw[PLAYER_TRACKS_MAX][48];
@@ -62,6 +81,15 @@ int Player_GetTracks(int kind, PlayerTracks *t)
 			snprintf(t->name[i], sizeof(t->name[i]), gettext("Track %d"), i + 1);
 		else
 			snprintf(t->name[i], sizeof(t->name[i]), "%s", isLang[i] ? LanguageName(raw[i]) : raw[i]);
+		// a DVD: what the track is for, when the disc says it and it is not
+		// plain subtitles (user 08/12: two "Italian", the disc's menu tells
+		// which is which)
+		const char *what = kind == PLAYER_TRACK_SUBS ? SubKindName(wiiSubKind(i)) : NULL;
+		if(what)
+		{
+			size_t l = strlen(t->name[i]);
+			snprintf(t->name[i] + l, sizeof(t->name[i]) - l, " (%s)", gettext(what));
+		}
 	}
 	return t->count;
 }
@@ -133,6 +161,13 @@ const char *Player_FitName(int fit)
 void Player_GetTrackLine(int kind, char *buf, int len)
 {
 	buf[0] = 0;
+	if(kind == PLAYER_INFO_ZOOM) // B + arrows (input.cpp): width x height, and how to undo it
+	{
+		int n = snprintf(buf, len, "%d%% x %d%% \xc2\xb7 ", (int)(WiiSettings.videoZoomHor * 100 + 0.5f),
+			(int)(WiiSettings.videoZoomVert * 100 + 0.5f));
+		snprintf(buf + n, len - n, "%s", gettext("B + A: back to 100%"));
+		return;
+	}
 	if(kind == PLAYER_INFO_FIT)
 	{
 		// "2 of 3": among the Formats of this video

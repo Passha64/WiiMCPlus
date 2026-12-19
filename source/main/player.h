@@ -71,13 +71,13 @@ void Player_Sync();                 // jump back 2 s, so audio and video line up
 // the Format button of the video bar, and for the window that says what
 // changed. Names are ready to show: the language in the menus' language
 // ("Italian"), the subtitle's file name, or "Track 2".
-enum { PLAYER_TRACK_AUDIO, PLAYER_TRACK_SUBS, PLAYER_INFO_FIT };
+enum { PLAYER_TRACK_AUDIO, PLAYER_TRACK_SUBS, PLAYER_INFO_FIT, PLAYER_INFO_ZOOM };
 #define PLAYER_TRACKS_MAX 16
 struct PlayerTracks
 {
 	int count;  // tracks of the file (subtitles: not counting "None")
 	int cur;    // the one in use, -1: none (subtitles off)
-	char name[PLAYER_TRACKS_MAX][48];
+	char name[PLAYER_TRACKS_MAX][64]; // a DVD adds what the track is for
 	bool known[PLAYER_TRACKS_MAX]; // a language or a file name, not just "Track 2"
 };
 int Player_GetTracks(int kind, PlayerTracks *t); // returns count

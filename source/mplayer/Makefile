@@ -126,6 +126,7 @@ SRCS_COMMON-$(LIBDV)                 += libmpcodecs/ad_libdv.c \
                                         libmpdemux/demux_rawdv.c
 SRCS_COMMON-$(LIBDVDCSS_INTERNAL)    += libdvdcss/css.c \
                                         libdvdcss/device.c \
+                                        libdvdcss/di_readahead.c \
                                         libdvdcss/error.c \
                                         libdvdcss/ioctl.c \
                                         libdvdcss/libdvdcss.c \
@@ -448,6 +449,7 @@ SRCS_COMMON = asxparser.c \
               libmpdemux/demux_mkv.c \
               libmpdemux/demux_mov.c \
               libmpdemux/demux_mpg.c \
+              libmpdemux/wii_cellpts.c \
               libmpdemux/demux_nsv.c \
               libmpdemux/demux_pva.c \
               libmpdemux/demux_rawaudio.c \

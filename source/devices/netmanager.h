@@ -92,10 +92,9 @@ NetPathState NetCheckPath(const char *host);
 typedef struct
 {
 	char host[128];
-	bool home;              // a server in the home network
-	unsigned long long netSince;    // waiting for the network/internet since (ticks), 0: not waiting
-	unsigned long long serverSince; // the server not answering since (ticks), 0: not yet
-	int tries;              // tries spent on the server
+	unsigned long long networkMissingSince; // the network or the internet missing since (ticks), 0: not missing
+	unsigned long long serverSilentSince;   // the server not answering since (ticks), 0: not yet
+	int serverTries;                        // tries spent on the server
 } NetRetry;
 
 typedef enum
@@ -115,10 +114,11 @@ typedef enum
 
 // one lost connection: Begin, then NetRetryWait after every failed try
 // (it sleeps as the rule says and returns what to do), End when connected
-// again or given up. stop: the player is closing (may be NULL)
-void NetRetryBegin(NetRetry *r, const char *host);
-NetRetryResult NetRetryWait(NetRetry *r, bool (*stop)(void));
-void NetRetryEnd(NetRetry *r);
+// again or given up. playerIsStopping: true when the player is closing
+// (B, Home, the file ended)
+void NetRetryBegin(NetRetry *retry, const char *host);
+NetRetryResult NetRetryWait(NetRetry *retry, bool (*playerIsStopping)(void));
+void NetRetryEnd(NetRetry *retry);
 
 // one try of a player (http.c, network.c): the server's answer to a new
 // connection is waited for at most 8 s, then its socket is closed and the

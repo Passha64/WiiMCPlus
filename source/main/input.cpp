@@ -406,12 +406,22 @@ static void ResizeKeys(u16 held)
 	else if(h & (WPAD_BUTTON_DOWN | WPAD_CLASSIC_BUTTON_DOWN) || held & PAD_BUTTON_DOWN)
 		{ key = 4; y = -0.003F; }
 
+	// B + A: the zoom back to 100% x 100% (user 07/12: there was no way back)
+	if(userInput[0].wpad->btns_d & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A))
+	{
+		MPlayerResize(1.0f - WiiSettings.videoZoomHor, 1.0f - WiiSettings.videoZoomVert);
+		if(infoPopup) infoPopup->ShowTrack(PLAYER_INFO_ZOOM);
+		return;
+	}
+
 	bool pressed = key != 0 && key != rep.key;
 	if(!KeyRepeatUpdate(&rep, key))
 		return;
 	MPlayerResize(x, y);
 	if(pressed)
 		MPlayerResize(x, y); // the second step of a press (as before)
+	// the zoom now, for 2 s (user 07/12: one did not know how much)
+	if(infoPopup) infoPopup->ShowTrack(PLAYER_INFO_ZOOM);
 }
 
 void MPlayerInput()
@@ -429,6 +439,22 @@ void MPlayerInput()
 		//printf("test pointer: %d", point_on);
 	} else
 		point_on = false;
+
+	// a button of a DVD's menu chosen: the pointer was on the screen, and the
+	// bar came up over the short pieces before the film (user 07/12). For 5 s
+	// after the menu the pointer alone does not show it; a key does
+	static bool wasDVDMenu = false;
+	static u64 leftDVDMenu = 0;
+	if(wasDVDMenu && !inDVDMenu)
+		leftDVDMenu = gettime();
+	wasDVDMenu = inDVDMenu;
+	if(leftDVDMenu)
+	{
+		if(userInput[0].wpad->btns_d || diff_usec(leftDVDMenu, gettime()) > 5000000)
+			leftDVDMenu = 0;
+		else
+			ir = false;
+	}
 
 	// The A button is used to switch between port 1 and 2, menu enables all
 	u16 down = PAD_ButtonsDown(cur_chan);
@@ -543,7 +569,8 @@ void MPlayerInput()
 		if(scrub.dir != 0)
 			ir = true; // the bar stays on the screen and shows where it goes
 
-		if(userInput[0].wpad->btns_d & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A) || down & PAD_BUTTON_A || userInput[0].cpad.data.down & CTR_BUTTON_A)
+		if((!remoteB && userInput[0].wpad->btns_d & (WPAD_BUTTON_A | WPAD_CLASSIC_BUTTON_A)) || // B + A: the zoom back to 100% (ResizeKeys)
+			down & PAD_BUTTON_A || userInput[0].cpad.data.down & CTR_BUTTON_A)
 		{
 			// Hack to allow people to unpause while the OSD GUI is visible by
 			// pointing above the button bar and pressing A

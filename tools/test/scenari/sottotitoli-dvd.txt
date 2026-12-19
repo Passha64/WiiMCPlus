@@ -1,0 +1,21 @@
+descrizione Sottotitoli DVD (immagini, spudec) disegnati nel livello dei sottotitoli e non nel fotogramma (utente 07/12: con i sottotitoli in inglese non si vedevano). Media: MEDIA=/srv/prove-vobsub (dvdsub.vob da make_dvdsub.py: barra bianca in basso 1-25 s, barra piccola in alto 31-55 s)
+durata 90
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione subtitleVisibility 1
+impostazione subsV 2
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi A
+aspetta-log 30000 player: opening over
+aspetta 4000
+foto sotto
+aspetta 25000
+foto sopra
+fine
+atteso Playing smb1:/dvdsub.vob

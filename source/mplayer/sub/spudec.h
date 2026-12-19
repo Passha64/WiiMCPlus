@@ -35,6 +35,8 @@ int spudec_visible(void *this); // check if spu is visible
 void spudec_set_font_factor(void * this, double factor); // sets the equivalent to ffactor
 void spudec_set_hw_spu(void *this, const vo_functions_t *hw_spu);
 int spudec_changed(void *this);
+int spudec_wii_menu_picture(void *this, int *x, int *y, int *w, int *h, unsigned char **pix, unsigned char pal[4], unsigned char alpha[4], unsigned int *serial);
+int spudec_wii_picture(void *this, int *changed, int *x, int *y, int *w, int *h, int *stride, unsigned char **img, unsigned char **aimg, int *fw, int *fh);
 void spudec_calc_bbox(void *me, unsigned int dxs, unsigned int dys, unsigned int* bbox);
 void spudec_set_forced_subs_only(void * const this, const unsigned int flag);
 void spudec_set_paletted(void *this, const uint8_t *pal_img, int stride,

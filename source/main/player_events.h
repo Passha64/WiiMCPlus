@@ -60,6 +60,7 @@ void HideLoadingAction(void);
 void LoadingStatusConnecting(const char *host);
 void LoadingStatusConnected(void);
 void LoadingStatusBytes(unsigned int bytes);
+void LoadingStatusDiscKeys(int part, int parts); // a DVD's keys being read (libdvdread)
 
 // State of the network file while it plays (after the opening), for the
 // music player and the strip: with music the GUI draws, so MPlayer must not

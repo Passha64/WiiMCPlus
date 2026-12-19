@@ -965,6 +965,41 @@ uint16_t dvdnav_spu_stream_to_lang(dvdnav_t *this, uint8_t stream) {
   return attr.lang_code;
 }
 
+/* WiiMC+: what the disc says of a subtitle track besides its language (user
+ * 08/12: three tracks "it", told apart only as Italiano 1/2/3): its kind
+ * (code extension: 1 normal, 2 big, 3 children, 5-7 captions, 9 forced,
+ * 13-15 director's comments) and the four pictures it is drawn for */
+// WiiMC+: how many audio tracks the program chain now played declares (a
+// still menu may have none: the player must not wait for a sound), -1 unknown
+int dvdnav_wii_pgc_audio_count(dvdnav_t *this) {
+  int i, n = 0;
+  if(!this->started)
+    return -1;
+  pthread_mutex_lock(&this->vm_lock);
+  if(!this->vm->state.pgc) {
+    pthread_mutex_unlock(&this->vm_lock);
+    return -1;
+  }
+  for(i = 0; i < 8; i++)
+    if(this->vm->state.pgc->audio_control[i] & (1<<15))
+      n++;
+  pthread_mutex_unlock(&this->vm_lock);
+  return n;
+}
+
+int dvdnav_spu_stream_info(dvdnav_t *this, uint8_t stream, int *kind, int *ext, uint32_t *control) {
+  subp_attr_t attr;
+  if(!this->started || stream >= 32)
+    return 0;
+  pthread_mutex_lock(&this->vm_lock);
+  attr = vm_get_subp_attr(this->vm, stream);
+  *control = this->vm->state.pgc ? this->vm->state.pgc->subp_control[stream] : 0;
+  pthread_mutex_unlock(&this->vm_lock);
+  *kind = attr.code_extension;
+  *ext = attr.lang_extension;
+  return 1;
+}
+
 int8_t dvdnav_get_audio_logical_stream(dvdnav_t *this, uint8_t audio_num) {
   int8_t       retval;
 

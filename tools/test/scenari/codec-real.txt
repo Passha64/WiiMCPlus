@@ -1,0 +1,35 @@
+descrizione RealVideo 1 e 2 (.rm, audio RealAudio 14.4) da SMB, con i messaggi del decoder (debug 3). Media: MEDIA=/srv/prove-rm
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione debug 3
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+segna file 1
+punta-riga 1
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 player: opening over
+aspetta 6000
+foto rv1
+premi B
+aspetta 4000
+segna file 2
+punta-riga 2
+aspetta 500
+premi A
+puntatore-via
+aspetta-log 30000 player: opening over
+aspetta 6000
+foto rv2
+premi B
+aspetta 3000
+fine
+atteso Selected video codec: [ffrv10]
+atteso Selected video codec: [ffrv20]

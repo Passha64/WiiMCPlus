@@ -1,0 +1,17 @@
+descrizione Un video normale da SMB lento (30 ms a risposta): la velocità della lettura nel log ogni 10 s. Media: MEDIA=/srv/prove-rete (Test velocita rete.avi)
+durata 200
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+host lenta smb 30
+puntatore-via
+aspetta 3000
+premi A
+aspetta-log 60000 player: opening over
+aspetta 45000
+foto video
+fine

@@ -61,6 +61,19 @@ void ScreenAreaOrtho(Mtx44 p)
 	guOrtho(p, top, bottom, left, right, 0, 300);
 }
 
+// a point of the whole picture (0..1 of its width and height) in the menu's
+// own units, as the menu's drawing places it (ScreenAreaOrtho): the
+// subtitles' layer is drawn that way (vo_gekko.c, a disc's menu laid on the
+// video, user 08/12: its writings were smaller and off the video's)
+extern "C" void ScreenAreaPictureToMenu(float fx, float fy, float *mx, float *my)
+{
+	float l, t, w, h;
+	Area(&l, &t, &w, &h);
+	float W = screenwidth, H = screenheight;
+	*mx = (fx * W - l) * W / w;
+	*my = (fy * H - t) * H / h;
+}
+
 void ScreenAreaApplyIfChanged()
 {
 	if(!areaChanged)

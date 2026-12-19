@@ -85,6 +85,7 @@
 #include "libmpcodecs/vd.h"
 #include "libmpcodecs/vf.h"
 #include "libmpdemux/demuxer.h"
+#include "libmpdemux/wii_cellpts.h"
 #include "libmpdemux/stheader.h"
 #include "sub/font_load.h"
 #include "sub/sub.h"
@@ -435,6 +436,7 @@ double vout_time_usage;
 static double audio_time_usage;
 static int total_time_usage_start;
 static int total_frame_cnt;
+unsigned long long wii_read_us; // time in video_read_frame (the DVD menus' log)
 static int drop_frame_cnt; // total number of dropped frames
 int benchmark;
 
@@ -2199,16 +2201,30 @@ double wiiGetDownloadedEnd()
 // a Flipnote that repeats (libavformat/flipnote.c): its times keep growing
 // turn after turn; the menu sees and asks for times within the turn
 extern double ff_flipnote_loop_length;
+// a DVD still (mp_dvdnav_restore_smpi): the disc is not read, its time stays
+// at the still's start; the time shown goes on with the picture's
+static int nav_still_on;           // in a still now
+static double nav_still_t0;        // the disc's time when it began
+static double nav_still_p0;        // the picture's time then
 static double wii_current_time(void)
 {
 	double t = demuxer_get_current_time(mpctx->demuxer);
+	if(nav_still_on && mpctx->sh_video && mpctx->stream && mpctx->stream->type == STREAMTYPE_DVDNAV)
+	{
+		double s = nav_still_t0 + (mpctx->sh_video->pts - nav_still_p0);
+		if(s > t)
+			t = s;
+	}
 	if(ff_flipnote_loop_length > 0)
 		t = fmod(t, ff_flipnote_loop_length);
 	return t;
 }
 
+static int dvdnav_synced; // the step of sound and picture at a DVD film's start checked (wii_dvdnav_film_tick)
+
 static void wiiSeek(int sec, int mode)
 {
+	dvdnav_synced = 1; // a jump: the step is measured across it, not checked (user 08/12: -14 s)
 	if(!playing_file || controlledbygui == 2)
 		return;
 
@@ -2268,6 +2284,7 @@ static int wii_av_hold = 0;           // a new file: no sound until its first pi
 extern int wii_hls_active; // stream_hls.c
 static unsigned int wii_file_start_ms = 0; // when the current file started playing
 static unsigned int wii_av_hold_ms = 0;
+static int wii_av_hold_frames = -1;  // a DVD film after its menu: no sound until a picture after this count
 //rumble
 //bool timerRumbleEnable = false;
 //bool rumbleRandEnable = false;
@@ -2669,9 +2686,327 @@ static mp_image_t *mp_dvdnav_copy_mpi(mp_image_t *to_mpi,
     return mpi;
 }
 
+bool wiiInDVDMenu();
+// the film started from the disc's menu (user 08/12): the audio and the
+// subtitles chosen in that menu, and the sound in step with the picture
+static int dvdnav_want_aid = -1;    // the disc's audio, once its stream is read
+static int dvdnav_want_sid = -1;    // the disc's subtitles
+static int dvdnav_want_forced;      // they are the forced ones of the audio's language
+static unsigned dvdnav_film_ms;     // when the film came from the menu (0: no)
+
+static int dvdsub_want_take(MPContext *ctx)
+{
+    int sid = dvdnav_want_sid;
+    if (sid < 0 || !ctx->sh_video)
+        return 0;
+    if (dvdsub_id == sid)
+        return 1;
+    if (mp_property_do("sub_demux", M_PROPERTY_SET, &sid, ctx) != M_PROPERTY_OK || sid < 0)
+        return 0;
+    wii_forced_pos = -1;
+    if (dvdnav_want_forced) // "none" in the list brings them back
+        wii_forced_pos = mpctx->global_sub_pos;
+    printf("dvdnav: subtitles %d, %s (now %d)\n", dvdnav_want_sid,
+           dvdnav_want_forced ? "the forced ones of the audio's language" : "chosen in the disc's menu", dvdsub_id);
+    return 1;
+}
+
+// every turn of the playing loop (wii_guard)
+static void wii_dvdnav_film_tick(unsigned now)
+{
+    unsigned t;
+    if (!dvdnav_film_ms || !mpctx->stream || mpctx->stream->type != STREAMTYPE_DVDNAV)
+        return;
+    if (mpctx->osd_function == OSD_PAUSE)
+        return;
+    if (wiiInDVDMenu() && dvdnav_want_aid < 0) {
+        printf("dvdnav: back in a menu, the film's checks dropped\n");
+        dvdnav_film_ms = 0;
+        return;
+    }
+    t = now - dvdnav_film_ms;
+    if (dvdnav_want_sid >= 0 && (dvdsub_want_take(mpctx) || t > 10000))
+        dvdnav_want_sid = -1;
+    if (dvdnav_want_aid >= 0 && mpctx->d_audio) {
+        int aid = dvdnav_want_aid;
+        if (mpctx->d_audio->id == aid)
+            dvdnav_want_aid = -1;
+        else if (mpctx->demuxer && aid < MAX_A_STREAMS && mpctx->demuxer->a_streams[aid]) {
+            // the film's tracks are read: the one of the disc's menu. As
+            // "switch_audio" does, without asking the demuxer: MPEG-PS changes
+            // only among the tracks it has counted, and at the start of the
+            // film it had counted one (user 08/12: no change, English)
+            sh_audio_t *sh2 = mpctx->demuxer->a_streams[aid];
+            uninit_player(INITIALIZED_AO | INITIALIZED_ACODEC);
+            mpctx->d_audio->id = aid;
+            mpctx->d_audio->sh = sh2;
+            ds_free_packs(mpctx->d_audio);
+            sh2->ds = mpctx->d_audio;
+            mpctx->sh_audio = sh2;
+            audio_id = aid;
+            reinit_audio_chain();
+            printf("dvdnav: audio %d, chosen in the disc's menu (now %d)\n", dvdnav_want_aid, mpctx->d_audio->id);
+            if (mpctx->d_audio->id == dvdnav_want_aid) {
+                dvdnav_want_aid = -1;
+                dvdnav_film_ms = now ? now : 1; // the step checked after the change
+                dvdnav_synced = 0;
+                return;
+            }
+        }
+        if (t > 10000) {
+            printf("dvdnav: audio %d of the disc's menu never read\n", dvdnav_want_aid);
+            dvdnav_want_aid = -1;
+        }
+        if (dvdnav_want_aid >= 0)
+            return;
+    }
+    // the sound ahead of the picture at the start of the film (user 07/12
+    // and 08/12: sound on the black screen, the picture late after): a jump
+    // back puts them together, as a seek by hand did
+    if (!dvdnav_synced && t > 15000)
+        dvdnav_synced = 1; // in step all along
+    if (!dvdnav_synced && t > 1500 && !wiiInDVDMenu() && mpctx->sh_audio && mpctx->sh_video && mpctx->audio_out) {
+        double a = playing_audio_pts(mpctx->sh_audio, mpctx->d_audio, mpctx->audio_out);
+        double v = mpctx->sh_video->pts;
+        if (a != MP_NOPTS_VALUE && v != MP_NOPTS_VALUE && fabs(v - a) > 0.3) {
+            dvdnav_synced = 1;
+            // no jump (user 08/12: the jump was seen every time): only the log
+            printf("dvdnav: the film after a menu, picture %+.2f s from the sound (no jump)\n", v - a);
+        }
+    }
+    if (dvdnav_synced && dvdnav_want_aid < 0 && dvdnav_want_sid < 0)
+        dvdnav_film_ms = 0;
+}
+
+// diagnostics (user 08/12, "The Lion King": at the Disney intro and the
+// film's start the picture stood still for seconds while the sound went on):
+// a frame waited for more than 1 s, and why
+static void wii_frame_waits_log(int waiting)
+{
+    static unsigned since;
+    static int told;
+    unsigned now = GetTimerMS();
+    if (!waiting || !mpctx->sh_video) {
+        since = 0;
+        told = 0;
+        return;
+    }
+    if (!since)
+        since = now ? now : 1;
+    if (!told && now - since > 1000 && mpctx->stream && mpctx->stream->type == STREAMTYPE_DVDNAV) {
+        double off_p = 0, off_s = 0, a = MP_NOPTS_VALUE;
+        int act = 0;
+        told = 1;
+        wii_cellpts_state(&off_p, &off_s, &act);
+        if (mpctx->sh_audio && mpctx->audio_out)
+            a = playing_audio_pts(mpctx->sh_audio, mpctx->d_audio, mpctx->audio_out);
+        printf("wii: a frame waits %u ms: picture %.2f s, sound %.2f s, delay %.2f, frame time %.3f (fps %.3f), cell moves picture %+.2f sound %+.2f%s\n",
+               now - since, mpctx->sh_video->pts, a == MP_NOPTS_VALUE ? -1.0 : a, mpctx->delay,
+               mpctx->time_frame, mpctx->sh_video->fps, off_p, off_s, act ? " (film going on)" : "");
+    }
+}
+
+void wii_menu_spu_highlight(uint32_t palette, int sx, int sy, int ex, int ey,
+                            const unsigned int *clut, unsigned int clut_serial); // vo_gekko.c
+int wii_menu_spu_update(void);
+void wii_menu_spu_off(void);
+
+/* A disc's menu (user 08/12): the picture of its buttons comes in a
+   subtitle stream of the menu, read whatever the subtitles of the settings
+   (off, or another track): in a menu the subtitles' stream is the menu's,
+   out of it the one there was before comes back */
+static int menu_sub_forced;          // the subtitles' stream is the menu's
+static int menu_sub_id, menu_saved_id;
+static void *menu_saved_sh;
+static stream_t *menu_sub_stream;
+
+static void wii_menu_sub_take(MPContext *ctx)
+{
+    demux_stream_t *ds = ctx->d_sub;
+    int id;
+    if (!ds || !ctx->demuxer)
+        return;
+    if (menu_sub_stream != ctx->stream) { // another file
+        menu_sub_stream = ctx->stream;
+        menu_sub_forced = 0;
+    }
+    id = mp_dvdnav_menu_spu_stream(ctx->stream);
+    if (id < 0 || id >= MAX_S_STREAMS)
+        return;
+    if (!menu_sub_forced) {
+        menu_saved_id = ds->id;
+        menu_saved_sh = ds->sh;
+        menu_sub_forced = 1;
+        menu_sub_id = -3;
+    }
+    if (ds->id != id || menu_sub_id != id) {
+        printf("dvdnav: a menu: its buttons' picture from stream %d (subtitles now %d, back after the menu)\n",
+               id, menu_saved_id);
+        ds->id = id;
+        ds->sh = ctx->demuxer->s_streams[id];
+        menu_sub_id = id;
+        // its packets already read are kept (the demuxer took them from the
+        // menu's start: wii_dvdnav_menu_sid)
+    }
+    // a still menu shows no more frames: its picture is taken here too
+    if (ctx->sh_video)
+        update_subtitles(ctx->sh_video, ctx->sh_video->pts, ds, 0);
+}
+
+/* A disc's menu without any sound after the film (user 09/12, "Si alza il
+   vento": back in its still menu after 40 minutes, the player waited for
+   the film's sound in a menu that has none: 4 MB of pictures piled up at
+   every jump, one picture shown in 4 s, the buttons failed). Its sound is
+   closed; the track stays chosen and opens again when its packets come */
+/* "No sound came" means none taken for 2 s, not none waiting now: in a
+   moving menu with its music (Shrek) the picture can be a second behind,
+   1 MB of it waiting while the sound read so far was all played: the sound
+   was closed and opened again, a gap in the music, the menu jerking */
+static int nosound_pack_no = -1;   // the sound's packets taken when last seen
+static unsigned nosound_last_ms;   // when one was last taken
+static void wii_menu_no_sound(MPContext *ctx, int declared_none)
+{
+    if (!ctx->sh_audio || !ctx->d_audio || !ctx->d_video)
+        return;
+    if (ctx->d_audio->pack_no != nosound_pack_no) {
+        nosound_pack_no = ctx->d_audio->pack_no;
+        nosound_last_ms = GetTimerMS();
+    }
+    if (ctx->d_audio->first && !declared_none)
+        return;
+    if (!declared_none && !ctx->d_audio->eof &&
+        (ctx->d_video->bytes < 1024 * 1024 || GetTimerMS() - nosound_last_ms < 2000))
+        return;
+    printf("dvdnav: a menu without sound: the sound closed (%s, track %d, %d KB of picture waiting, audio eof %d)\n",
+           declared_none ? "the menu has no audio track" : "no sound came",
+           ctx->d_audio->id, ctx->d_video->bytes / 1024, ctx->d_audio->eof);
+    uninit_player(INITIALIZED_AO | INITIALIZED_ACODEC);
+    ds_free_packs(ctx->d_audio);
+    ctx->d_audio->sh = NULL; // set again by the demuxer when the track's packets come
+    ctx->sh_audio = NULL;
+    ctx->d_audio->eof = 0;
+    ctx->delay = 0;
+    ctx->time_frame = 0;
+}
+
+static void wii_menu_sub_leave(MPContext *ctx)
+{
+    demux_stream_t *ds = ctx->d_sub;
+    if (!menu_sub_forced)
+        return;
+    menu_sub_forced = 0;
+    wii_menu_spu_off();
+    if (menu_sub_stream != ctx->stream || !ds)
+        return;
+    if (ds->id == menu_sub_id) { // nobody chose other subtitles meanwhile
+        ds->id = menu_saved_id;
+        ds->sh = menu_saved_sh;
+        ds_free_packs(ds);
+        if (vo_spudec)
+            spudec_reset(vo_spudec);
+        printf("dvdnav: out of the menu: subtitles back to %d\n", menu_saved_id);
+    }
+}
+
+/* A DVD's scene: when it began (the picture's time), to tell "back" to the
+   start of the scene from "back" to the scene before (user 08/12) */
+static int wii_hitch_reset; // defined below (the log of the held pictures)
+static volatile int wii_dvd_scene_request; // -1, +1 (wiiDVDScene)
+static int scene_title = -1, scene_part = -1;
+static double scene_start_pts;
+static unsigned scene_checked;
+// after a move by the bar: 1 the disc moved, the player not yet started again
+// there; 2 started again, the scene's start is the first picture decoded
+// (user 08/12, the log: "716.8 s into the scene" 3 s after a move, the old
+// picture's time taken as the start: "back" would never reach the scene before)
+static int scene_pending;
+static unsigned scene_pending_ms;
+
+static void wii_dvd_scene_tick(MPContext *ctx)
+{
+    int t, p;
+    unsigned now = GetTimerMS();
+    if (!ctx->stream || ctx->stream->type != STREAMTYPE_DVDNAV || !ctx->sh_video)
+        return;
+    if (scene_pending) {
+        if (scene_pending == 1 && now - scene_pending_ms > 3000)
+            scene_pending = 2; // no start again seen: the pictures from now
+        if (scene_pending == 2 && ctx->sh_video->num_frames_decoded > 0) {
+            scene_pending = 0;
+            mp_dvdnav_title_part(ctx->stream, &scene_title, &scene_part);
+            scene_start_pts = ctx->sh_video->pts;
+        }
+        return;
+    }
+    if (now - scene_checked < 250)
+        return;
+    scene_checked = now;
+    mp_dvdnav_title_part(ctx->stream, &t, &p);
+    if (t != scene_title || p != scene_part) {
+        scene_title = t;
+        scene_part = p;
+        scene_start_pts = ctx->sh_video->pts;
+    }
+}
+
+// as a seek: the disc moved by dvdnav, the player starts again from there
+static void wii_dvd_scene(MPContext *ctx, int dir)
+{
+    double in_scene;
+    if (!ctx->stream || ctx->stream->type != STREAMTYPE_DVDNAV || !ctx->demuxer)
+        return;
+    if (wiiInDVDMenu()) {
+        printf("dvdnav: scene %+d: in a menu, nothing\n", dir);
+        return;
+    }
+    in_scene = ctx->sh_video ? ctx->sh_video->pts - scene_start_pts : 0;
+    // a press before the scene moved to has started (its first picture):
+    // still its start, so a second "back" goes to the scene before (user
+    // 09/12: pressed again quickly, the same scene started over)
+    if (scene_pending || in_scene < 0)
+        in_scene = 0;
+    // a move not shown yet (pressed again quickly): the scene moved to is the
+    // one being read, its time 0 (user 09/12: next pressed quickly stayed at
+    // the same place, the time shown was still the old scene's)
+    if (!mp_dvdnav_scene(ctx->stream, dir, in_scene,
+                         scene_pending ? -1.0 : demuxer_get_current_time(ctx->demuxer)))
+        return;
+    demux_flush(ctx->demuxer); // what was read before the move
+    demux_control(ctx->demuxer, DEMUXER_CTRL_RESYNC, NULL);
+    if (ctx->sh_video)
+        resync_video_stream(ctx->sh_video);
+    if (ctx->sh_audio)
+        resync_audio_stream(ctx->sh_audio);
+    wii_hitch_reset = 1;
+    wii_cellpts_reset();
+    scene_pending_ms = GetTimerMS();
+    scene_pending = 1; // its start: the first picture after the player starts again there
+    if (ctx->sh_video) {
+        if (vo_config_count)
+            ctx->video_out->control(VOCTRL_RESET, NULL);
+        ctx->num_buffered_frames = 0;
+        ctx->delay = 0;
+        ctx->time_frame = 0;
+        update_subtitles(ctx->sh_video, ctx->sh_video->pts, ctx->d_sub, 1);
+    }
+    if (ctx->sh_audio)
+        ctx->audio_out->reset();
+}
+
 static void mp_dvdnav_reset_stream(MPContext *ctx)
 {
-    if (ctx->sh_video) {
+    extern int wii_dvdnav_seamless; // stream_dvdnav.c
+    if (!wiiInDVDMenu())
+        wii_menu_sub_leave(ctx); // before the film chooses its subtitles
+    // the film going on into its next cell by itself: sound and picture go
+    // on, their times follow (wii_cellpts.c; user 08/12: every cell change
+    // threw the sound away, ~1.3 s off and chased for half a minute)
+    int goes_on = wii_dvdnav_seamless && !wiiInDVDMenu() && ctx->sh_video;
+    if (!goes_on)
+        wii_cellpts_reset();
+    if (!goes_on && scene_pending == 1)
+        scene_pending = 2; // a scene moved to by the bar: its pictures from now
+    if (ctx->sh_video && !goes_on) {
         // clear video pts
         ctx->d_video->pts       = 0.0f;
         ctx->sh_video->pts      = 0.0f;
@@ -2686,7 +3021,7 @@ static void mp_dvdnav_reset_stream(MPContext *ctx)
         ctx->demuxer->stream_pts = MP_NOPTS_VALUE;
     }
 
-    if (ctx->sh_audio) {
+    if (ctx->sh_audio && !goes_on) {
         // free audio packets and reset
         ds_free_packs(ctx->d_audio);
         audio_delay -= ctx->sh_audio->stream_delay;
@@ -2696,6 +3031,112 @@ static void mp_dvdnav_reset_stream(MPContext *ctx)
     }
 
     audio_delay = 0.0f;
+    // the language of the audio in the settings, as dvd:// does when it opens:
+    // with the disc's menu the film comes after, as a new title, and its first
+    // track played (user 07/12: Spanish chosen, the film started in English)
+    // once each time the film comes from a menu: a track chosen by hand
+    // stays at the next change of scene
+    static int lang_pending = 1;
+    static stream_t *lang_stream;
+    if (lang_stream != ctx->stream) {
+        lang_stream = ctx->stream;
+        lang_pending = 1;
+    }
+    if (wiiInDVDMenu()) {
+        lang_pending = 1;
+        // a menu that declares no sound: the film's closed at once, before
+        // the player reads ahead looking for it (user 09/12: the scenes menu
+        // stayed blue ~2 s, only its buttons drawn, while 4 MB were read)
+        if (mp_dvdnav_audio_count(ctx->stream) == 0)
+            wii_menu_no_sound(ctx, 1);
+        // the menu's own sound: after a film heard in another language its
+        // track may not be in the menu, and the picture waited for a sound
+        // that never came (user 08/12: SpongeBob, episodes menu empty after
+        // an episode in Spanish)
+        int aid = mp_dvdnav_active_aid(ctx->stream);
+        if (ctx->d_audio && aid >= 0 && aid != ctx->d_audio->id) {
+            printf("dvdnav: a menu: its audio %d (now %d)\n", aid, ctx->d_audio->id);
+            audio_id = aid;
+            dvdnav_want_sid = -1;
+            if (ctx->sh_audio) {
+                dvdnav_want_aid = aid;
+                dvdnav_film_ms = GetTimerMS();
+                if (!dvdnav_film_ms)
+                    dvdnav_film_ms = 1;
+                dvdnav_synced = 1; // no jump in a menu
+            } else
+                ctx->d_audio->id = aid;
+        }
+    } else if (lang_pending && ctx->d_audio) {
+        // the disc's own choice first (its menu of languages), else the
+        // language of the settings
+        int aid = mp_dvdnav_active_aid(ctx->stream);
+        if (ctx->sh_video && !goes_on) {
+            // the film after a menu starts as after a seek: the picture
+            // read in the menu thrown away, the timing from zero (user 08/12,
+            // "The Lion King": a menu without pictures after the Disney intro
+            // left 4 MB of old picture and the timing 12.7 s off; the picture
+            // waited ~1 s at every frame for minutes; a seek mended it)
+            int kb = ctx->d_video ? ctx->d_video->bytes / 1024 : 0;
+            if (ctx->d_video)
+                ds_free_packs(ctx->d_video);
+            printf("dvdnav: the film after a menu starts clean: %d KB of old picture dropped, timing %.2f -> 0\n",
+                   kb, ctx->delay);
+            ctx->num_buffered_frames = 0;
+            ctx->delay = 0;
+            ctx->time_frame = 0;
+        }
+        const char *from = "the disc";
+        if (aid < 0 && audio_lang) {
+            aid = mp_dvdnav_aid_from_lang(ctx->stream, audio_lang);
+            from = "the settings";
+        }
+        printf("dvdnav: the film after a menu: audio %d from %s (playing before: %d)\n", aid, from, ctx->d_audio->id);
+        if (aid >= 0)
+            lang_pending = 0; // found (a scene without the languages yet: the next)
+        dvdnav_want_aid = -1;
+        dvdnav_want_sid = -1;
+        if (aid >= 0) {
+            // the film started from the menu: its sound and picture checked
+            // in a moment (wii_dvdnav_film_tick)
+            dvdnav_film_ms = GetTimerMS();
+            if (!dvdnav_film_ms)
+                dvdnav_film_ms = 1;
+            dvdnav_synced = 0;
+            // sound and picture start together, as a new file (user 08/12:
+            // the sound came on the black screen, the picture late after):
+            // no sound until the film's first picture is decoded
+            if (ctx->sh_video && ctx->sh_audio) {
+                wii_av_hold = 1;
+                wii_av_hold_ms = GetTimerMS();
+                wii_av_hold_frames = total_frame_cnt;
+                printf("dvdnav: the film's sound waits for its first picture\n");
+            }
+        }
+        if (aid >= 0 && aid != ctx->d_audio->id) {
+            audio_id = aid;
+            if (ctx->sh_audio)
+                dvdnav_want_aid = aid; // the film's tracks are not read yet: in a moment
+            else
+                ctx->d_audio->id = aid; // taken when the film's audio appears
+        }
+        dvdnav_want_forced = 0;
+        if (aid >= 0) {
+            int sid = mp_dvdnav_active_sid(ctx->stream);
+            if (sid >= 0)
+                dvdnav_want_sid = sid;
+            else if (!wiiSubsShow()) {
+                // no subtitles: the disc's forced ones in the audio's
+                // language, if it has a track of them (user 09/12)
+                sid = mp_dvdnav_forced_sid(ctx->stream, aid);
+                if (sid >= 0) {
+                    dvdnav_want_sid = sid;
+                    dvdnav_want_forced = 1;
+                }
+                printf("dvdnav: forced subtitles for audio %d: %d\n", aid, sid);
+            }
+        }
+    }
     mpctx->sub_counts[SUB_SOURCE_DEMUX] = mp_dvdnav_number_of_subs(mpctx->stream);
     if (dvdsub_lang && dvdsub_id == dvdsub_lang_id) {
         dvdsub_lang_id = mp_dvdnav_sid_from_lang(ctx->stream, dvdsub_lang);
@@ -2704,10 +3145,22 @@ static void mp_dvdnav_reset_stream(MPContext *ctx)
             select_subtitle(ctx);
         }
     }
+    // the subtitles chosen in the disc's menu (select_subtitle above would
+    // follow the settings: off, and the disc's choice was lost, user 08/12)
+    if (dvdsub_want_take(ctx))
+        dvdnav_want_sid = -1;
 
     // clear all EOF related flags
     ctx->d_video->eof = ctx->d_audio->eof = ctx->stream->eof = 0;
 }
+
+/* A still: its last picture comes out of the decoder only when its packet is
+ * given again (the decoder holds one picture back). Once it came out it is
+ * shown again as it is: decoding the packet at every frame cost the Wii
+ * ~20 ms, more than a frame of a 59.94 fps still, which then lasted more than
+ * twice as long, the decoder complaining at every frame. */
+static int nav_still_refed;  // the packet was given again for this frame
+static int nav_still_ready;  // the still's picture is in nav_smpi
 
 /**
  * @brief Restore last decoded DVDNAV (still frame).
@@ -2728,11 +3181,22 @@ static mp_image_t *mp_dvdnav_restore_smpi(int *in_size,
         mp_dvdnav_cell_has_changed(mpctx->stream, 1);
     }
 
+    nav_still_refed = 0;
+    if (*in_size >= 0) {
+        nav_still_ready = 0; // new pictures from the disc
+        nav_still_on = 0;
+    }
     if (*in_size < 0) {
         float len;
 
+        if (!nav_still_on) { // the time shown goes on from here (wii_current_time)
+            nav_still_t0 = demuxer_get_current_time(mpctx->demuxer);
+            nav_still_p0 = mpctx->sh_video->pts;
+            nav_still_on = 1;
+        }
+
         // display still frame, if any
-        if (mpctx->nav_smpi && !mpctx->nav_buffer)
+        if (mpctx->nav_smpi && (nav_still_ready || !mpctx->nav_buffer))
             decoded_frame = mpctx->nav_smpi;
 
         // increment video frame: continue playing after still frame
@@ -2744,7 +3208,8 @@ static mp_image_t *mp_dvdnav_restore_smpi(int *in_size,
         }
         mpctx->sh_video->pts += 1 / mpctx->sh_video->fps;
 
-        if (mpctx->nav_buffer) {
+        if (!decoded_frame && mpctx->nav_buffer) {
+            nav_still_refed = 1;
             *start   = mpctx->nav_start;
             *in_size = mpctx->nav_in_size;
             if (mpctx->nav_start)
@@ -2780,6 +3245,9 @@ static void mp_dvdnav_save_smpi(int in_size,
 
     if (decoded_frame && mpctx->nav_smpi != decoded_frame)
         mpctx->nav_smpi = mp_dvdnav_copy_mpi(mpctx->nav_smpi, decoded_frame);
+    if (nav_still_refed && decoded_frame && mpctx->nav_smpi &&
+        ((mp_image_t *)decoded_frame)->pict_type != FF_B_TYPE)
+        nav_still_ready = 1;
 }
 
 #endif /* CONFIG_DVDNAV */
@@ -3015,6 +3483,110 @@ static void wii_log_memory(const char *when)
 			mpctx->demuxer->video->bytes/1024, mpctx->demuxer->video->packs);
 }
 
+// Picture held too long (user 08/12: SpongeBob, "Patricio" with a pause in
+// the middle): a line in the log when two pictures are more than 1.5 frames
+// apart, with what took the time; and the gaps in the sound (ao_gekko plays
+// silence when it has nothing). At most one line a second; the totals go in
+// the line every 15 s. Seeks and pauses don't count.
+unsigned long long wii_audio_us;      // time in fill_audio_out_buffers
+extern volatile int wii_ao_gaps;      // ao_gekko.c: silence played while playing
+extern unsigned long long wii_audio_read_us; // demuxer.c: reading the disc for the sound
+static int wii_hitch_reset = 1, wii_hitches, wii_hitch_gaps0;
+static void wii_hitch_frame(void)
+{
+	static unsigned int last;
+	static unsigned long long r0, a0, ar0;
+	static double d0, o0;
+	static unsigned last_line;
+	unsigned int now = GetTimer();
+	if (now == 0)
+		now = 1;
+	if (wii_hitch_reset || !mpctx->sh_video || wiiInDVDMenu()) {
+		wii_hitch_reset = 0;
+		last = 0;
+	}
+	if (last && mpctx->sh_video->fps > 1) {
+		unsigned ms = (now - last) / 1000;
+		unsigned frame = (unsigned)(1000.0 / mpctx->sh_video->fps);
+		if (ms > frame + frame / 2 && ms < 3000) {
+			wii_hitches++;
+			unsigned t = GetTimerMS();
+			if (t - last_line >= 1000) {
+				last_line = t;
+				printf("wii: picture held %u ms at %.1f s: reading %u ms, decoding %u ms, picture out %u ms, sound %u ms (reading the disc %u ms), sound gaps %d\n",
+					ms, mpctx->sh_video->pts,
+					(unsigned)((wii_read_us - r0) / 1000), (unsigned)((video_time_usage - d0) * 1000),
+					(unsigned)((vout_time_usage - o0) * 1000), (unsigned)((wii_audio_us - a0) / 1000),
+					(unsigned)((wii_audio_read_us - ar0) / 1000), wii_ao_gaps - wii_hitch_gaps0);
+			}
+		}
+	}
+	last = now;
+	r0 = wii_read_us; a0 = wii_audio_us; ar0 = wii_audio_read_us; d0 = video_time_usage; o0 = vout_time_usage;
+}
+
+// The film started from the disc's menu (user 08/12: "sound and picture must
+// start together, waiting"): the first picture is ready and the sound has
+// not started yet; their times are put together before the sound starts:
+// the sound before the picture is thrown away, the picture before the sound
+// gets silence in front of the sound (as much as the sound buffer holds).
+// Instead of the jump back of fix599, which came every time.
+static void wii_dvdnav_align_start(void)
+{
+	sh_audio_t *sa = mpctx->sh_audio;
+	demux_stream_t *da = mpctx->d_audio;
+	double v, a;
+	int dropped = 0;
+	unsigned t0 = GetTimerMS();
+	if (!sa || !da || !mpctx->sh_video || !mpctx->audio_out)
+		return;
+	v = mpctx->sh_video->pts;
+	a = ds_get_next_pts(da);
+	if (v == MP_NOPTS_VALUE || a == MP_NOPTS_VALUE) {
+		printf("dvdnav: film start: times not known (picture %.2f, sound %.2f): as they come\n", v, a);
+		return;
+	}
+	printf("dvdnav: film start: first picture %.2f s, first sound %.2f s\n", v, a);
+	while (a != MP_NOPTS_VALUE && a < v - 0.02 && dropped < 1000 && GetTimerMS() - t0 < 2000) {
+		unsigned char *p;
+		if (ds_get_packet(da, &p) < 0)
+			break;
+		dropped++;
+		a = ds_get_next_pts(da);
+	}
+	if (dropped) {
+		sa->a_buffer_len = 0;
+		sa->a_out_buffer_len = 0;
+		resync_audio_stream(sa);
+		mpctx->audio_out->reset();
+		printf("dvdnav: film start: %d sound packets before the picture thrown away (%u ms), sound now at %.2f s\n",
+			dropped, (unsigned)(GetTimerMS() - t0), a);
+	}
+	if (a != MP_NOPTS_VALUE && a > v + 0.02) {
+		static unsigned char zero[4096];
+		int bps = ao_data.bps > 0 ? ao_data.bps : 192000;
+		int align = ao_data.channels * 2 > 0 ? ao_data.channels * 2 : 4;
+		int want = (int)((a - v) * bps), done = 0;
+		want -= want % align;
+		while (done < want) {
+			int space = mpctx->audio_out->get_space();
+			int n = want - done;
+			if (n > (int)sizeof(zero))
+				n = sizeof(zero);
+			if (n > space)
+				n = space - space % align;
+			if (n <= 0)
+				break;
+			n = mpctx->audio_out->play(zero, n, 0);
+			if (n <= 0)
+				break;
+			done += n;
+		}
+		printf("dvdnav: film start: %.2f s of silence before the sound (%.2f s wanted)\n",
+			(double)done / bps, a - v);
+	}
+}
+
 static void wii_guard_reset(void)
 {
 	wii_vbuf_fail = 0;
@@ -3042,6 +3614,14 @@ static void wii_guard(void)
 {
 	unsigned now = GetTimerMS(), step;
 	int paused = mpctx->osd_function == OSD_PAUSE;
+
+	wii_dvdnav_film_tick(now); // the film after the disc's menu (user 08/12)
+	{
+		if (wiiInDVDMenu()) {
+			extern void wii_vo_redraw_idle(void);
+			wii_vo_redraw_idle(); // the pointer on a still picture (vo_gekko.c)
+		}
+	}
 
 	if (wii_guard_last_ms == 0)
 		wii_guard_last_ms = now;
@@ -3081,6 +3661,22 @@ static void wii_guard(void)
 			double v = mpctx->sh_video->pts;
 			if (a != MP_NOPTS_VALUE && v != MP_NOPTS_VALUE)
 				printf("wii: sound %.2f s, picture %.2f s (picture %+.2f s)\n", a, v, v - a);
+			// the work of the last 15 s: decoding, and filters + subtitles +
+			// copy to the screen (vout), in ms per frame; frames dropped
+			{
+				static int frames0, drops0;
+				static double dec0, out0;
+				int frames = total_frame_cnt - frames0, drops = drop_frame_cnt - drops0;
+				if (frames > 0 && drops >= 0 && frames0 <= total_frame_cnt && dec0 <= video_time_usage) // not across two files or a reset of the counters (a seek)
+					printf("wii: video: %d frames, %d dropped, decoding %.1f ms, picture out %.1f ms per frame\n",
+						frames, drops, (video_time_usage - dec0) * 1000.0 / frames,
+						(vout_time_usage - out0) * 1000.0 / frames);
+				if (wii_hitches || wii_ao_gaps != wii_hitch_gaps0)
+					printf("wii: picture held %d times, sound gaps %d (last 15 s)\n", wii_hitches, wii_ao_gaps - wii_hitch_gaps0);
+				wii_hitches = 0; wii_hitch_gaps0 = wii_ao_gaps;
+				frames0 = total_frame_cnt; drops0 = drop_frame_cnt;
+				dec0 = video_time_usage; out0 = vout_time_usage;
+			}
 				{
 					extern unsigned long long wii_subs_us;
 					extern int wii_subs_calls, wii_subs_changes;
@@ -3250,7 +3846,15 @@ static int sleep_until_update(float *time_frame, float *aq_sleep_time)
 
     *time_frame -= GetRelativeTime() * 0.000001F; // reset timer
 
-    if (mpctx->sh_audio && !mpctx->d_audio->eof) {
+    // a DVD still with no sound left, queued or to come: the picture keeps
+    // the clock's time, as without sound. Timed by the sound that never came,
+    // every frame waited 50 ms (Shrek's 15 s warning: 29 s)
+    int sound_timing = mpctx->sh_audio && !mpctx->d_audio->eof;
+    if (sound_timing && nav_still_on && !mpctx->d_audio->first &&
+        mpctx->audio_out->get_delay() < 0.02)
+        sound_timing = 0;
+
+    if (sound_timing) {
         float delay = mpctx->audio_out->get_delay();
         mp_dbg(MSGT_AVSYNC, MSGL_DBG2, "delay=%f\n", delay);
 
@@ -3482,8 +4086,13 @@ static double update_video(int *blit_frame)
         	current_module = "video_read_frame";
             frame_time     = sh_video->next_frame_time;
             wii_frame_wait = frame_time; // vo_gekko.c: a slow video draws the screen in the wait
-            in_size = video_read_frame(sh_video, &sh_video->next_frame_time,
-                                       &start, force_fps);
+            {
+                extern unsigned long long wii_read_us; // the DVD menus' timing (wii_guard)
+                unsigned int t0 = GetTimer();
+                in_size = video_read_frame(sh_video, &sh_video->next_frame_time,
+                                           &start, force_fps);
+                wii_read_us += (unsigned int)(GetTimer() - t0);
+            }
 #ifdef CONFIG_DVDNAV
             // wait, still frame or EOF
             if (mpctx->stream->type == STREAMTYPE_DVDNAV && in_size < 0) {
@@ -3845,6 +4454,8 @@ static int seek(MPContext *mpctx, double amount, int style)
 {
     current_module = "seek";
 #ifdef GEKKO
+    wii_hitch_reset = 1;
+    wii_cellpts_reset(); // times as the disc gives them after a seek
     mp_msg(MSGT_CPLAYER, MSGL_INFO, "wii: seek %.1f style %d (at %.1f of %.1f s)\n", amount, style,
         mpctx->demuxer ? demuxer_get_current_time(mpctx->demuxer) : -1.0,
         mpctx->demuxer ? demuxer_get_time_length(mpctx->demuxer) : -1.0);
@@ -4777,8 +5388,20 @@ stream_cache_min_percent=0.2;
         if (controlledbygui != 2)
         {
             extern int wii_net_read_errors;
+            extern volatile int wii_net_empty;   // stream.c
+            extern volatile int wii_net_gave_up; // stream.c
             if (wii_http_status >= 400) // the server refused (e.g. limiting us)
                 wii_error = WII_ERROR_NET;
+            // given up while opening: the server sent nothing, or did not
+            // answer for a minute. Before, "format not recognized" (02/12)
+            else if (wii_net_empty || wii_net_gave_up)
+            {
+                wii_error = WII_ERROR_NET;
+                wii_net_error = wii_net_empty ? WII_NET_EMPTY :
+                    (wii_net_gave_up == NET_RETRY_NO_NETWORK ? WII_NET_LOST : WII_NET_NO_ANSWER);
+                wii_http_status = 0;
+                printf("wii: opening stopped: %s\n", wii_net_empty ? "the server sent nothing" : "the connection was given up");
+            }
             else if (stream_error(mpctx->stream) || wii_net_read_errors)
                 wii_error = WII_ERROR_READ; // the connection broke while opening
             else
@@ -5186,6 +5809,9 @@ stream_cache_min_percent=0.2;
         audio_time_usage       = 0;
         video_time_usage       = 0;
         vout_time_usage = 0;
+#ifdef GEKKO
+        wii_hitch_reset = 1; // the time since the last picture of the file before is not a held picture
+#endif
         total_frame_cnt = 0;
         drop_frame_cnt  = 0;         // fix for multifile fps benchmark
         play_n_frames   = play_n_frames_mf;
@@ -5323,6 +5949,7 @@ total_time_usage_start=GetTimer();
 // while the picture stayed on the last frame of the previous video, then
 // the frames came late and were dropped until the cache ran dry.
 wii_av_hold = (mpctx->sh_video && mpctx->sh_audio);
+wii_av_hold_frames = -1;
 wii_av_hold_ms = GetTimerMS();
 wii_file_start_ms = wii_av_hold_ms;
 
@@ -5365,11 +5992,15 @@ wii_file_start_ms = wii_av_hold_ms;
 
 /*========================== PLAY AUDIO ============================*/
 
-            if (mpctx->sh_audio && !wii_av_hold)
-                if (!fill_audio_out_buffers())
+            if (mpctx->sh_audio && !wii_av_hold) {
+                unsigned int ta = GetTimer();
+                int filled = fill_audio_out_buffers();
+                wii_audio_us += (unsigned int)(GetTimer() - ta);
+                if (!filled)
                     // at eof, all audio at least written to ao
                     if (!mpctx->sh_video)
                         mpctx->eof = PT_NEXT_ENTRY;
+            }
 
             if (!mpctx->sh_video) {
                 // handle audio-only case:
@@ -5451,10 +6082,17 @@ wii_file_start_ms = wii_av_hold_ms;
                 // the first picture is ready (or none came in 5 s): sound may start
                 // (with a restore point to jump to: after the jump, so the
                 // first seconds are not heard before it)
-                if (wii_av_hold && ((mpctx->num_buffered_frames > 0 &&
-                    !(seek_to_sec && new_load && useDumbRP)) || mpctx->eof ||
-                    (unsigned)GetTimerMS() - wii_av_hold_ms > 15000))
+                if (wii_av_hold && ((wii_av_hold_frames >= 0 ? (mpctx->sh_video && mpctx->sh_video->num_frames_decoded > 0) :
+                    (mpctx->num_buffered_frames > 0 &&
+                    !(seek_to_sec && new_load && useDumbRP))) || mpctx->eof ||
+                    (unsigned)GetTimerMS() - wii_av_hold_ms > (wii_av_hold_frames >= 0 ? 5000u : 15000u)))
                 {
+                    if (wii_av_hold_frames >= 0) {
+                        printf("dvdnav: the film's first picture after %u ms: sound and picture start\n",
+                               (unsigned)GetTimerMS() - wii_av_hold_ms);
+                        wii_dvdnav_align_start();
+                    }
+                    wii_av_hold_frames = -1;
                     wii_av_hold = 0;
                     {
                         extern int WiiDebugLevel(void);
@@ -5503,6 +6141,7 @@ wii_file_start_ms = wii_av_hold_ms;
 #endif
                 if (!skip_timing)
                     frame_time_remaining = sleep_until_update(&mpctx->time_frame, &aq_sleep_time);
+                wii_frame_waits_log(frame_time_remaining);
                 
 
 //====================== FLIP PAGE (VIDEO BLT): =========================
@@ -5523,6 +6162,7 @@ wii_file_start_ms = wii_av_hold_ms;
                         mpctx->num_buffered_frames--;
 
                         vout_time_usage += (GetTimer() - t2) * 0.000001;
+                        wii_hitch_frame();
                     }
                 }
 //====================== A-V TIMESTAMP CORRECTION: =========================
@@ -5561,13 +6201,71 @@ wii_file_start_ms = wii_av_hold_ms;
 
 #ifdef CONFIG_DVDNAV
             if (mpctx->stream->type == STREAMTYPE_DVDNAV) {
-                // do not clobber subtitles
-                if (!mp_dvdnav_number_of_subs(mpctx->stream)) {
+                // do not clobber subtitles; in a disc's menu the chosen
+                // button is lit anyway (user 05/12: a disc with subtitles
+                // never showed which button was chosen)
+                extern bool wiiInDVDMenu();
+                // the film with subtitles: the box of the menu goes away
+                // (user 05/12: it stayed over the film)
+                static int nav_box_shown;
+                static nav_highlight_t last_hl; // the box: drawn again only when it changes (user 07/12: slow menu)
+                if (wiiInDVDMenu()) {
+                    nav_box_shown = 1;
+                    wii_menu_sub_take(mpctx); // the picture of its buttons
+                    wii_menu_no_sound(mpctx, 0);
+                } else
+                    wii_menu_sub_leave(mpctx);
+                if (!wiiInDVDMenu() && nav_box_shown && mp_dvdnav_number_of_subs(mpctx->stream)) {
+                    nav_box_shown = 0;
+                    memset(&last_hl, 0, sizeof(last_hl));
+                    osd_set_nav_box(0, 0, 0, 0);
+                    vo_osd_changed(OSDTYPE_DVDNAV);
+                }
+                if (!mp_dvdnav_number_of_subs(mpctx->stream) || wiiInDVDMenu()) {
                 nav_highlight_t hl;
                 mp_dvdnav_get_highlight(mpctx->stream, &hl);
-                if (!vo_spudec || !spudec_apply_palette_crop(vo_spudec, hl.palette, hl.sx, hl.sy, hl.ex, hl.ey)) {
-                    osd_set_nav_box(hl.sx, hl.sy, hl.ex, hl.ey);
-                    vo_osd_changed(OSDTYPE_DVDNAV);
+                // in a menu: the disc's picture of its buttons, in its own
+                // colours (vo_gekko.c); the box only when the chosen button
+                // shows nothing of its own there (user 08/12: a crooked
+                // button in a box, one could not tell which was chosen)
+                if (wiiInDVDMenu()) {
+                    // between two menus (a button pressed) the disc's picture
+                    // is away for a moment: no box then, only if it stays
+                    // away (user 08/12: the box flashed at every press)
+                    static unsigned none_since;
+                    unsigned int serial;
+                    unsigned int *clut = mp_dvdnav_spu_clut_now(mpctx->stream, &serial);
+                    int lit;
+                    wii_menu_spu_highlight(hl.palette, hl.sx, hl.sy, hl.ex, hl.ey, clut, serial);
+                    lit = wii_menu_spu_update();
+                    if (lit == 0 && hl.pressed) {
+                        // the disc's "pressed" colours show nothing: the
+                        // "chosen" ones stay on
+                        wii_menu_spu_highlight(hl.palette_chosen, hl.sx, hl.sy, hl.ex, hl.ey, clut, serial);
+                        lit = wii_menu_spu_update();
+                    }
+                    // also not lit for a moment: entering a new menu, the
+                    // old picture with the new button's colours shows
+                    // nothing (user 09/12, SpongeBob's episodes: the white
+                    // box first, then the disc's own) - the box only if it
+                    // stays so
+                    if (lit <= 0) {
+                        unsigned now = GetTimerMS();
+                        if (!none_since)
+                            none_since = now ? now : 1;
+                        if (now - none_since < 1500)
+                            lit = 1; // not yet: no box
+                    } else
+                        none_since = 0;
+                    if (lit != 0)
+                        hl.sx = hl.sy = hl.ex = hl.ey = 0; // lit by the disc (or not yet known): no box
+                }
+                if (wiiInDVDMenu() || !vo_spudec || !spudec_apply_palette_crop(vo_spudec, hl.palette, hl.sx, hl.sy, hl.ex, hl.ey)) {
+                    if (hl.sx != last_hl.sx || hl.sy != last_hl.sy || hl.ex != last_hl.ex || hl.ey != last_hl.ey) {
+                        last_hl = hl;
+                        osd_set_nav_box(hl.sx, hl.sy, hl.ex, hl.ey);
+                        vo_osd_changed(OSDTYPE_DVDNAV);
+                    }
                 } else {
                     osd_set_nav_box(0, 0, 0, 0);
                     vo_osd_changed(OSDTYPE_DVDNAV);
@@ -5594,6 +6292,13 @@ wii_file_start_ms = wii_av_hold_ms;
             current_module = "pause";
 
 #ifdef GEKKO
+	if(wii_dvd_scene_request) // a DVD's scene / episode from the bar
+	{
+		int dir = wii_dvd_scene_request;
+		wii_dvd_scene_request = 0;
+		wii_dvd_scene(mpctx, dir);
+	}
+	wii_dvd_scene_tick(mpctx);
 	if(wii_skip_request) // next/previous video requested from the GUI
 	{
 		int asked = wii_skip_request == 2; // the user's, not the end of the pictures
@@ -6389,7 +7094,11 @@ void PauseAndGotoGUI()
 
 	mpctx->osd_function = OSD_PLAY;
 
-	if ((strncmp(filename, "dvd:", 4) == 0 || strncmp(filename, "dvdnav:", 7) == 0)/* && !dvd_device*/)
+	// the drive only for the disc (dvd_device "/dev/di"): a DVD copy (.iso,
+	// VIDEO_TS folder) is dvdnav:// too, and spun the drive at every resume,
+	// the picture held while it read the disc (user 13/12)
+	if ((strncmp(filename, "dvd:", 4) == 0 || strncmp(filename, "dvdnav:", 7) == 0) &&
+	    (!dvd_device || strcmp(dvd_device, "/dev/di") == 0))
 		StartDVDMotor();
 	else if(strncmp(filename, "usb", 3) == 0 || (dvd_device && strncmp(dvd_device, "usb", 3) == 0))
 		WakeupUSB();
@@ -6708,14 +7417,21 @@ static void low_cache_loop(void)
 	if (mpctx->video_out && mpctx->sh_video && vo_config_count)
 		mpctx->video_out->control(VOCTRL_PAUSE, NULL);
 
-	// diagnostics: the cache ran dry right after the start of a file
-	if(!wii_radio && wii_file_start_ms && (unsigned)GetTimerMS() - wii_file_start_ms < 30000)
+	// a DVD: the drive is slow to move, a short wait after the start or a
+	// seek is normal (the popup says "Loading DVD...", not an error)
+	int wii_disc = mpctx->stream && (mpctx->stream->type == STREAMTYPE_DVD ||
+		mpctx->stream->type == STREAMTYPE_DVDNAV);
+
+	// diagnostics: the cache ran dry right after the start of a file. A file
+	// from the network nearly always waits a moment here while the cache fills,
+	// which is normal: one line, and the whole log only if the wait goes on
+	unsigned dry_wait_t0 = GetTimerMS();
+	unsigned dry_after_start = 0;
+	int dry_at_start = !wii_radio && !wii_disc && wii_file_start_ms && dry_wait_t0 - wii_file_start_ms < 30000;
+	if(dry_at_start)
 	{
-		extern void SaveDebugLog(const char *reason, const char *file);
-		char why[96];
-		snprintf(why, sizeof(why), "cache empty %u s after the start (fill %.1f%%)",
-			((unsigned)GetTimerMS() - wii_file_start_ms) / 1000, cache_fill_status);
-		SaveDebugLog(why, fileplaying);
+		dry_after_start = (dry_wait_t0 - wii_file_start_ms) / 1000;
+		printf("cache: empty %u s after the start (fill %.1f%%), waiting\n", dry_after_start, cache_fill_status);
 	}
 
 	if(stream_cache_min_percent <= 0 || stream_cache_min_percent > 100)
@@ -6845,7 +7561,7 @@ static void low_cache_loop(void)
 		{
 			float speed = cache_get_speed();
 			int n = snprintf(msg, sizeof(msg), "%d%%", progress);
-			if(speed > 0)
+			if(speed > 0 && !wii_disc)
 				n += snprintf(msg + n, sizeof(msg) - n, "  -  %d KB/s", (int)(speed / 1024));
 			if(eta > 0)
 				snprintf(msg + n, sizeof(msg) - n, "  -  %d:%02d", eta / 60, eta % 60);
@@ -6857,7 +7573,7 @@ static void low_cache_loop(void)
 			else if(net_wait == NET_WAIT_SERVER)
 				ShowStatusPopup("Reconnecting to server...", msg);
 			else
-				ShowStatusPopup(nodata ? "Server not responding" : "Buffering", msg);
+				ShowStatusPopup(wii_disc ? "Loading DVD..." : nodata ? "Server not responding" : "Buffering", msg);
 			mpctx->video_out->check_events();
 			DrawMPlayer();
 		}
@@ -6867,6 +7583,20 @@ static void low_cache_loop(void)
 
 	wii_buffering = 0;
 	PlayerNetState(PLAYER_NET_OK, 0);
+	if(dry_at_start)
+	{
+		unsigned waited = (unsigned)GetTimerMS() - dry_wait_t0;
+		printf("cache: the wait after the start over after %u ms\n", waited);
+		// a stop the user sees (the normal fill takes 1-2 s): the whole log
+		if(waited >= 5000)
+		{
+			extern void SaveDebugLog(const char *reason, const char *file);
+			char why[96];
+			snprintf(why, sizeof(why), "cache empty %u s after the start, waited %u s",
+				dry_after_start, waited / 1000);
+			SaveDebugLog(why, fileplaying);
+		}
+	}
 	if(wii_radio && cmd)
 		printf("radio: wait ended by the command %s\n", cmd->name);
 	if(wii_radio && cache_fill_status >= 0)
@@ -7139,6 +7869,17 @@ void wiiRewind()
 // next/previous video: end the current file as if it had finished, so the
 // normal end-of-file path runs (resume point saved, FindNextFile() picks the
 // file chosen by the GUI)
+// the previous / next buttons of the bar on a DVD: scene / episode (in the
+// player's loop, wii_dvd_scene)
+void wiiDVDScene(int dir)
+{
+	if(!playing_file || controlledbygui == 2)
+		return;
+	wii_dvd_scene_request = dir;
+	if(wiiIsPaused())
+		wiiPause(); // the pause loop only wakes up on a command
+}
+
 void wiiSkipFile()
 {
 	if(!playing_file || controlledbygui == 2)
@@ -7288,13 +8029,16 @@ int wiiListTracks(int kind, char names[][48], int *isLang, int max, int *cur)
 			}
 		return n;
 	}
-	// the forced subtitles are not listed: they come by themselves (select_subtitle)
+	// not listed: the forced subtitles (they come by themselves, select_subtitle)
+	// and the empty numbers of a DVD (mp_sub_name_at gives -1)
 	int shown, total = mp_sub_count(mpctx, &shown);
 	for(int i = 0; i < total && n < max; i++)
 	{
 		if(mp_sub_forced_at(mpctx, i))
 			continue;
 		isLang[n] = mp_sub_name_at(mpctx, i, names[n], 48);
+		if(isLang[n] < 0)
+			continue;
 		if(i == shown) *cur = n;
 		n++;
 	}
@@ -7304,15 +8048,27 @@ int wiiListTracks(int kind, char names[][48], int *isLang, int max, int *cur)
 // the place for the property "sub" of the n-th listed subtitles (-1 none)
 static int wii_sub_pos_of(int index)
 {
+	char name[48];
 	int shown, total = mp_sub_count(mpctx, &shown);
 	for(int i = 0, n = 0; i < total; i++)
 	{
-		if(mp_sub_forced_at(mpctx, i))
+		if(mp_sub_forced_at(mpctx, i) || mp_sub_name_at(mpctx, i, name, sizeof(name)) < 0)
 			continue;
 		if(n++ == index)
 			return i;
 	}
 	return -1;
+}
+
+// WiiMC+: what the disc says the n-th listed subtitles are for (0: not said)
+int wiiSubKind(int index)
+{
+	extern int mp_sub_dvd_kind_at(MPContext *mpctx, int pos);
+	int pos;
+	if(!playing_file || controlledbygui == 2 || !mpctx->demuxer)
+		return 0;
+	pos = wii_sub_pos_of(index);
+	return pos < 0 ? 0 : mp_sub_dvd_kind_at(mpctx, pos);
 }
 
 // WiiMC+: a track chosen in the panel (index as wiiListTracks; subtitles
@@ -7450,6 +8206,14 @@ void wiiUpdatePointer(int x, int y)
 	x=(int)x*(double)vo_screenwidth/screenwidth;
 	y=(int)y*(double)vo_screenheight/screenheight;
 
+	// only when it moves: a command every frame (and a search of the buttons
+	// for each) slowed the disc's menu down (user 07/12)
+	static int lastx = -1000, lasty = -1000;
+	if (abs(x - lastx) < 3 && abs(y - lasty) < 3)
+		return;
+	lastx = x;
+	lasty = y;
+
 	mp_cmd_t *cmd = calloc( 1,sizeof( *cmd ) );
 	cmd->id=MP_CMD_SET_MOUSE_POS;
 	cmd->name=strdup("set_mouse_pos");
@@ -7465,7 +8229,10 @@ void wiiDVDNav(int command)
 		return;
 
 	if(!mpctx->stream || mpctx->stream->type != STREAMTYPE_DVDNAV)
+	{
+		printf("dvdnav: key %d not sent (not a disc menu: %s)\n", command, mpctx->stream ? "dvd://" : "no stream");
 		return;
+	}
 
 	mp_cmd_t *cmd = calloc( 1,sizeof( *cmd ) );
 	cmd->id=MP_CMD_DVDNAV;

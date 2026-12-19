@@ -639,7 +639,24 @@ int demux_fill_buffer(demuxer_t *demux, demux_stream_t *ds)
 //     0 = EOF
 //     1 = successful
 #define MAX_ACCUMULATED_PACKETS 64
+static int ds_fill_buffer_real(demux_stream_t *ds);
+#include "osdep/timer.h"
+// WiiMC+: the time spent reading the disc for the sound (user 08/12: pictures
+// held at the start of DVD films; mplayer.c puts it in the log)
+unsigned long long wii_audio_read_us;
 int ds_fill_buffer(demux_stream_t *ds)
+{
+    unsigned int t0;
+    int r;
+    if (ds != ds->demuxer->audio)
+        return ds_fill_buffer_real(ds);
+    t0 = GetTimer();
+    r = ds_fill_buffer_real(ds);
+    wii_audio_read_us += (unsigned int)(GetTimer() - t0);
+    return r;
+}
+
+static int ds_fill_buffer_real(demux_stream_t *ds)
 {
     demuxer_t *demux = ds->demuxer;
     if (ds->current)
@@ -1362,6 +1379,11 @@ int demux_seek(demuxer_t *demuxer, float rel_seek_secs, float audio_delay,
         pts += tmp * rel_seek_secs;
     } else
         pts += rel_seek_secs;
+    // back past the start (the start asked as "back by the time played", a
+    // little more): the start (user 08/12: a DVD did not go back to the
+    // beginning, libdvdnav refused a time below 0)
+    if (pts < 0)
+        pts = 0;
 
     if (stream_control(demuxer->stream, STREAM_CTRL_SEEK_TO_TIME, &pts) !=
         STREAM_UNSUPPORTED) {

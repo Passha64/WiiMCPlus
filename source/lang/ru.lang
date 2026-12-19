@@ -2871,3 +2871,13 @@ msgstr "Плавность онлайн-видео"
 
 msgid "YouTube and the other videos of Online Media."
 msgstr "YouTube и другие видео из онлайн-медиа."
+
+
+msgid "The server answered but sent nothing. It may be a live broadcast it cannot send, or a video that is not available: try again later or choose another one."
+msgstr "Сервер ответил, но ничего не отправил. Возможно, это прямая трансляция, которую он не может передать, или недоступное видео: попробуйте позже или выберите другое."
+
+msgid "Video Zoom"
+msgstr "Масштаб видео"
+
+msgid "B + A: back to 100%"
+msgstr "B + A: вернуть 100%"

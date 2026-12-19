@@ -172,6 +172,9 @@ void TrackPanel::KeepInSight(Column &k, int r)
 
 void TrackPanel::Open()
 {
+	// made before the language of the menus was read: translated here
+	title.ResetText();
+	hint.ResetText();
 	Read(cols[0]);
 	Read(cols[1]);
 	// the cursor on the language in use

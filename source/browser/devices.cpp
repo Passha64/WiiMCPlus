@@ -1276,6 +1276,15 @@ extern "C" void DVDStopMotor(const char *why)
 
 static void DVDMotorWatch()
 {
+	// a DVD video open, also paused in the menu: MPlayer reads the disc by
+	// itself (libdvdread, not through here). Stopping it then left the film
+	// without its disc: it froze at the resume and the drive started again
+	// (user 07/12, a pause of a few minutes)
+	if(Player_IsPlayingDVD())
+	{
+		dvdTouchedAt = gettime();
+		return;
+	}
 	if((dvdSpun || dvdLastUsed) && diff_sec(dvdTouchedAt, gettime()) > 60)
 		DVDStopMotor("60 s without reading");
 }

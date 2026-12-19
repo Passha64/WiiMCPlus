@@ -1072,6 +1072,7 @@ static inline void vo_draw_spudec_sub(mp_osd_obj_t *obj,
 }
 
 void *vo_spudec=NULL;
+int vo_spu_own_layer = 0; // the DVD subtitles go to the layer of the subtitles (vo_gekko.c)
 void *vo_vobsub=NULL;
 
 static int draw_alpha_init_flag=0;
@@ -1328,7 +1329,8 @@ void vo_draw_text_ext(int dxs, int dys, int left_border, int top_border,
 	vo_osd_changed_flag=obj->flags&OSDFLAG_CHANGED;	// temp hack
 	switch(obj->type){
 	case OSDTYPE_SPU:
-	    vo_draw_spudec_sub(obj, draw_alpha); // FIXME
+	    if (!vo_spu_own_layer) // the Wii draws it over the video (vo_gekko.c)
+	        vo_draw_spudec_sub(obj, draw_alpha); // FIXME
 	    break;
 #ifdef CONFIG_DVDNAV
         case OSDTYPE_DVDNAV:

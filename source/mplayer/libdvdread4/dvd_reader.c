@@ -153,6 +153,18 @@ void SetUDFCacheHandle(dvd_reader_t *device, void *cache)
 
 
 
+#ifdef GEKKO
+#include <ogc/lwp.h>
+extern void LoadingStatusDiscKeys(int part, int parts); /* menu_dialogs.cpp */
+static int wii_keys_parts;
+/* The cracking keeps the processor busy for many seconds and the player's
+ * thread (68) is above the menus' (60): the wait window stood still, moved
+ * once a second (user 08/12, 55 s on a disc without its keys saved). While
+ * the keys are read the player goes under the menus: they draw when they
+ * need to, the cracking has all the rest. */
+#define WII_KEYS_PRIO 50
+#endif
+
 /* Loop over all titles and call dvdcss_title to crack the keys. */
 static int initAllCSSKeys( dvd_reader_t *dvd )
 {
@@ -172,7 +184,27 @@ static int initAllCSSKeys( dvd_reader_t *dvd )
            "please be patient\n\n" );
   gettimeofday(&all_s, NULL);
 
+#ifdef GEKKO
+  {
+    /* the wait window says which part of how many (user 08/12) */
+    int parts = 1;
+    for( title = 1; title < 100; title++ ) {
+      sprintf( filename, "/VIDEO_TS/VTS_%02d_%d.VOB", title, 1 );
+      if( !UDFFindFile( dvd, filename, &len ) ) break;
+      parts++;
+    }
+    wii_keys_parts = parts;
+    LoadingStatusDiscKeys( 0, parts );
+  }
+  s32 wii_prio = LWP_GetThreadPriority( LWP_GetSelf() );
+  if( wii_prio > WII_KEYS_PRIO )
+    LWP_SetThreadPriority( LWP_GetSelf(), WII_KEYS_PRIO );
+#endif
+
   for( title = 0; title < 100; title++ ) {
+#ifdef GEKKO
+    LoadingStatusDiscKeys( title + 1 <= wii_keys_parts ? title + 1 : wii_keys_parts, wii_keys_parts );
+#endif
     gettimeofday( &t_s, NULL );
     if( title == 0 ) {
       sprintf( filename, "/VIDEO_TS/VIDEO_TS.VOB" );
@@ -212,6 +244,12 @@ static int initAllCSSKeys( dvd_reader_t *dvd )
   title--;
 
   fprintf( stderr, "libdvdread: Found %d VTS's\n", title );
+#ifdef GEKKO
+  LoadingStatusDiscKeys( 0, 0 ); /* done: the window as before */
+  if( wii_prio > WII_KEYS_PRIO )
+    LWP_SetThreadPriority( LWP_GetSelf(), (u8)wii_prio );
+  fprintf( stderr, "dvd: keys read under the menus (priority %d, then %d again)\n", WII_KEYS_PRIO, (int)wii_prio );
+#endif
   gettimeofday(&all_e, NULL);
   fprintf( stderr, "libdvdread: Elapsed time %ld\n",
            (long int) all_e.tv_sec - all_s.tv_sec );

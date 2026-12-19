@@ -60,6 +60,7 @@ static const ao_info_t info = {
 LIBAO_EXTERN(gekko)
 
 static bool playing = false;
+volatile int wii_ao_gaps; // mplayer.c: the log of pictures held and sound gaps
 static u8 buffers[BUFFER_COUNT][BUFFER_SIZE] ATTRIBUTE_ALIGN(32);
 static u8 silence[BUFFER_SIZE] ATTRIBUTE_ALIGN(32);
 static u8 buffer_fill = 0;
@@ -97,6 +98,8 @@ static void switch_buffers()
 	}
 	else
 	{
+		if (playing)
+			wii_ao_gaps++; // nothing to play while playing: a gap in the sound
 		AUDIO_InitDMA((u32)silence, BUFFER_SIZE);
 	}
 }

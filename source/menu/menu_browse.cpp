@@ -469,6 +469,9 @@ static void CloseLoadedVideo(const char *why)
 	UpdateBrowser();
 }
 
+// the DVD tab pressed with the DVD paused: the strip's resume (MenuDVD)
+static bool browseResumeDVD = false;
+
 void MenuBrowse(int menu)
 {
 	ShutoffRumble();
@@ -1606,8 +1609,10 @@ void MenuBrowse(int menu)
 			}
 		}
 
-		if(backBtn.GetState() == STATE_CLICKED || resumePlayBtn.GetState() == STATE_CLICKED)
+		if(backBtn.GetState() == STATE_CLICKED || resumePlayBtn.GetState() == STATE_CLICKED
+			|| (browseResumeDVD && menu == MENU_BROWSE_VIDEOS))
 		{
+			browseResumeDVD = false;
 			backBtn.ResetState();
 			resumePlayBtn.ResetState();
 			Player_Resume(); // go back to MPlayer
@@ -1820,10 +1825,69 @@ done:
 		SaveFolder();
 }
 
+#include <ctype.h>
+
+// the title of a DVD video: the disc's name (its volume label) made readable,
+// "SI_ALZA_IL_VENTO" -> "Si alza il vento" (user 08/12: it was "DVD"); a
+// generic name or none: "DVD"
+extern "C" char wii_dvd_volume[64]; // stream_dvdnav.c
+static void DVDTitleFromDisc()
+{
+	char t[64];
+	int n = 0;
+	bool space = true;
+	for(const char *p = wii_dvd_volume; *p && n < (int)sizeof(t) - 1; p++)
+	{
+		char c = (*p == '_' || *p == '-' || *p == '.') ? ' ' : *p;
+		if(c == ' ')
+		{
+			if(!space)
+				t[n++] = ' ';
+			space = true;
+			continue;
+		}
+		char out = n == 0 ? toupper((unsigned char)c) : tolower((unsigned char)c);
+		t[n++] = out;
+		space = false;
+	}
+	while(n > 0 && t[n-1] == ' ')
+		n--;
+	t[n] = 0;
+	static const char *const generic[] = { "", "Dvd", "Dvd video", "Dvdvideo", "Video ts", "Dvd volume", "Dvdvolume", "Volume", "Disc", "Disc 1" };
+	for(unsigned i = 0; i < sizeof(generic) / sizeof(generic[0]); i++)
+		if(strcasecmp(t, generic[i]) == 0)
+			return; // "DVD" stays
+	snprintf(loadedFileDisplay, sizeof(loadedFileDisplay), "%s", t);
+	printf("browser: the DVD's title \"%s\" (disc's name \"%s\")\n", t, wii_dvd_volume);
+}
+
+// the paused DVD was just sent to the list of Videos (MenuDVD)
+static bool dvdSentToVideos = false;
+
 void MenuDVD()
 {
 	ResumeGui();
 	int device = -1;
+
+	// the DVD is paused. Coming out of the film: the list of Videos, with
+	// the strip of the paused video (picture, time, resume, close) like
+	// every other video; the old Resume bar of this page had no way to
+	// close it (user 05/12). The DVD tab pressed after that: back to the
+	// disc (user 07/12), by the strip's own resume, the way that works
+	// (user 08/12: from this page the video froze). The disc is in use:
+	// not mounted again here. Only the disc: a DVD copy (.iso, VIDEO_TS
+	// folder) is resumed from its strip, and this tab goes to the disc in
+	// the drive; the copy's loadedFile is its own path
+	printf("dvd tab: pressed (%s paused)\n", !Player_IsPlayingDVD() ? "no DVD" :
+		strncmp(loadedFile, "dvd", 3) == 0 ? "the disc" : "a DVD copy");
+	if(Player_IsPlayingDVD() && strncmp(loadedFile, "dvd", 3) == 0)
+	{
+		if(dvdSentToVideos)
+			browseResumeDVD = true;
+		dvdSentToVideos = !dvdSentToVideos;
+		ChangeMenu(MENU_BROWSE_VIDEOS);
+		return;
+	}
 
 	if(USBStorage_IsDVD())
 	{
@@ -1845,8 +1909,15 @@ void MenuDVD()
 		return;
 	}
 
+	// a DVD copy paused behind the menu and a disc in the drive: the copy
+	// closes (its restore point is kept), the disc opens. Without a disc
+	// the copy stays paused (the code above went back already)
+	if(Player_IsPlayingDVD())
+		CloseLoadedVideo("the DVD tab: the disc in the drive");
+
 	if(!Player_IsPlayingDVD())
 	{
+		dvdSentToVideos = false;
 		if(WiiSettings.dvdMenu == 0)
 			sprintf(loadedFile, "dvdnav://");
 		else
@@ -1860,9 +1931,12 @@ void MenuDVD()
 		sprintf(loadedFileDisplay, "DVD");
 		mainWindow->SetState(STATE_DISABLED);
 		mainWindow->Append(disabled);
-		ShowAction("Loading...");
+		// the disc's keys can take 10 s and more (user 07/12, a disc of
+		// another region): the window keeps saying what it is waiting for
+		ShowAction("Loading DVD...");
 		ResetVideos();
 		DisableVideoImg();
+		wii_dvd_volume[0] = 0; // dvd:// does not tell it: "DVD"
 		Player_Open();
 
 		// wait until MPlayer is ready to take or return control
@@ -1871,6 +1945,7 @@ void MenuDVD()
 
 		CancelAction();
 		SuspendGui();
+		DVDTitleFromDisc();
 
 		if(!guiShutdown) // load failed
 		{
@@ -1881,34 +1956,6 @@ void MenuDVD()
 			mainWindow->SetState(STATE_DEFAULT);
 			MessageShow(MSG_DVD_FORMAT);
 		}
-	}
-	else
-	{
-		LookBackBar backBtn("Resume", true); // drawn, new look (docs/LOOK.md)
-		backBtn.SetTrigger(trigA);
-
-		SuspendGui();
-		mainWindow->Append(&backBtn);
-		ResumeGui();
-
-		while(menuCurrent == MENU_DVD && !guiShutdown)
-		{
-			if(backBtn.GetState() == STATE_CLICKED)
-			{
-				backBtn.ResetState();
-				Player_Resume(); // go back to MPlayer
-
-				// wait until MPlayer is ready to take control (or return control)
-				while(!guiShutdown && !Player_HasGuiControl())
-					usleep(THREAD_SLEEP);
-
-				break;
-			}
-			usleep(THREAD_SLEEP);
-		}
-		CancelAction();
-		SuspendGui();
-		mainWindow->Remove(&backBtn);
 	}
 }
 

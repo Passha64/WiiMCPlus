@@ -1,0 +1,24 @@
+descrizione Sottotitoli DVD spenti, accesi col tasto Su durante il video (utente 07/12: "ho messo i sottotitoli in inglese premendo il tasto sopra ma non li vedo"). Media: MEDIA=/srv/prove-vobsub
+durata 90
+server smb
+file-sd dati/settings-rete.xml settings.default.xml
+impostazione subtitleVisibility 0
+impostazione subsV 2
+aspetta 12000
+punta-riga 1
+aspetta 500
+premi A
+aspetta-log 60000 connected to
+puntatore-via
+aspetta 3000
+premi A
+aspetta-log 30000 player: opening over
+aspetta 3000
+foto prima
+premi SU
+aspetta 2500
+foto dopo-su
+aspetta 25000
+foto sopra
+fine
+atteso Playing smb1:/dvdsub.vob

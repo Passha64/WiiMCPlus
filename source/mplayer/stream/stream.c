@@ -396,6 +396,14 @@ volatile int wii_stream_reconnecting = 0;    // the cache thread is waiting for 
 static NetRetry wii_video_retry;             // the lost connection of the video, until data comes again
 static int wii_video_retrying = 0;
 static unsigned wii_retry_data_since = 0;   // a radio: sound again since (ms), 0: not yet
+// a web file whose server answers and closes without a single byte (RiiTube
+// with a live it does not send: "200 OK", then nothing, user's log 02/12).
+// Before, it was retried as a lost radio for 75 s, then "format not
+// recognized". Now 3 empty answers in a row (the first and 2 tries) end the
+// file with its own message (mplayer.c, menu_errors.cpp: WII_NET_EMPTY)
+#define WII_EMPTY_ANSWERS_MAX 3
+static int wii_empty_answers = 0;
+volatile int wii_net_empty = 0;             // given up: the server sends nothing (mplayer.c)
 // a web file sent with no length and no seek (RiiTube: yt-dlp's output as it
 // comes) whose first bytes are a container that ends (MP4, Matroska, AVI,
 // FLV): when the server closes the connection cleanly the file is all here.
@@ -421,6 +429,8 @@ void wii_stream_new_file(void)
   wii_retry_data_since = 0;
   wii_stream_reconnecting = 0;
   wii_net_gave_up = 0;
+  wii_empty_answers = 0;
+  wii_net_empty = 0;
   wii_stream_finite = 0;
   wii_stream_complete = 0;
 }
@@ -626,6 +636,21 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     NetRetryResult res = NET_RETRY_AGAIN;
     unsigned start = (unsigned)GetTimerMS(); // u64 on the Wii: kept to 32 bits on both sides
     int r = 0, n = 0;
+    // not one byte of this file yet and the server closed cleanly: an empty
+    // answer. After the third, nothing to wait for (see wii_empty_answers)
+    if(s->pos == 0 && len == 0 && s->streaming_ctrl && s->streaming_ctrl->status == streaming_stopped_e &&
+       ++wii_empty_answers >= WII_EMPTY_ANSWERS_MAX)
+    {
+      printf("radio: the server answered %d times without sending anything, stopped\n", wii_empty_answers);
+      if(wii_video_retrying)
+        NetRetryEnd(&wii_video_retry);
+      wii_video_retrying = 0;
+      wii_radio_gave_up = 1; // later reads end at once (above)
+      wii_net_empty = 1;
+      s->eof=1;
+      s->buf_pos=s->buf_len=0;
+      return 0;
+    }
     wii_radio_reconnecting = 1;
     wii_radio_put_off = 0;
     printf("radio: connection lost (%s), reconnecting\n",
@@ -743,9 +768,21 @@ int stream_read_internal(stream_t *s, void *buf, int len)
     s->buf_pos=s->buf_len=0;
     return 0;
   }
+  // a disc's menu (dvdnav): no data is a still picture or a wait of the
+  // disc, not a read error. MPlayer shows the last picture and goes on
+  // (mp_dvdnav_restore_smpi); the retry below went back and read again
+  // (stream_reset + seek), thousands of times: a sub-menu stayed with the old
+  // picture and the pointer slow (user 07/12, "episode selection")
+  if(len==0 && s->type==STREAMTYPE_DVDNAV)
+  {
+    s->eof=1;
+    s->buf_pos=s->buf_len=0;
+    return 0;
+  }
   if(len==0)
   {
-  	 printf("stream error len==0, try: %i\n",_try);
+  	 if(_try < 3 || _try % 100 == 0) // a DVD menu jumping tries hundreds of times: not a line each in the log
+  	   printf("stream error len==0, try: %i\n",_try);
     if(_try>3)
       s->eof=1;
     else if(_try == 0)

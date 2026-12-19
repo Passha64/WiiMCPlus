@@ -81,6 +81,8 @@ static void DecryptTitleKey ( dvd_key_t, dvd_key_t );
 static int  RecoverTitleKey ( int, uint8_t const *,
                               uint8_t const *, uint8_t const *, uint8_t * );
 static int  CrackTitleKey   ( dvdcss_t, int, int, dvd_key_t );
+static int  BorrowTitleKey  ( dvdcss_t, int, dvd_key_t );
+
 
 static int  AttackPattern   ( uint8_t const[], int, uint8_t * );
 #if 0
@@ -500,6 +502,8 @@ int _dvdcss_titlekey( dvdcss_t dvdcss, int i_pos, dvd_key_t p_title_key )
 
     /* For now, the read limit is 9Gb / 2048 =  4718592 sectors. */
     i_ret = CrackTitleKey( dvdcss, i_pos, 4718592, p_key );
+    if( i_ret < 0 )
+        i_ret = BorrowTitleKey( dvdcss, i_pos, p_key );
 
     memcpy( p_title_key, p_key, KEY_SIZE );
     PrintKey( dvdcss, "title key is ", p_title_key );
@@ -1639,6 +1643,171 @@ static int CrackTitleKey( dvdcss_t dvdcss, int i_pos, int i_len,
     }
 
     memset( p_titlekey, 0, KEY_SIZE );
+    return -1;
+}
+
+
+/*****************************************************************************
+ * BorrowTitleKey: two more ways to the title key when the pattern attack
+ * finds nothing (the Wii drive gives no keys, so cracking is all there is).
+ *****************************************************************************
+ * Each key found is checked on the encrypted video sectors of this part:
+ * decrypted with the right key they hold MPEG start codes (00 00 01), with a
+ * wrong one practically never (about 1 sector in 10000).
+ *  1. the keys already found for the other parts of the disc: many discs
+ *     use the same key for several parts;
+ *  2. known plain text: a video sector of another part whose clear bytes
+ *     just before 0x80 are the same as in a sector here has, most likely,
+ *     the same bytes after 0x80 too (same headers, e.g. the quantiser
+ *     matrices): decrypted with its own key, it gives the plain text that
+ *     RecoverTitleKey needs, the same way AttackPattern does.
+ *****************************************************************************/
+#define BORROW_SECTORS   12   /* encrypted video sectors of this part kept */
+#define BORROW_SCAN    2000   /* sectors read here at most */
+#define BORROW_OTHER    400   /* sectors read in each other part at most */
+#define BORROW_SAME      24   /* clear bytes before 0x80 that must match */
+
+static int IsScrambledVideo( uint8_t const *p )
+{
+    return p[0] == 0x00 && p[1] == 0x00 && p[2] == 0x01 && p[3] == 0xba
+        && p[0x11] == 0xe0 && ( p[0x14] & 0x30 )
+        && 0x17 + p[0x16] <= 0x80 - BORROW_SAME;   /* payload, not header */
+}
+
+/* How many of the n sectors show a start code once decrypted with p_key. */
+static int KeyScore( dvd_key_t p_key, uint8_t const *p_secs, int n )
+{
+    uint8_t p_tmp[ DVDCSS_BLOCK_SIZE ];
+    int i, j, i_score = 0;
+
+    for( i = 0 ; i < n ; i++ )
+    {
+        memcpy( p_tmp, p_secs + i * DVDCSS_BLOCK_SIZE, DVDCSS_BLOCK_SIZE );
+        _dvdcss_unscramble( p_key, p_tmp );
+        for( j = 0x80 ; j < DVDCSS_BLOCK_SIZE - 2 ; j++ )
+        {
+            if( p_tmp[j] == 0 && p_tmp[j+1] == 0 && p_tmp[j+2] == 1 )
+            {
+                i_score++;
+                break;
+            }
+        }
+    }
+    return i_score;
+}
+
+static int KeyFits( dvd_key_t p_key, uint8_t const *p_secs, int n, int *pi_score )
+{
+    *pi_score = KeyScore( p_key, p_secs, n );
+    return *pi_score >= 2 && *pi_score * 2 >= n;
+}
+
+/* Reads up to i_max sectors from i_pos and keeps the encrypted video ones
+ * (at most i_keep) in p_out; stops at the end of the part (a non MPEG block). */
+static int ReadScrambledVideo( dvdcss_t dvdcss, int i_pos, int i_max,
+                               uint8_t *p_out, int i_keep )
+{
+    uint8_t p_buf[ DVDCSS_BLOCK_SIZE ];
+    int i, n = 0;
+
+    if( dvdcss->pf_seek( dvdcss, i_pos ) != i_pos )
+        return 0;
+    for( i = 0 ; i < i_max && n < i_keep ; i++ )
+    {
+        if( dvdcss->pf_read( dvdcss, p_buf, 1 ) != 1 )
+            break;
+        if( p_buf[0] != 0x00 || p_buf[1] != 0x00 || p_buf[2] != 0x01 )
+            break;
+        if( IsScrambledVideo( p_buf ) )
+        {
+            memcpy( p_out + n * DVDCSS_BLOCK_SIZE, p_buf, DVDCSS_BLOCK_SIZE );
+            n++;
+        }
+    }
+    return n;
+}
+
+static int BorrowTitleKey( dvdcss_t dvdcss, int i_pos, dvd_key_t p_titlekey )
+{
+    uint8_t *p_secs, *p_other;
+    dvd_title_t *p_title;
+    dvd_key_t p_key;
+    int n, i_score, i, j, k, m;
+
+    p_secs = malloc( ( BORROW_SECTORS + 1 ) * DVDCSS_BLOCK_SIZE );
+    if( p_secs == NULL )
+        return -1;
+    p_other = p_secs + BORROW_SECTORS * DVDCSS_BLOCK_SIZE;
+
+    n = ReadScrambledVideo( dvdcss, i_pos, BORROW_SCAN, p_secs, BORROW_SECTORS );
+    fprintf( stderr, "libdvdcss: no key from the patterns at block %d, "
+             "%d encrypted video sectors to check other ways\n", i_pos, n );
+    if( n < 2 )
+    {
+        free( p_secs );
+        return -1;
+    }
+
+    /* 1. the keys of the other parts */
+    for( p_title = dvdcss->p_titles ; p_title ; p_title = p_title->p_next )
+    {
+        if( !( p_title->p_key[0] | p_title->p_key[1] | p_title->p_key[2]
+               | p_title->p_key[3] | p_title->p_key[4] ) )
+            continue;
+        if( KeyFits( p_title->p_key, p_secs, n, &i_score ) )
+        {
+            memcpy( p_titlekey, p_title->p_key, KEY_SIZE );
+            fprintf( stderr, "libdvdcss: the key of the part at block %d "
+                     "fits here (%d of %d sectors)\n",
+                     p_title->i_startlb, i_score, n );
+            free( p_secs );
+            return 1;
+        }
+    }
+
+    /* 2. known plain text from the other parts */
+    for( p_title = dvdcss->p_titles ; p_title ; p_title = p_title->p_next )
+    {
+        if( !( p_title->p_key[0] | p_title->p_key[1] | p_title->p_key[2]
+               | p_title->p_key[3] | p_title->p_key[4] ) )
+            continue;
+        if( dvdcss->pf_seek( dvdcss, p_title->i_startlb ) != p_title->i_startlb )
+            continue;
+        for( j = 0 ; j < BORROW_OTHER ; j++ )
+        {
+            if( dvdcss->pf_read( dvdcss, p_other, 1 ) != 1 )
+                break;
+            if( p_other[0] != 0x00 || p_other[1] != 0x00 || p_other[2] != 0x01 )
+                break;
+            if( !IsScrambledVideo( p_other ) )
+                continue;
+            m = -1;
+            for( i = 0 ; i < n && m < 0 ; i++ )
+            {
+                if( !memcmp( p_secs + i * DVDCSS_BLOCK_SIZE + 0x80 - BORROW_SAME,
+                             p_other + 0x80 - BORROW_SAME, BORROW_SAME ) )
+                    m = i;
+            }
+            if( m < 0 )
+                continue;
+            _dvdcss_unscramble( p_title->p_key, p_other );
+            k = RecoverTitleKey( 0, p_secs + m * DVDCSS_BLOCK_SIZE + 0x80,
+                                 p_other + 0x80,
+                                 p_secs + m * DVDCSS_BLOCK_SIZE + 0x54, p_key );
+            if( k >= 0 && KeyFits( p_key, p_secs, n, &i_score ) )
+            {
+                memcpy( p_titlekey, p_key, KEY_SIZE );
+                fprintf( stderr, "libdvdcss: key found from the clear text of "
+                         "the part at block %d (%d of %d sectors)\n",
+                         p_title->i_startlb, i_score, n );
+                free( p_secs );
+                return 1;
+            }
+        }
+    }
+
+    fprintf( stderr, "libdvdcss: no key found for block %d\n", i_pos );
+    free( p_secs );
     return -1;
 }
 

@@ -122,6 +122,11 @@ typedef struct {
   unsigned int is_forced_sub;         /* true if current subtitle is a forced subtitle */
 
   struct palette_crop_cache palette_crop_cache;
+  // WiiMC+: a disc menu's buttons drawn in their own colours (vo_gekko.c):
+  // the picture's colours and contrasts as the disc sent them (the
+  // highlight of MPlayer writes over palette/alpha), and a count of pictures
+  unsigned char wii_pal[4], wii_alpha[4];
+  unsigned int wii_serial;
 } spudec_handle_t;
 
 static void spudec_queue_packet(spudec_handle_t *this, packet_t *packet)
@@ -360,6 +365,9 @@ static void spudec_process_data(spudec_handle_t *this, packet_t *packet)
   this->stride = packet->stride;
   memcpy(this->palette, packet->palette, sizeof(this->palette));
   memcpy(this->alpha,   packet->alpha,   sizeof(this->alpha));
+  memcpy(this->wii_pal,   packet->palette, sizeof(this->wii_pal));
+  memcpy(this->wii_alpha, packet->alpha,   sizeof(this->wii_alpha));
+  this->wii_serial++;
 
   i = packet->current_nibble[1];
   x = 0;
@@ -727,6 +735,54 @@ int spudec_visible(void *this){
 	     spu->height > 0);
 //    printf("spu visible: %d  \n",ret);
     return ret;
+}
+
+// WiiMC+: the subtitle now on screen, for the layer of the subtitles over the
+// video (vo_gekko.c), instead of drawing it into every frame. 0: none now.
+// changed: a new picture since the last call. The picture: gray (premultiplied)
+// and alpha as MPlayer keeps them (0: clear, else 256 - opacity), in a frame
+// of fw x fh (the DVD's, 720x576)
+int spudec_wii_picture(void *this, int *changed, int *x, int *y, int *w, int *h,
+                       int *stride, unsigned char **img, unsigned char **aimg,
+                       int *fw, int *fh)
+{
+  spudec_handle_t *spu = this;
+  *changed = spu->spu_changed;
+  spu->spu_changed = 0;
+  if (!spudec_visible(spu) || (spu->forced_subs_only && !spu->is_forced_sub))
+    return 0;
+  *x = spu->start_col; *y = spu->start_row;
+  *w = spu->width; *h = spu->height; *stride = spu->stride;
+  *img = spu->image; *aimg = spu->aimage;
+  *fw = spu->orig_frame_width; *fh = spu->orig_frame_height;
+  return 1;
+}
+
+// WiiMC+: the picture of a disc's menu (its buttons), whatever the settings
+// of the subtitles: the colour index of each pixel (0..3, rows of w), where
+// it goes in the frame, its colours (indexes into the disc's colour table) and
+// contrasts (0..15). serial: changes with each new picture. 0: none now
+int spudec_wii_menu_picture(void *this, int *x, int *y, int *w, int *h,
+                            unsigned char **pix, unsigned char pal[4],
+                            unsigned char alpha[4], unsigned int *serial)
+{
+  spudec_handle_t *spu = this;
+  /* the time going back (user 09/12, back from the film: the disc's picture
+     was taken while the film's last times still ran, then the menu's own
+     times started again lower and the picture counted as "not yet": no
+     button lit until the next menu) does not hide it; only the time gone
+     on past its end does */
+  if (!spu || !spu->pal_image || spu->pal_width == 0 || spu->pal_height == 0 ||
+      (spu->now_pts >= spu->start_pts && spu->now_pts >= spu->end_pts))
+    return 0;
+  *x = spu->pal_start_col; *y = spu->pal_start_row;
+  *w = spu->pal_width; *h = spu->pal_height;
+  *pix = spu->pal_image;
+  memcpy(pal, spu->wii_pal, 4);
+  memcpy(alpha, spu->wii_alpha, 4);
+  *serial = spu->wii_serial;
+  spu->spu_changed = 0; // taken (a new one: serial)
+  return 1;
 }
 
 void spudec_set_forced_subs_only(void * const this, const unsigned int flag)

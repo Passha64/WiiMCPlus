@@ -47,6 +47,7 @@
 #include "libmpcodecs/dec_video.h"
 #include "libmpcodecs/dec_teletext.h"
 #include "osdep/strsep.h"
+#include "osdep/timer.h"
 #include "sub/vobsub.h"
 #include "sub/spudec.h"
 #include "path.h"
@@ -183,6 +184,11 @@ int mp_sub_forced_at(MPContext *mpctx, int pos)
         }
         return 0;
     }
+#ifdef CONFIG_DVDNAV
+    // a DVD's track declared "forced" (user 09/12: hidden, shown by itself)
+    if (src == SUB_SOURCE_DEMUX && mpctx->stream && mpctx->stream->type == STREAMTYPE_DVDNAV)
+        return mp_dvdnav_kind_from_sid(mpctx->stream, pos) == 9;
+#endif
     if (src == SUB_SOURCE_DEMUX && mpctx->demuxer) {
         int i;
         for (i = 0; i < MAX_S_STREAMS; i++) {
@@ -191,6 +197,19 @@ int mp_sub_forced_at(MPContext *mpctx, int pos)
                 return sh->forced_track;
         }
     }
+    return 0;
+}
+
+// WiiMC+: what a DVD says its subtitle track at pos is for (0: not said, or
+// not a DVD's track); see mp_dvdnav_kind_from_sid
+int mp_sub_dvd_kind_at(MPContext *mpctx, int pos)
+{
+    int src = sub_source_and_index_by_pos(mpctx, &pos);
+#ifdef CONFIG_DVDNAV
+    if (src == SUB_SOURCE_DEMUX && pos >= 0 && mpctx->stream &&
+        mpctx->stream->type == STREAMTYPE_DVDNAV)
+        return mp_dvdnav_kind_from_sid(mpctx->stream, pos);
+#endif
     return 0;
 }
 
@@ -240,6 +259,10 @@ int mp_sub_name_at(MPContext *mpctx, int pos, char *buf, int len)
         demuxer_sub_lang(mpctx->demuxer, id, lang, sizeof(lang));
         if (strcmp(lang, MSGTR_Unknown) != 0)
             snprintf(buf, len, "%s", lang);
+        // a DVD numbers its subtitles with gaps (1, 3, 5): a number with no
+        // stream and no language is not a subtitle
+        else if (i == MAX_S_STREAMS)
+            return -1;
         return 1;
     }
     return 1;
@@ -1695,6 +1718,15 @@ static int mp_property_sub(m_option_t *prop, int action, void *arg,
                 else if (ass_enabled)
                     ass_track = sh->ass_track;
 #endif
+            } else if (mpctx->stream->type == STREAMTYPE_DVD ||
+                       mpctx->stream->type == STREAMTYPE_DVDNAV) {
+              // a disc's subtitles: the stream is made when its first packet
+              // is read, after the film starts from the disc's menu. Waiting
+              // for it with id -2 took none ever (user 07/12: English
+              // subtitles chosen, nothing). The id of a DVD subtitle is its
+              // stream (0x20 + id), as the default above
+              d_sub->id = dvdsub_id;
+              d_sub->sh = NULL;
             } else {
               d_sub->id = -2;
               d_sub->sh = NULL;
@@ -3487,6 +3519,15 @@ int run_command(MPContext *mpctx, mp_cmd_t *cmd)
                 pointer_y = cmd->args[1].v.i;
                 rescale_input_coordinates(pointer_x, pointer_y, &dx, &dy);
 #ifdef CONFIG_DVDNAV
+                // the Wii draws the film over the whole screen (vo_dwidth is
+                // the film's shape, 1024 for 16:9, not its size on the
+                // screen): the place on the screen is the place on the film
+                // (user 05/12: the pointer never found the menu's buttons)
+                if (mpctx->stream->type == STREAMTYPE_DVDNAV &&
+                    vo_screenwidth > 0 && vo_screenheight > 0) {
+                    dx = (double) pointer_x / vo_screenwidth;
+                    dy = (double) pointer_y / vo_screenheight;
+                }
                 if (mpctx->stream->type == STREAMTYPE_DVDNAV
                     && dx > 0.0 && dy > 0.0) {
                     int button = -1;

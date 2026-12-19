@@ -60,6 +60,20 @@ static const char *FileName()
 	return s ? s + 1 : loadedFile;
 }
 
+// the name of the file the player has open, for the log: loadedFile is
+// already the next file when a new one is chosen with a video paused. A DVD
+// copy plays as dvdnav://, its .iso or VIDEO_TS folder is dvd_device
+extern "C" char fileplaying[];
+extern "C" char *dvd_device;
+static const char *PlayingName()
+{
+	const char *f = (strncmp(fileplaying, "dvd", 3) == 0 && dvd_device) ? dvd_device : fileplaying;
+	if(strncmp(f, "/dev/", 5) == 0)
+		return "DVD"; // the disc in the drive
+	const char *s = strrchr(f, '/');
+	return s && s[1] ? s + 1 : f;
+}
+
 static volatile int fileArea = 0; // where the file playing was chosen
 
 void PlayerOpeningBegin(int area)
@@ -216,7 +230,7 @@ int PlayerCloseVideo(const char *why)
 	if(!VideoImgVisible())
 		return 0;
 
-	printf("player: closing the paused video (%s): %s\n", FileName(), why);
+	printf("player: closing the paused video (%s): %s\n", PlayingName(), why);
 	Player_Stop();
 	Player_WaitStopped();
 

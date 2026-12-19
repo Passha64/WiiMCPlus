@@ -2874,3 +2874,43 @@ msgstr "Fluidità dei video online"
 
 msgid "YouTube and the other videos of Online Media."
 msgstr "YouTube e gli altri video di Media online."
+
+
+msgid "The server answered but sent nothing. It may be a live broadcast it cannot send, or a video that is not available: try again later or choose another one."
+msgstr "Il server ha risposto ma non ha mandato niente. Forse è una diretta che non riesce a mandare, o un video non disponibile: riprova più tardi o scegline un altro."
+
+msgid "Video Zoom"
+msgstr "Zoom del video"
+
+msgid "B + A: back to 100%"
+msgstr "B + A: torna al 100%"
+
+msgid "Reading the disc's keys (%d of %d)"
+msgstr "Lettura delle chiavi del disco (%d di %d)"
+
+msgid "large"
+msgstr "caratteri grandi"
+
+msgid "for children"
+msgstr "per bambini"
+
+msgid "for the deaf"
+msgstr "per non udenti"
+
+msgid "for the deaf, large"
+msgstr "per non udenti, caratteri grandi"
+
+msgid "for the deaf, for children"
+msgstr "per non udenti, per bambini"
+
+msgid "forced"
+msgstr "forzati"
+
+msgid "commentary"
+msgstr "commento"
+
+msgid "commentary, large"
+msgstr "commento, caratteri grandi"
+
+msgid "commentary, for children"
+msgstr "commento, per bambini"

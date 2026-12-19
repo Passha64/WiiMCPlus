@@ -26,16 +26,27 @@ typedef struct {
   uint16_t sx, sy;
   uint16_t ex, ey;
   uint32_t palette;
+  int pressed; // the colours of a button just pressed
+  uint32_t palette_chosen; // the colours of the chosen button (not pressed)
 } nav_highlight_t;
 
 int mp_dvdnav_number_of_subs(stream_t *stream);
+int mp_dvdnav_kind_from_sid(stream_t *stream, int sid);
+int mp_dvdnav_forced_sid(stream_t *stream, int aid);
 int mp_dvdnav_aid_from_audio_num(stream_t *stream, int audio_num);
 int mp_dvdnav_aid_from_lang(stream_t *stream, const unsigned char *language);
+int mp_dvdnav_active_aid(stream_t *stream);
+int mp_dvdnav_active_sid(stream_t *stream);
 int mp_dvdnav_sid_from_lang(stream_t *stream, const unsigned char *language);
 void mp_dvdnav_handle_input(stream_t *stream, int cmd, int *button);
 void mp_dvdnav_update_mouse_pos(stream_t *stream, int32_t x, int32_t y, int* button);
 void mp_dvdnav_get_highlight (stream_t *stream, nav_highlight_t *hl);
 unsigned int *mp_dvdnav_get_spu_clut(stream_t *stream);
+unsigned int *mp_dvdnav_spu_clut_now(stream_t *stream, unsigned int *serial);
+int mp_dvdnav_menu_spu_stream(stream_t *stream);
+int mp_dvdnav_audio_count(stream_t *stream);
+int mp_dvdnav_scene(stream_t *stream, int dir, double in_scene_s, double now_s);
+int mp_dvdnav_title_part(stream_t *stream, int *title, int *part);
 void mp_dvdnav_switch_title(stream_t *stream, int title);
 int mp_dvdnav_is_eof (stream_t *stream);
 int mp_dvdnav_skip_still (stream_t *stream);

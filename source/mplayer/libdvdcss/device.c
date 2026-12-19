@@ -88,6 +88,9 @@ extern bool StartDVDMotor();
 #include "libdvdcss.h"
 #include "ioctl.h"
 #include "device.h"
+#ifdef GEKKO
+#include "di_readahead.h"
+#endif
 
 /*****************************************************************************
  * Device reading prototypes
@@ -519,6 +522,14 @@ int _dvdcss_close ( dvdcss_t dvdcss )
 
     return 0;
 #else
+#ifdef GEKKO
+    // the 2 MB back to the stream cache's area: the disc, or the file the
+    // ring reads (closing another file, an .IFO, leaves it reading)
+    if( dvdcss->psz_device && !strcmp( dvdcss->psz_device, "/dev/di" ) )
+        di_ra_stop();
+    else
+        ra_forget( dvdcss );
+#endif
     close( dvdcss->i_fd );
 
 #ifndef SYS_OS2
@@ -754,6 +765,14 @@ static int libc_seek( dvdcss_t dvdcss, int i_blocks )
 {
     off_t   i_seek;
 
+#ifdef GEKKO
+    /* the read goes there itself (file_fetch), under the lock of the reading
+       ahead's thread: a seek here could move the file under it */
+    if( i_blocks < 0 )
+        return -1;
+    dvdcss->i_pos = i_blocks;
+    return i_blocks;
+#endif
     if( dvdcss->i_pos == i_blocks )
     {
         /* We are already in position */
@@ -840,9 +859,47 @@ static int aspi_seek( dvdcss_t dvdcss, int i_blocks )
 /*****************************************************************************
  * Read commands.
  *****************************************************************************/
+#ifdef GEKKO
+/* A DVD copied as a file or a folder (.iso, VIDEO_TS): blocks at lba of the
+   file, read through the reading ahead (di_readahead.c, user 13/12: from a
+   network share every read was a round trip, the picture held ~50 ms every
+   second). Blocks read (fewer at the end of the file), or -1 */
+static int file_fetch( void *src, void *buf, int blocks, int lba )
+{
+    dvdcss_t dvdcss = src;
+    off_t want = (off_t)blocks * DVDCSS_BLOCK_SIZE, got = 0;
+    if( lseek( dvdcss->i_read_fd, (off_t)lba * DVDCSS_BLOCK_SIZE, SEEK_SET ) < 0 )
+        return -1;
+    while( got < want )
+    {
+        ssize_t r = read( dvdcss->i_read_fd, (char *)buf + got, want - got );
+        if( r < 0 )
+            return got ? (int)(got / DVDCSS_BLOCK_SIZE) : -1;
+        if( r == 0 )
+            break;
+        got += r;
+    }
+    return (int)(got / DVDCSS_BLOCK_SIZE);
+}
+#endif
+
 static int libc_read ( dvdcss_t dvdcss, void *p_buffer, int i_blocks )
 {
     off_t i_size, i_ret;
+
+#ifdef GEKKO
+    {
+        int n = ra_read( file_fetch, dvdcss, p_buffer, i_blocks, dvdcss->i_pos );
+        if( n < 0 )
+        {
+            print_error( dvdcss, "read error" );
+            dvdcss->i_pos = -1;
+            return n;
+        }
+        dvdcss->i_pos += n;
+        return n;
+    }
+#endif
 
     i_size = (off_t)i_blocks * (off_t)DVDCSS_BLOCK_SIZE;
     i_ret = read( dvdcss->i_read_fd, p_buffer, i_size );
@@ -911,7 +968,23 @@ static int aspi_read ( dvdcss_t dvdcss, void *p_buffer, int i_blocks )
  *****************************************************************************/
 static int libc_readv ( dvdcss_t dvdcss, struct iovec *p_iovec, int i_blocks )
 {
-#if defined( WIN32 ) || defined( GEKKO )
+#ifdef GEKKO
+    /* through libc_read: the file is read where i_pos says (file_fetch) */
+    int i_total = 0;
+    for( ; i_blocks; i_blocks--, p_iovec++ )
+    {
+        int n, want = p_iovec->iov_len / DVDCSS_BLOCK_SIZE;
+        if( want <= 0 )
+            continue;
+        n = libc_read( dvdcss, p_iovec->iov_base, want );
+        if( n < 0 )
+            return -1;
+        i_total += n;
+        if( n != want )
+            break;
+    }
+    return i_total;
+#elif defined( WIN32 )
     int i_index, i_len, i_total = 0;
     unsigned char *p_base;
     int i_bytes;
@@ -1151,6 +1224,7 @@ static int di_open(dvdcss_t dvdcss, char const * psz_device) {
 	if(!StartDVDMotor())
 		return -1;
 
+	di_ra_stop(); // a disc opened again: nothing read ahead of the old one
 	dvdcss->i_pos = 0;
 	return 0;
 }
@@ -1165,28 +1239,15 @@ static int di_seek(dvdcss_t dvdcss, int i_blocks) {
 }
 
 static int di_read(dvdcss_t dvdcss, void *buffer, int blocks) {
-	void *bfr;
-	int ret;
-
-	bfr = memalign(32, blocks * DVDCSS_BLOCK_SIZE);
-	if (bfr == NULL) {
-		print_debug(dvdcss, "DI: can't allocate %d bytes",
-					blocks * DVDCSS_BLOCK_SIZE);
-		return -1;
-	}
-
-	ret = DI_ReadDVD(bfr, blocks, dvdcss->i_pos);
+	// through the read ahead (di_readahead.c, user 08/12)
+	int ret = di_ra_read(buffer, blocks, dvdcss->i_pos);
 
 	if (ret < 0) {
 		print_debug(dvdcss, "DI: read failed with %d", ret);
-		free(bfr);
 		return -1;
 	}
 
 	dvdcss->i_pos += blocks;
-	memcpy(buffer, bfr, blocks * DVDCSS_BLOCK_SIZE);
-	free(bfr);
-
 	return blocks;
 }
 
@@ -1207,7 +1268,7 @@ static int di_readv(dvdcss_t dvdcss, struct iovec *iov, int iovcnt) {
 		return -1;
 	}
 
-	ret = DI_ReadDVD(bfr, len / DVDCSS_BLOCK_SIZE, dvdcss->i_pos);
+	ret = di_ra_read(bfr, len / DVDCSS_BLOCK_SIZE, dvdcss->i_pos);
 	if (ret < 0) {
 		print_debug( dvdcss, "DI: readv failed with %d", ret);
 		free(bfr);

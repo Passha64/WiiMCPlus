@@ -44,7 +44,7 @@ class TrackPanel : public GuiWindow
 			GuiText *label;
 			GuiText *text[TP_ROWS];
 			GuiImage *tick[TP_ROWS];
-			char name[PLAYER_TRACKS_MAX + 1][48];
+			char name[PLAYER_TRACKS_MAX + 1][64]; // as PlayerTracks
 		};
 		void Read(Column &c);
 		void Layout();

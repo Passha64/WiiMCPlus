@@ -138,6 +138,7 @@ Videos with the logs on and has one SMB share and one FTP site on them.
 | `dlna-tanti-video` | six DLNA videos one after the other, counting the TCP connections Dolphin has open after each (`server.sh socket`): they must not grow (on 15 Nov: 3, stable) |
 | `salvataggio-taglio` | settings.xml saved, then saves cut after step 4 and step 1: the next read uses the new .tmp, then the old file; a normal save keeps the previous one as .bak |
 | `salvataggio-rotto-bak` | a half settings.xml and a good .bak in Italian: the start uses the .bak, menu in Italian |
+| `dvd-copie-elenco` | DVD copies on SMB (`MEDIA=/srv/prove-dvd`, made by `make_dvd.sh`): the .iso listed without its extension, the VIDEO_TS folder as one entry; both open as a DVD and, back in the list, carry the play icon |
 | `salvataggio-ripresa-vuota` | restore_points with only a bad line (no restore point in memory): a settings save empties it |
 | `salvataggio-rotto-solo` | a half settings.xml and no copy: the start uses settings.default.xml |
 | `righe-piccole` / `righe-normali` | the Small (32 px) and Normal (40 px, default) rows: sources, SMB folder and settings |

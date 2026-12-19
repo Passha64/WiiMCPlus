@@ -2881,3 +2881,13 @@ msgstr "オンライン動画のなめらかさ"
 
 msgid "YouTube and the other videos of Online Media."
 msgstr "YouTubeなどオンラインメディアの動画。"
+
+
+msgid "The server answered but sent nothing. It may be a live broadcast it cannot send, or a video that is not available: try again later or choose another one."
+msgstr "サーバーは応答しましたが、何も送られてきませんでした。送信できないライブ配信か、利用できない動画の可能性があります。後でもう一度試すか、別のものを選んでください。"
+
+msgid "Video Zoom"
+msgstr "動画のズーム"
+
+msgid "B + A: back to 100%"
+msgstr "B + A: 100%に戻す"

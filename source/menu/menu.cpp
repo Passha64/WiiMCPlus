@@ -2089,7 +2089,11 @@ void MPlayerMenu()
 			VideoGuiUnlock();
 		}
 
-		if(isInserted[DEVICE_DVD] && dvdLastUsed && Player_IsPaused() && 
+		// a paused video from a USB or network source and a disc in the
+		// drive: the drive stops after a minute. Not a DVD video: it reads
+		// the disc itself and, the drive stopped, read only damaged data at
+		// the resume (user 08/12: "demux error", the film never went on)
+		if(isInserted[DEVICE_DVD] && dvdLastUsed && Player_IsPaused() && !Player_IsPlayingDVD() &&
 			diff_sec(dvdLastUsed, gettime()) > 60)
 		{
 			DI_StopMotor();

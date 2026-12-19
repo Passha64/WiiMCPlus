@@ -2,28 +2,25 @@
 <app version="1">
   <name>WiiMC+</name>
   <coder>Tantric, rodries, Diego A., Passha64</coder>
-  <version>1.2.0</version>
-  <release_date>20261202</release_date>
+  <version>1.3.1</version>
+  <release_date>20261219</release_date>
   <short_description>Media player, internet radio and TV channels</short_description>
   <long_description>WiiMC+ is a media player for the Wii, based on WiiMC 3.1.0 by Tantric and rodries and on WiiMC-SS by Diego A. Made by Passha64 with the help of artificial intelligence, and tested on a real Wii.
 Not related to the older WIIMC+ Enhancement Pack by cadbusca.
 
-New in 1.2.0:
-- Nintendo videos: Mobiclip .mo from Wii games, THP from GameCube and Wii games, Flipnotes from the DSi (.ppm) and the 3DS (.kwz), repeating as on the console (Settings, Videos, Flipnotes)
-- Online Video Smoothness: YouTube and the other web videos have their own setting, Normal by default (no more squares); Channel Smoothness is for the TV channels
-- Smooth pointer and bar in slow videos; subtitles at the top and at the bottom keep their place
-Also (1.1.3, not released):
-- Subtitles of internet videos given by a list (YouTube from RiiTube): the video starts at once, the subtitles come a few seconds later, in the language of the subtitle settings or of the menus, named by their language
-- Subtitles follow the picture format, keep their size, and play smoother; music notes and emoji in subtitles
-- Emoji in titles: the common ones drawn, the others taken away
-- Smoother heavy H.264 videos; TV channels and MKV files no longer play at double speed; steadier Pluto TV channels
-- Online Media: back from a video the list is not downloaded again, the path shows the list's title, series open as lists
-- Fixed: a crash opening a video after one with subtitles, a crash opening some web lists, a freeze pausing some wide videos
+New in 1.3.1:
+- Old video formats: RealMedia (.rm, .rmvb), Smacker (.smk), Cinepak, MS Video 1, Indeo 3
 
-New in 1.1.2:
-- Manual settings next to Calibrate the TV: Double Strike (240p), Deflicker, Picture Width and Visible Area in Screen; Sharper HD Videos and Sound Delay in Videos; Interlaced Videos in DVD
-- Calibrate the TV: on a tube TV in 480p (component cable) the deflicker stays off, for a sharp picture
-- Look, Lists, Rows: Medium and Compact rows show more files and more of each name
+New in 1.3.0:
+- Copies of DVDs on any Wii: .iso files and VIDEO_TS folders from SD, USB or SMB, with the disc's menus, audio and subtitles
+- The disc's menus are shown by default, also after an update
+- DVD video, on the Wiis whose drive reads video DVDs: the disc's own menus with the pointer or the arrows, the chosen button lit in the disc's own style, 2 (L) for the disc menu
+- The audio and subtitles chosen in the disc's menu are kept; forced subtitles come by themselves; DVD subtitles sharp, at the size of the subtitle settings
+- Previous and next in the bar go to the scene before and after, and to the next episode
+- Smooth playback: reading ahead, no stops between the parts of the disc, sound and picture together, seeking with the disc's time map; more discs play
+
+New in 1.2.0:
+- Nintendo videos: Mobiclip .mo, THP, Flipnotes (.ppm, .kwz); Online Video Smoothness for YouTube and web videos
 
 Also: internet radio and TV channels, your own .m3u lists, files from SD, USB, SMB (also SMB2/3), FTP, DLNA/UPnP and https, an optional channel for the Wii Menu, and English, Italian and Spanish user guides in this folder.
 

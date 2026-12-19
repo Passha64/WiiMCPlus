@@ -125,7 +125,16 @@ once and the subtitles come a few seconds later; in "Audio and subtitles"
 they are named by their language. With the picture format, subtitles move
 with the picture and keep their size, away from the edges of the screen.
 
-With a DVD, 2 (L) opens the disc menu.
+With a DVD, 2 (L) opens the disc menu. In the disc menu, point at a button
+or move with the arrows and press A. During the film, previous and next in
+the bar go to the scene before and after (within the first 3 seconds of a
+scene, previous goes to the scene before). The audio and subtitles chosen in
+the disc menu are kept; forced subtitles come by themselves.
+
+Copies of DVDs work on every Wii, also without a DVD drive: an .iso file or
+a folder with VIDEO_TS on SD, USB or a network share (SMB) is one video in
+the Videos list, named as the file or the folder. It opens with the disc's
+menus and plays like the disc. The copy must not be copy-protected.
 
 ## Moving with the arrows
 
@@ -271,7 +280,8 @@ chosen item. The most useful ones:
 - Flipnotes: Flipnotes from the DSi (.ppm) and the 3DS (.kwz) start again
   as on the console (Loop, the default) or end like a video (Once). WiiMC+
   also opens the Mobiclip videos (.mo) of Wii games and the THP videos of
-  GameCube and Wii games.
+  GameCube and Wii games, and old formats: RealMedia (.rm, .rmvb), Smacker
+  (.smk), Cinepak, MS Video 1 and Indeo 3.
 - Heavy Video Smoothness: Best Quality, Normal (default) or Smoothest. If a
   video stutters, it takes away detail.
 - Even Volume, Jump Back and Jump Forward.
@@ -312,8 +322,8 @@ chosen item. The most useful ones:
   last one opened) and the folders of Videos, Music, Covers, Banners and
   Lists.
 
-**Network** and **DVD**: see "Network" above; the DVD only works on Wiis that
-read video DVDs. In 480p, in the DVD section, Interlaced Videos says who
+**Network** and **DVD**: see "Network" above; the DVD disc only works on Wiis
+that read video DVDs (copies of DVDs work on every Wii). In 480p, in the DVD section, Interlaced Videos says who
 handles them: As They Are, The TV or Softened.
 
 ## If something goes wrong
@@ -337,4 +347,4 @@ handles them: As They Are, The TV or Softened.
   disk with its own power supply. USB sticks use little power and are fine.
 - A network cable (USB Ethernet adapter) is much steadier than Wi-Fi.
 
-WiiMC+ 1.2.0 by Passha64, made with the help of AI.
+WiiMC+ 1.3.1 by Passha64, made with the help of AI.

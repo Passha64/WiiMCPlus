@@ -269,6 +269,7 @@ struct SWiiSettings {
 	char	musicFolder[MAXPATHLEN];
 	// DVD
 	int		dvdMenu;
+	int		dvdMenuV;     // 1 once DVD Menu was set to Show (its default since the menus work)
 	int		dvdDisabled;
 	// Online Media
 	int 	onlineCacheFill;    // fixed at 20 (onlineReserve)
@@ -312,7 +313,7 @@ const char validVideoExtensions[][7] =
 	"3gp", "asf", "avi", "bik", "dash", "divx", "dpg", "dv", "dvr-ms", "evo", "f4v", 
 	"flc", "fli", "flv", "ifo", "iso", "ivf", "kwz", "m1v", "m2t", "m2ts", "m2v", 
 	"m4v", "mkv", "mo", "mov", "mp4", "mp4v", "mpe", "mpeg", "mpg", "mqv", "nsv", 
-	"nuv", "ogm", "ppm", "qt", "rm", "rmvb", "sfd", "swf", "thp", "trp", "ts", "vdr", "vfw",
+	"nuv", "ogm", "ppm", "qt", "rm", "rmvb", "sfd", "smk", "swf", "thp", "trp", "ts", "vdr", "vfw",
 	"viv", "vob", "vro", "webm", "wmv", "y4m", ""
 };
 

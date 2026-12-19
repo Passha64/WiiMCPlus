@@ -85,6 +85,7 @@ extern int vo_osd_progbar_value;   // 0..255
 extern mp_osd_obj_t *vo_osd_list;
 
 extern void* vo_spudec;
+extern int vo_spu_own_layer; // the DVD subtitles drawn by the video output itself (vo_gekko.c)
 extern void* vo_vobsub;
 extern char *vobsub_name;
 

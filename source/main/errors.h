@@ -36,6 +36,7 @@ extern "C" {
 #define WII_NET_HTTPS       3  // the secure connection failed
 #define WII_NET_CERTIFICATE 4  // the server's certificate was refused
 #define WII_NET_LOST        5  // the network or the internet missing for 10 minutes while playing (netretry.cpp)
+#define WII_NET_EMPTY       6  // the server answered again and again without sending anything (stream.c)
 
 // a short name for the log ("video too large", ...)
 const char *WiiErrorName(int error);

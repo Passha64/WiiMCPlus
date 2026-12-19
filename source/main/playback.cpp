@@ -436,6 +436,56 @@ static void ListLengthForLoadedFile()
 		printf("player: the list gives the length: %d s (used if the file tells none)\n", (int)wii_list_length);
 }
 
+// What MPlayer is given to open, for the first file (LoadMPlayerFile) and
+// for the next one (FindNextFile):
+// - a DVD copy (an .iso, or the VIDEO_TS.IFO of a copied folder): the DVD
+//   with its menus, from that file or folder;
+// - the disc (dvd://, dvdnav://, from the DVD page): from the drive;
+// - a file of a DLNA server: its http address;
+// - anything else: the file itself.
+// loadedFile is not changed: the list still finds the file playing (its play
+// icon, the next file after it).
+static void OpenInPlayer(char *file)
+{
+	char ext[7];
+	char dvd[1024];
+	char dlnaurl[1024];
+	GetExt(file, ext);
+	wiiSetDVDDevice(NULL);
+	SetExtraSubtitles(file);
+
+	if(strcasecmp(ext, "iso") == 0 || strcasecmp(ext, "ifo") == 0)
+	{
+		// the .IFO's folder, the .iso itself (libdvdread opens both)
+		snprintf(dvd, sizeof(dvd), "%s", file);
+		if(strcasecmp(ext, "ifo") == 0)
+		{
+			char *end = strrchr(dvd, '/');
+			if(end)
+				*end = 0;
+		}
+		wiiSetDVDDevice(dvd);
+		char start[16];
+		if(WiiSettings.dvdMenu == 0)
+			snprintf(start, sizeof(start), "dvdnav://");
+		else
+			snprintf(start, sizeof(start), "dvdnav://%d", WiiSettings.dvdMenu);
+		printf("player: a DVD copy, opened as a DVD: %s\n", dvd);
+		wiiLoadFile(start, NULL);
+		return;
+	}
+	if(strncmp(file, "dvd://", 6) == 0 || strncmp(file, "dvdnav://", 9) == 0)
+	{
+		wiiSetDVDDevice(loadedDevice);
+		wiiLoadFile(file, NULL);
+		return;
+	}
+	if(DLNAGetUrl(file, dlnaurl, sizeof(dlnaurl)))
+		wiiLoadFile(dlnaurl, NULL);
+	else
+		wiiLoadFile(file, GetPartitionLabel(file));
+}
+
 void LoadMPlayerFile()
 {
 	// the folder reading goes on when subtitles may be looked for in it
@@ -453,54 +503,8 @@ void LoadMPlayerFile()
 
 	ListLengthForLoadedFile();
 
-	char *partitionlabel;
 	char ext[7];
 	GetExt(loadedFile, ext);
-
-	wiiSetDVDDevice(NULL);
-
-	if(strlen(ext) > 0 && 
-		(strcasecmp(ext, "iso") == 0 || strcasecmp(ext, "ifo") == 0))
-	{
-		//handled in MPEG demuxer
-	/*	if(WiiSettings.dvdSyncType == 1)
-			sync_interlace = 1;
-		else if(WiiSettings.dvdSyncType == 2)
-			sync_interlace = 2; */
-		if(strcasecmp(ext, "ifo") == 0)
-		{
-			char *end = strrchr(loadedFile, '/');
-			*end = 0; // strip filename
-		}
-		wiiSetDVDDevice(loadedFile);
-		if(WiiSettings.dvdMenu == 0)
-			snprintf(loadedFile, sizeof(loadedFile), "dvdnav://");
-		else
-			snprintf(loadedFile, sizeof(loadedFile), "dvdnav://%d", WiiSettings.dvdMenu);
-		partitionlabel = NULL;
-	}
-/*	else if(strlen(ext) > 0 && (strcasecmp(ext, "iso") == 0 || strcasecmp(ext, "ifo") == 0))
-	{
-		// After title selecting, this code has become useless.
-		if(WiiSettings.dvdSyncType == 1)
-			sync_interlace = 1;
-		else if(WiiSettings.dvdSyncType == 2)
-			sync_interlace = 2;
-		partitionlabel = GetPartitionLabel(loadedFile);
-	} */
-	else
-	{
-		if (strncmp(loadedFile, "dvd://", 6) == 0 || strncmp(loadedFile, "dvdnav://", 9) == 0) {
-			//this is now set automatically in the MPEG demuxer
-		/*	if(WiiSettings.dvdSyncType == 1)
-				sync_interlace = 1;
-			else if(WiiSettings.dvdSyncType == 2)
-				sync_interlace = 2;*/
-			
-		    wiiSetDVDDevice(loadedDevice);
-		}
-		partitionlabel = GetPartitionLabel(loadedFile);
-	}
 
 	SetOnlineStreamOptions(loadedFile);
 	SetDeblocking(loadedFile, ext);
@@ -526,8 +530,6 @@ void LoadMPlayerFile()
 	
 	// set new file to load
 	{
-		// a file of a DLNA server: MPlayer streams its http address
-		char dlnaurl[1024];
 		// "Narrow Videos on 4:3 TV: Fill": every new file without side bands
 		{
 			wii_default_fit = (CONF_GetAspectRatio() != CONF_ASPECT_16_9 && WiiSettings.fillNarrow43) ? 1 : 0;
@@ -537,11 +539,7 @@ void LoadMPlayerFile()
 			int area = PlayerFileArea();
 			Video576pApply(area == MENU_BROWSE_VIDEOS || area == MENU_DVD);
 		}
-		SetExtraSubtitles(loadedFile);
-		if(DLNAGetUrl(loadedFile, dlnaurl, sizeof(dlnaurl)))
-			wiiLoadFile(dlnaurl, NULL);
-		else
-			wiiLoadFile(loadedFile, partitionlabel);
+		OpenInPlayer(loadedFile);
 	}
 
 	while(controlledbygui != CONTROL_PLAYER)
@@ -850,16 +848,7 @@ extern "C" bool FindNextFile(bool load)
 		// wait for directory parsing to finish (to find subtitles), at most 5 s
 		WaitParseForSubtitles();
 		
-	    char *partitionlabel = GetPartitionLabel(loadedFile);
-		char dlnaurl[1024];
-
-		// a file of a DLNA server (next/previous/auto-play): MPlayer streams
-		// its http address, like the first one (LoadMPlayerFile)
-		SetExtraSubtitles(loadedFile);
-		if(DLNAGetUrl(loadedFile, dlnaurl, sizeof(dlnaurl)))
-			wiiLoadFile(dlnaurl, NULL);
-		else
-			wiiLoadFile(loadedFile, partitionlabel);
+		OpenInPlayer(loadedFile); // next/previous/auto-play: as the first file
 	}
 
 	if(controlledbygui == CONTROL_GUI)

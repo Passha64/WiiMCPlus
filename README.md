@@ -3,7 +3,7 @@
 **A media player for the Nintendo Wii: videos, music, internet radio and TV
 channels from SD, USB, your PC (SMB, FTP, DLNA) and the web.**
 
-WiiMC+ 1.2.0 is based on WiiMC 3.1.0, which is based on
+WiiMC+ 1.3.1 is based on WiiMC 3.1.0, which is based on
 [WiiMC](https://github.com/dborth/wiimc) by Tantric and rodries and on
 WiiMC-SS by Diego A. By Passha64, made with the help of AI.
 
@@ -30,7 +30,7 @@ Album: Meiko Nakahara, Coconuts House (1982); cover art © its respective owners
 
 ## Download and installation
 
-1. Download `WiiMCPlus-1.2.0.zip` from the
+1. Download `WiiMCPlus-1.3.1.zip` from the
    [Releases](../../releases) page.
 2. Copy the `apps` folder to the root of your SD card or USB drive. If you
    are updating, merge it with the one already there: your settings and
@@ -45,7 +45,7 @@ into `apps/wiimcplus` yourself if you want it.
 **Channel for the Wii Menu (optional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`
 on the Releases page installs a WiiMC+ channel. Copy its `apps` folder to the
 SD card and start the installer from the Homebrew Channel. The channel starts
-WiiMC+ from the SD card, so it works with 1.2.0 too. An old WiiMC channel can
+WiiMC+ from the SD card, so it works with 1.3.1 too. An old WiiMC channel can
 stay: it keeps opening the old WiiMC.
 
 If WiiMC+ doesn't start well after an update, hold **B** while it starts: it
@@ -70,11 +70,17 @@ goes back to the default theme and turns off 576p.
 - Queue, shuffle, repeat, music and radio without a break, favourite radios.
 
 **Video**
+- DVD video with the disc's own menus (pointer or arrows, buttons lit as the
+  disc draws them), its audio and subtitles, previous/next scene and episode.
+- Copies of DVDs on any Wii: .iso files and VIDEO_TS folders from SD, USB or
+  a network share (SMB), with their menus, as from the disc.
 - Previous/next episode, resume points, seeking with the arrows.
 - A strip with the paused frame, title and time when you go back to the list.
 - Nintendo videos: Mobiclip (.mo) and THP from Wii and GameCube games,
   Flipnotes from the DSi (.ppm) and the 3DS (.kwz), repeating as on the
   console.
+- Old formats: RealMedia (.rm, .rmvb), Smacker (.smk), Cinepak, MS Video 1,
+  Indeo 3, besides DivX/XviD AVI.
 - Subtitles and audio tracks, aspect correction, "16:9 on a 4:3 TV".
 - Subtitles: a font for each alphabet, forced subtitles, WebVTT, subtitles
   from DLNA servers.
@@ -106,8 +112,11 @@ See the [user guide](USER-GUIDE.md) for the controls, radios and TV channels
 
 ## Notes
 
-- DVD playback is untested. It needs the Hollywood registers open: start
-  WiiMC+ from its channel or from its Homebrew Channel entry.
+- DVD video works on the Wiis whose drive reads video DVDs (the first models)
+  and needs the Hollywood registers open: start WiiMC+ from its channel or
+  from its Homebrew Channel entry. Copies of DVDs (.iso, VIDEO_TS folders)
+  play on every Wii, from SD, USB or SMB. A copy that is still
+  copy-protected (encrypted) may not play: the copy must be decrypted.
 - YouTube links in some lists go through third-party services (for example
   RiiTube), not through WiiMC+: if one stops working, the service is the
   cause.
@@ -152,6 +161,50 @@ Sans CJK (SIL Open Font License). The Mobiclip and Flipnote decoders come from
 quatric (MIT).
 
 ## Update history
+
+[WiiMC+ 1.3.1 - December 19, 2026]
+
+- Old video formats: RealMedia (.rm, .rmvb: RealVideo 1-4, Cook, RealAudio
+  14.4/28.8), Smacker (.smk) from PC games, Cinepak, Microsoft Video 1 and
+  Indeo 3, the videos of the 90s and of old CD-ROMs. The RealVideo decoders
+  take their memory only when such a file is opened.
+
+[WiiMC+ 1.3.0 - December 19, 2026]
+
+- Copies of DVDs on any Wii, no DVD drive needed: an .iso file or a folder
+  with VIDEO_TS from SD, USB or SMB shows in the list as one video, named as
+  the file or the folder, and plays with the disc's menus, audio and
+  subtitles. Read ahead like the disc, so they play smoothly from a network
+  share too. The DVD button at the top stays for the disc in the drive.
+- The disc's menus are shown by default (Settings → DVD → DVD Menu: Show),
+  also after an update from an older version.
+- DVD menus smoother: the layer of the buttons is drawn only where it shows
+  something; moving menus keep their music.
+- DVD still pictures (warnings, menus that do not move) last as long as on a
+  DVD player, and the bar's time goes on during them.
+- Subtitles turned off in a disc's menu stay off, also when the disc asks for
+  a subtitle track the film does not have.
+- DVD video, on the Wiis whose drive reads video DVDs: the disc's own menus
+  with the pointer or the arrows, the chosen button lit in the disc's own
+  style; A or the pointer to choose, 2 (L) to go back to the disc menu.
+- The audio and the subtitles chosen in the disc's menu are kept for the
+  film; forced subtitles (signs, foreign dialogue) come by themselves in the
+  audio's language; the subtitle tracks say what they are (large, for
+  children, for the deaf, commentary).
+- DVD subtitles drawn over the video, sharp, at the size of the subtitle
+  settings, kept on the screen.
+- Previous and next in the bar go to the scene before and after (back within
+  3 seconds: the scene before, otherwise the start of the scene); from the
+  last scene, the next episode.
+- Smooth playback: the drive reads ahead, the film goes on from one part of
+  the disc to the next without stops, sound and picture start together;
+  seeking uses the disc's own time map.
+- The disc's name as the title; the wait window says when it reads the
+  disc's keys; more discs whose keys could not be read now play.
+- Discs with data: very large folders are refused instead of being read
+  for minutes.
+- Web videos: a server that answers and sends nothing stops the video with
+  a message.
 
 [WiiMC+ 1.2.0 - December 2, 2026]
 

@@ -78,6 +78,7 @@ void avcodec_register_all(void)
     REGISTER_ENCDEC  (AYUV, ayuv);
     REGISTER_DECODER (BMV_VIDEO, bmv_video);
     REGISTER_DECODER (BINK, bink);
+    REGISTER_DECODER (CINEPAK, cinepak);
     REGISTER_DECODER (CDXL, cdxl);
     REGISTER_DECODER (DIRAC, dirac);
 //    REGISTER_DECODER (DSICINVIDEO, dsicinvideo);
@@ -98,6 +99,7 @@ void avcodec_register_all(void)
     REGISTER_ENCDEC  (HUFFYUV, huffyuv);
     REGISTER_DECODER (IFF_BYTERUN1, iff_byterun1);
     REGISTER_DECODER (IFF_ILBM, iff_ilbm);
+    REGISTER_DECODER (INDEO3, indeo3);
     REGISTER_ENCDEC  (JPEG2000, jpeg2000);
     REGISTER_ENCDEC  (JPEGLS, jpegls);
     REGISTER_ENCODER (LJPEG, ljpeg);
@@ -117,6 +119,7 @@ void avcodec_register_all(void)
     REGISTER_DECODER (MSMPEG4V1, msmpeg4v1);
     REGISTER_ENCDEC  (MSMPEG4V2, msmpeg4v2);
     REGISTER_ENCDEC  (MSMPEG4V3, msmpeg4v3);
+    REGISTER_DECODER (MSVIDEO1, msvideo1);
 	REGISTER_DECODER (OPUS, opus);
     REGISTER_ENCDEC  (PNG, png);
     REGISTER_ENCDEC  (PRORES, prores);
@@ -124,7 +127,11 @@ void avcodec_register_all(void)
     REGISTER_ENCODER (PRORES_KOSTYA, prores_kostya);
     REGISTER_DECODER (PRORES_LGPL, prores_lgpl);
     REGISTER_ENCDEC  (RAWVIDEO, rawvideo);
-//    REGISTER_DECODER (SMACKER, smacker);
+    REGISTER_DECODER (RV10, rv10);
+    REGISTER_DECODER (RV20, rv20);
+    REGISTER_DECODER (RV30, rv30);
+    REGISTER_DECODER (RV40, rv40);
+    REGISTER_DECODER (SMACKER, smacker);
     REGISTER_DECODER (SP5X, sp5x);
     REGISTER_ENCDEC  (SVQ1, svq1);
     REGISTER_DECODER (SVQ3, svq3);
@@ -177,6 +184,7 @@ void avcodec_register_all(void)
     REGISTER_DECODER (BINKAUDIO_DCT, binkaudio_dct);
     REGISTER_DECODER (BINKAUDIO_RDFT, binkaudio_rdft);
     REGISTER_DECODER (BMV_AUDIO, bmv_audio);
+    REGISTER_DECODER (COOK, cook);
     REGISTER_DECODER (DSICINAUDIO, dsicinaudio);
     REGISTER_ENCDEC  (EAC3, eac3);
     REGISTER_DECODER (FFWAVESYNTH, ffwavesynth);
@@ -203,6 +211,8 @@ void avcodec_register_all(void)
     REGISTER_DECODER (MPC8, mpc8);
     REGISTER_DECODER (RALF, ralf);
     REGISTER_DECODER (SIPR, sipr);
+    REGISTER_DECODER (RA_144, ra_144);
+    REGISTER_DECODER (RA_288, ra_288);
     REGISTER_DECODER (SMACKAUD, smackaud);
     REGISTER_ENCDEC  (SONIC, sonic);
     REGISTER_ENCODER (SONIC_LS, sonic_ls);

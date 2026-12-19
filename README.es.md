@@ -3,7 +3,7 @@
 **Un reproductor multimedia para Nintendo Wii: vídeos, música, radios y
 canales de TV por internet desde SD, USB, tu PC (SMB, FTP, DLNA) y la web.**
 
-WiiMC+ 1.2.0 está basado en WiiMC 3.1.0, que a su vez está basado en
+WiiMC+ 1.3.1 está basado en WiiMC 3.1.0, que a su vez está basado en
 [WiiMC](https://github.com/dborth/wiimc) de Tantric y rodries y en WiiMC-SS
 de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
@@ -30,7 +30,7 @@ de Diego A. Por Passha64, hecho con la ayuda de la IA.
 
 ## Descarga e instalación
 
-1. Descarga `WiiMCPlus-1.2.0.zip` desde la página [Releases](../../releases).
+1. Descarga `WiiMCPlus-1.3.1.zip` desde la página [Releases](../../releases).
 2. Copia la carpeta `apps` en la raíz de la tarjeta SD o de la memoria USB.
    Si estás actualizando, combínala con la que ya está: las opciones y las
    listas se conservan.
@@ -44,7 +44,7 @@ si la quieres, cópiala tú en `apps/wiimcplus`.
 **Canal para el menú de Wii (opcional):** `WiiMCPlus-Channel-Installer-1.1.0.zip`,
 también en Releases, instala un canal de WiiMC+. Copia su carpeta `apps` en
 la tarjeta SD e inicia el instalador desde el Homebrew Channel. El canal
-inicia WiiMC+ desde la tarjeta SD, así que sirve también para la 1.2.0. Un
+inicia WiiMC+ desde la tarjeta SD, así que sirve también para la 1.3.1. Un
 canal antiguo de WiiMC puede quedarse: sigue abriendo el WiiMC antiguo.
 
 Si después de una actualización WiiMC+ no arranca bien, mantén pulsado **B**
@@ -70,12 +70,19 @@ mientras se inicia: vuelve al tema predeterminado y desactiva el 576p.
 - Cola, aleatorio, repetir, música y radio sin cortes, radios favoritas.
 
 **Vídeo**
+- DVD vídeo con los menús del disco (puntero o flechas, botones iluminados
+  como los dibuja el disco), su audio y sus subtítulos, escena y episodio
+  anterior/siguiente.
+- Copias de DVD en cualquier Wii: archivos .iso y carpetas VIDEO_TS desde SD,
+  USB o una carpeta de red (SMB), con sus menús, como desde el disco.
 - Episodio anterior/siguiente, puntos de reanudación, avance con las flechas.
 - Una barra con el fotograma, el título y el tiempo al volver a la lista con
   el vídeo en pausa.
 - Vídeos de Nintendo: Mobiclip (.mo) y THP de los juegos de Wii y GameCube,
   Flipnote de la DSi (.ppm) y de la 3DS (.kwz), que se repiten como en la
   consola.
+- Formatos antiguos: RealMedia (.rm, .rmvb), Smacker (.smk), Cinepak, MS
+  Video 1, Indeo 3, además de los AVI DivX/XviD.
 - Subtítulos y pistas de audio, corrección de formato, "16:9 en TV 4:3".
 - Subtítulos: una fuente para cada alfabeto, subtítulos forzados, WebVTT,
   subtítulos de servidores DLNA.
@@ -108,16 +115,30 @@ Los controles, las radios y los canales de TV se explican en la
 
 ## Notas
 
-- La reproducción de DVD no está probada. Necesita los registros Hollywood
-  abiertos: inicia WiiMC+ desde su canal o desde su entrada en el Homebrew
-  Channel.
+- El DVD vídeo funciona en las Wii cuyo lector lee DVD de vídeo (los primeros
+  modelos) y necesita los registros Hollywood abiertos: inicia WiiMC+ desde su
+  canal o desde su entrada en el Homebrew Channel. Las copias de DVD (.iso,
+  carpetas VIDEO_TS) funcionan en todas las Wii, desde SD, USB o SMB. Una
+  copia todavía protegida (cifrada) puede no funcionar: la copia debe estar
+  descifrada.
 - Los enlaces de YouTube de algunas listas pasan por servicios externos (por
   ejemplo RiiTube), no por WiiMC+: si uno deja de funcionar, la causa es el
   servicio.
 - Las traducciones al ruso, ucraniano y búlgaro son nuevas: las correcciones
   son bienvenidas.
+- Adaptador de red USB junto con un disco duro alimentado solo por USB: no
+  compatible si los dos están conectados al arrancar. Los puertos USB de la
+  Wii no pueden alimentar a los dos: pantalla negra después del "Cargando"
+  del canal, o red y disco que no funcionan. Conecta el disco después de que
+  WiiMC+ haya arrancado (se encuentra en pocos segundos), o aliméntalo con un
+  hub USB con alimentación o con su propia fuente (entonces no hay límite).
+  Las memorias USB consumen poco y funcionan bien. El Wi-Fi también funciona,
+  pero el Wi-Fi de la Wii es débil: para los vídeos el cable es mucho más
+  estable.
 - ¿Problemas? Pon Opciones → General → Diagnóstico en "Registros", repite lo
   que falló y envía `apps/wiimcplus/wiimc_error_log.txt`.
+  Si WiiMC+ se queda en negro al arrancar, envía también `boot_log_prev.txt`
+  de la misma carpeta: muestra dónde se paró el arranque.
 
 ## Apoyo
 

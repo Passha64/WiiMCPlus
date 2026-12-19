@@ -137,7 +137,44 @@ dvdnav_status_t dvdnav_time_search(dvdnav_t *this,
   }
 
   found = 0;
-  for(cell_nr = first_cell_nr; (cell_nr <= last_cell_nr) && !found; cell_nr ++) {
+  /* WiiMC+: the disc's time map (VTS_TMAPT: the sector of every few seconds
+   * of a film) where it has one (user 08/12, "Si alza il vento": going back
+   * 6 s landed 3 s further on, the time spread evenly over a long cell does
+   * not match a film whose still credits take few sectors). */
+  if(state->domain == VTS_DOMAIN && this->vm->vtsi && this->vm->vtsi->vts_tmapt
+     && state->pgcN >= 1 && state->pgcN <= this->vm->vtsi->vts_tmapt->nr_of_tmaps) {
+    vts_tmap_t *tm = &this->vm->vtsi->vts_tmapt->tmap[state->pgcN - 1];
+    if(tm->tmu > 0 && tm->nr_of_entries > 0 && tm->map_ent) {
+      uint64_t t = time, unit = (uint64_t)tm->tmu * 90000, idx;
+      uint32_t a, b, sec, c;
+      for(c = 1; c < first_cell_nr; c++) { /* the map counts from the start of the PGC */
+        cell = &(state->pgc->cell_playback[c-1]);
+        if(cell->block_type == BLOCK_TYPE_ANGLE_BLOCK && cell->block_mode != BLOCK_MODE_FIRST_CELL)
+          continue;
+        t += dvdnav_convert_time(&cell->playback_time);
+      }
+      idx = t / unit; /* entry idx-1 is the sector at idx units */
+      a = idx == 0 ? state->pgc->cell_playback[0].first_sector
+                   : (idx <= tm->nr_of_entries ? tm->map_ent[idx-1] & 0x7fffffff
+                                               : tm->map_ent[tm->nr_of_entries-1] & 0x7fffffff);
+      b = idx < tm->nr_of_entries ? tm->map_ent[idx] & 0x7fffffff : a;
+      sec = b > a ? a + (uint32_t)((uint64_t)(b - a) * (t - idx * unit) / unit) : a;
+      for(c = first_cell_nr; c <= last_cell_nr; c++) {
+        cell = &(state->pgc->cell_playback[c-1]);
+        if(cell->block_type == BLOCK_TYPE_ANGLE_BLOCK && cell->block_mode != BLOCK_MODE_FIRST_CELL)
+          continue;
+        if(sec >= cell->first_sector && sec <= cell->last_sector) {
+          cell_nr = c;
+          target = sec;
+          found = 1;
+          fprintf(MSG_OUT, "dvdnav: seek to %.1f s by the disc's time map (every %d s): cell %u\n",
+                  time / 90000.0, tm->tmu, c);
+          break;
+        }
+      }
+    }
+  }
+  for(cell_nr = found ? cell_nr : first_cell_nr; (cell_nr <= last_cell_nr) && !found; cell_nr ++) {
     cell =  &(state->pgc->cell_playback[cell_nr-1]);
     if(cell->block_type == BLOCK_TYPE_ANGLE_BLOCK && cell->block_mode != BLOCK_MODE_FIRST_CELL)
       continue;

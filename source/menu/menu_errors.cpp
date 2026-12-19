@@ -128,6 +128,8 @@ bool ShowVideoError()
 				snprintf(msg, sizeof(msg), gettext("The server rejected the request (HTTP %d)."), wii_http_status);
 			else if(wii_net_error == WII_NET_LOST) // docs/NETWORK.md, "Lost while playing"
 				snprintf(msg, sizeof(msg), "%s", gettext("The connection was lost for 10 minutes: playback stopped. Check the cable or the WiFi and the internet connection, then try again."));
+			else if(wii_net_error == WII_NET_EMPTY) // stream.c: answered and closed, never a byte (RiiTube, a live)
+				snprintf(msg, sizeof(msg), "%s", gettext("The server answered but sent nothing. It may be a live broadcast it cannot send, or a video that is not available: try again later or choose another one."));
 			else if(wii_net_error == WII_NET_NOT_FOUND)
 				snprintf(msg, sizeof(msg), "%s", gettext("Server address not found. Check the link and your internet connection."));
 			else if(wii_net_error == WII_NET_HTTPS) // fix224

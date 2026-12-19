@@ -367,6 +367,18 @@ extern "C" void LoadingStatusConnecting(const char *host)
 }
 
 extern "C" void LoadingStatusConnected(void) { loadingStage = 2; }
+// a DVD's keys (user 08/12: the screen stood still 5-22 s while the disc
+// opened): which part of the disc, of how many (libdvdread)
+static volatile int loadingKeysPart = 0, loadingKeysParts = 0;
+extern "C" void LoadingStatusDiscKeys(int part, int parts)
+{
+	static u64 since;
+	if(parts > 0 && part > 0)
+		printf("dvd: keys, part %d of %d (%u ms after the last)\n", part, parts, since ? (unsigned)(diff_usec(since, gettime()) / 1000) : 0);
+	since = gettime();
+	loadingKeysParts = parts;
+	loadingKeysPart = part;
+}
 extern "C" void LoadingStatusBytes(unsigned int bytes) { loadingBytes += bytes; }
 
 static void LoadingStatusReset()
@@ -375,6 +387,7 @@ static void LoadingStatusReset()
 	loadingHost[0] = 0;
 	loadingStage = 0;
 	loadingBytes = 0;
+	loadingKeysPart = 0; loadingKeysParts = 0;
 	loadingSince = gettime();
 	loadingCancelled = false;
 	IRQ_Restore(level);
@@ -413,6 +426,7 @@ static void LoadingStatusTexts(char *status, int slen, char *hint, int hlen)
 	memcpy(host, loadingHost, sizeof(host));
 	int stage = loadingStage;
 	u32 bytes = loadingBytes;
+	int keysPart = loadingKeysPart, keysParts = loadingKeysParts;
 	IRQ_Restore(level);
 	host[sizeof(host)-1] = 0;
 
@@ -421,6 +435,8 @@ static void LoadingStatusTexts(char *status, int slen, char *hint, int hlen)
 
 	if(loadingCancelled)
 		snprintf(what, sizeof(what), "%s", gettext("Cancelling..."));
+	else if(keysParts > 0)
+		snprintf(what, sizeof(what), gettext("Reading the disc's keys (%d of %d)"), keysPart, keysParts);
 	else if(bytes > 0)
 		snprintf(what, sizeof(what), gettext("Received %u KB"), (unsigned)((bytes + 1023) / 1024));
 	else if(stage == 2)
@@ -626,8 +642,17 @@ ProgressWindow(char *title, char *msg)
 	int tile = 0;
 	int maxtile = (progressEmpty->GetWidth()-16)/4;
 
+	u64 lastTurn = gettime(); // diagnostics (user 08/12): the window stood still
+	int shownKeys = -1;
 	while(showProgress && progressThreadHalt == 0)
 	{
+		{
+			u64 now = gettime();
+			u32 gap = diff_usec(lastTurn, now) / 1000;
+			if(gap >= 300)
+				printf("gui: the wait window was not moved for %u ms\n", (unsigned)gap);
+			lastTurn = now;
+		}
 		progsleep = 20000;
 		SIM_FRAME(); // the simulator draws the screen here (nothing on the Wii)
 
@@ -693,6 +718,11 @@ ProgressWindow(char *title, char *msg)
 				LoadingStatusTexts(status, sizeof(status), hint, sizeof(hint));
 				statusTxt.SetText(status); // GuiText has its own lock
 				hintTxt.SetText(hint);
+				if(loadingKeysPart != shownKeys)
+				{
+					shownKeys = loadingKeysPart;
+					printf("gui: wait window: \"%s\" (keys %d of %d)\n", status, shownKeys, loadingKeysParts);
+				}
 			}
 			++count;
 		}

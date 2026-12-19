@@ -2869,3 +2869,13 @@ msgstr "Плавність онлайн-відео"
 
 msgid "YouTube and the other videos of Online Media."
 msgstr "YouTube та інші відео з онлайн-медіа."
+
+
+msgid "The server answered but sent nothing. It may be a live broadcast it cannot send, or a video that is not available: try again later or choose another one."
+msgstr "Сервер відповів, але нічого не надіслав. Можливо, це пряма трансляція, яку він не може передати, або недоступне відео: спробуйте пізніше або виберіть інше."
+
+msgid "Video Zoom"
+msgstr "Масштаб відео"
+
+msgid "B + A: back to 100%"
+msgstr "B + A: повернути 100%"

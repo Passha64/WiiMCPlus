@@ -1073,21 +1073,12 @@ static const SettingItem folderItems[] = {
 // DVD (advanced only: the RVL-001 Wii does not read video DVDs)
 // ---------------------------------------------------------------------------
 
-static void DvdMenuChange() // a number: 0 shows the menu, 1 skips to the main title, more: that title
-{
-	char title[4];
-	snprintf(title, sizeof(title), "%02d", WiiSettings.dvdMenu);
-	if(OnScreenKeypad(title, 2, true))
-		WiiSettings.dvdMenu = (title[0] == 0) ? 0 : atoi(title);
-}
+// 0 shows the disc's menu, 1 goes to the main title (a bigger number,
+// from an old settings file, is a title: one press makes it 0)
+static void DvdMenuChange() { WiiSettings.dvdMenu = WiiSettings.dvdMenu == 0 ? 1 : 0; }
 static void DvdMenuValue(char *out, int len)
 {
-	switch(WiiSettings.dvdMenu)
-	{
-		case 0:  V("Show"); break;
-		case 1:  V("Skip to Main Title"); break;
-		default: V("%d", WiiSettings.dvdMenu); break;
-	}
+	V("%s", WiiSettings.dvdMenu == 0 ? "Show" : "Skip to Main Title");
 }
 
 static void DvdSupportChange() { WiiSettings.dvdDisabled ^= 1; }
